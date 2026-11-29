@@ -1,4 +1,10 @@
 # Changelog
+## 0.9.40 (on top of 0.9.39)
+- **People are now sized from the teen (fix for the giants):** the player's teen (0.65 m) stands for a 1.5 m teenager, so every person is `real height x 0.4333`: adults 1.0-1.2 x the teen, elders up to 1.1, children 0.75-0.92. Walk speed, stride, props, grips, seats, spacing, avoidance and speech-bubble heights all use the same scale. Walking is now played at the clip's own natural pace (no more rushed, over-long strides); running is chosen by the same scaled thresholds. The story characters (Britta and the two men) and the caretaker anchor were shrunk the same way.
+- **The Mixamo "fuse" civilians are no longer in the town.** The 132 townspeople wear the creator's own boy and girl bodies (6 male and 5 female faces x all hairstyles x hair, eye and skin colours x medieval outfits x dyes, build, head and height sliders; elders get grey hair and some are shaved) plus four converted character models: farmer, tunic man and monk by Josef, all CC-BY. Every one of the 132 is a different look (unit-tested). The old fuse bodies remain only as an emergency fallback if the creator packs fail to load.
+- Caps: 14 / 22 / 32 visible people by device tier.
+- Verified in simulation, unit tests and part renders. Never run on a phone; the crowd was never seen in a running game.
+
 ## 0.9.39 (on top of 0.9.38)
 - **Living town:** about 96 named townspeople (merchants, farmers, shopkeepers, craftsmen, labourers, housekeepers, children, elderly, ordinary civilians, guards, a woodcutter) with households, personalities, friends and daily routines on the game clock: stalls, farming (plant, water, harvest), hauling crates, crafting, chopping, fetching water, shopping, meals, benches, children's tag, strolls, guard patrols (torches at night).
 - **Behaviour:** a 13-state machine (idle, walking, running, working, talking, shopping, sitting, eating, carrying, interacting, returning home, reacting, following schedule); people sit on real benches and stools, hold real props in their hands, queue and avoid each other and the player (navigation reads the game's own collision grid; no second world).

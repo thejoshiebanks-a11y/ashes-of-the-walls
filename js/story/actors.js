@@ -54,7 +54,7 @@
   A.anchorParams = function (pl) {
     const D = S.destiny, an = pl.anchor, adult = an.rel === 'parent', key = an.gender === 'm' ? 'fuse_man' : an.gender === 'f' ? 'fuse_woman' : (an.look % 2 ? 'fuse_man' : 'fuse_woman');
     const look = D.look(an.look || 1), h = adult ? 1.66 + (look.height - 1) * 0.5 : 1.28 + (look.height - 1) * 0.6;
-    return { key, meters: h, look, adult };
+    return { key, meters: h * 0.4333, look, adult };   // real-world height shrunk to the town's people scale: the teen is 0.65 m and stands for a 1.5 m teenager
   };
   A.spawnAnchor = function (pl, x, z, yaw) {
     const P = A.anchorParams(pl); if (!root.__actors.has(P.key)) return null;

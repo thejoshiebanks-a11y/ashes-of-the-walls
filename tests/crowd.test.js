@@ -43,4 +43,17 @@ ok([...clips].every(c=>clipsM[c]),'every clip used exists in the baked set: '+[.
 C.alert(SI.spawn[0],SI.spawn[1],'alarm',400); const react=rosterN.filter(n=>n.reactT).length; ok(react>0,'an alarm reaches the people nearby: '+react);
 for(let i=0;i<30*70;i++)C.update(dt); ok(rosterN.filter(n=>n.inside).length>rosterN.length*0.5,'after the alarm most civilians are indoors: '+rosterN.filter(n=>n.inside).length);
 {const dist={};for(const n of rosterN){const k=(n.inside?'inside':n.q[0]?n.q[0].k+(n.plan?'(plan)':''):'none')+'/'+n.act;dist[k]=(dist[k]||0)+1}console.log(JSON.stringify(dist))}
+
+// bodies, looks and scale: nobody is a giant next to the 0.65 m teen, everybody is a different, well-formed person
+{ require(R+'/js/story/teen.js'); const T=STORY.teen, ros=C.makeRoster(D,SI,1234), WSd=D.population.ws, sig=new Set(), by={}, ages={child:[],adult:[],elder:[]};
+  ok(Math.abs(WSd*1.5-T.baseMeters())<.01,'the people scale is derived from the teen: '+WSd);
+  for(const n of ros){ const b=C.bodyFor(n); by[b.key]=(by[b.key]||0)+1; if(b.kind==='creator'){ const L=C.creatorLook(n,b.key), k=T.norm(L); ok(k.base===L.base&&k.face===L.face&&k.hair===L.hair&&k.outfit===L.outfit&&L.eyes<T.EYES.length&&L.skin<T.SKIN.length&&L.hairCol<T.HAIRCOL.length&&L.top<T.DYE.length,'creator look is valid and survives norm: '+n.id); if(n.g==='f')ok(T.isFemale(k)&&['Maid','Gown'].includes(T.OUTFITS[k.outfit].id),'women wear medieval dresses '+n.id); else ok(!T.isFemale(k)&&['Peasant','Dragon','Ranger'].includes(T.OUTFITS[k.outfit].id),'men wear medieval clothes '+n.id); sig.add(JSON.stringify(L)) } else sig.add(b.key+n.look);
+    ages[n.age].push(n.h*WSd/T.baseMeters()); }
+  ok(!by.fuse_man&&!by.fuse_woman,'no fuse civilians when the creator bodies are loaded: '+JSON.stringify(by));
+  ok(sig.size===ros.length,'every one of '+ros.length+' people is a different look ('+sig.size+')');
+  ok(Object.keys(by).length>=5,'at least five different bodies are in use');
+  const mn=a=>Math.min(...a),mx=a=>Math.max(...a);
+  ok(mn(ages.adult)>1.0&&mx(ages.adult)<1.32,'adults are 1.0-1.3 x the teen: '+mn(ages.adult).toFixed(2)+'-'+mx(ages.adult).toFixed(2)); ok(mx(ages.child)<.95&&mn(ages.child)>.6,'children are shorter than the teen: '+mn(ages.child).toFixed(2)+'-'+mx(ages.child).toFixed(2)); ok(mx(ages.elder)<1.2,'elders are not giants: '+mx(ages.elder).toFixed(2));
+  const n0=ros.find(n=>n.age==='adult'&&n.g==='m'); const wv=.955*1.07*WSd*(n0.h/1.7); ok(wv>.38&&wv<.62,'an adult\'s walk ('+wv.toFixed(2)+' m/s) matches the teen\'s walk pace (0.55)');
+}
 console.log(fails?'FAILED '+fails:'crowd: all passed'); process.exit(fails?1:0);

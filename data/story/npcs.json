@@ -26,7 +26,7 @@
    ]
   },
   "idle": "L:Unarmed Idle",
-  "height": 1.62
+  "height": 0.70
  },
  "oswin": {
   "model": "fuse_man",
@@ -60,7 +60,7 @@
    ]
   },
   "width": 1.04,
-  "height": 1.66
+  "height": 0.72
  },
  "hannes": {
   "model": "fuse_man",
@@ -94,7 +94,7 @@
    ]
   },
   "width": 1.08,
-  "height": 1.84
+  "height": 0.80
  },
  "eren": {
   "model": "eren",

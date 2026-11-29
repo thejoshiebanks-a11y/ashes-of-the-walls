@@ -11,6 +11,9 @@
   const mul = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
   let D = null, SI = null, R = [], T = 0, rng = Math.random;
   const R_ = () => rng();
+  let bodiesReady = true;
+  let WS = .4333;                                               // world metres per real metre for people: the player's teen (0.65 m) stands for a 1.5 m teenager, so every adult, child and stride is derived from him
+
 
   /* ================= pure: roster, schedule, state machine (unit-tested) ================= */
   C.makeRoster = function (d, si, seed) {
@@ -26,7 +29,7 @@
       if (o.stall) { if (stallN >= si.stalls.length) occ = 'civilian'; else stallN++; }
       if (occ === 'guard') { if (guards >= 9 || g !== 'm') occ = 'civilian'; else guards++; }
       const oc = d.occupations[occ], hx = si.homes[home], pw = oc.personalities && oc.personalities.length ? oc.personalities : pn, pers = pick(pw);
-      const h = age === 'child' ? 1.1 + r() * .25 : age === 'elder' ? (g === 'm' ? 1.64 : 1.54) + r() * .08 : (g === 'm' ? 1.7 : 1.6) + r() * .1;
+      const h = age === 'child' ? 1.12 + r() * .26 : age === 'elder' ? (g === 'm' ? 1.57 : 1.46) + r() * .1 : (g === 'm' ? 1.64 : 1.52) + r() * .17;
       const n = { id: 'c' + out.length, name: pick(L[g]) + ' ' + sur, first: '', g, age, occ, pers, home, fam: famId, look: Math.floor(r() * 1e6), spd: .92 + r() * .16, h, night: r() < P.nightFraction,
         stall: occ === 'merchant' || occ === 'shopkeeper' ? stallN - 1 : -1, farm: near(si.farms, hx.x, hx.z, 2), shop: near(si.shops, hx.x, hx.z, 3), haul: near(si.hauls.map(q => ({ x: q.a[0], z: q.a[1] })), hx.x, hx.z, 4),
         tree: near(si.trees, hx.x, hx.z, 5), well: near(si.wells, hx.x, hx.z, 2), plz: near(si.plazas, hx.x, hx.z, 3), tbl: near(si.tables, hx.x, hx.z, 3), bnc: near(si.benches, hx.x, hx.z, 6), friends: [] };
@@ -74,8 +77,8 @@
   const idleOf = n => n.idl || (n.idl = n.age === 'child' ? 'N:idle' : (n.pers === 'stern' || n.pers === 'gruff') ? 'N:arms_folded' : n.pers === 'cheerful' || n.pers === 'curious' ? 'N:relaxed' : 'N:idle');
   const talkOf = n => n.age === 'child' ? 'N:kin_talk' : 'N:talk';
   const walkOf = n => n.wk || (n.wk = n.age === 'child' || n.pers === 'cheerful' || n.pers === 'curious' ? 'N:kin_walk' : (n.pers === 'stern' || n.occ === 'guard' || n.occ === 'merchant' || n.occ === 'shopkeeper') ? 'N:walk_formal' : 'N:walk');
-  const walkV = n => 1.2 * n.spd * pers(n).speed * Math.pow(n.h / 1.7, .8) * (n.age === 'elder' ? .8 : 1);
-  const runV = n => (n.age === 'child' ? 3.1 : 3.6) * n.spd * Math.pow(n.h / 1.7, .6);
+  const walkV = n => WS * 1.07 * n.spd * pers(n).speed * (n.h / 1.7) * (n.age === 'elder' ? .85 : 1);          // the walk clip's own natural pace (0.955 m/s for a 1.7 m body) scaled with the person, so a stride is never played faster or slower than its legs can cover
+  const runV = n => WS * (n.age === 'child' ? 3.1 : 3.6) * n.spd * Math.pow(n.h / 1.7, .6);
   const TWO = { Crate_Wooden: 1, Barrel: 1, FarmCrate_Carrot: 1, FarmCrate_Empty: 1, FarmCrate_Apple: 1 };
   function setCarry(n, name) { n.carry = name || null; syncHold(n); }
   function syncHold(n) {
@@ -90,18 +93,18 @@
   /* ---- sites -> seats, placed props, solids ---- */
   function build() {
     seats.length = 0; placed.length = 0; Nav.rebuildPending = false;
-    const P = (name, x, z, yaw, o) => { const p = Object.assign({ n: name, x, z, yaw, y: gh(x, z), s: 1 }, o || {}); placed.push(p); return p; };
-    const dirs = yaw => ({ F: [Math.sin(yaw), Math.cos(yaw)], Rt: [Math.cos(yaw), -Math.sin(yaw)] });
+    const P = (name, x, z, yaw, o) => { const p = Object.assign({ n: name, x, z, yaw, y: gh(x, z), s: 1 }, o || {}); p.s *= WS; if (p.sol) p.sol = p.sol.map(q => [q[0] * WS, (q[1] || 0) * WS]); if (p.sr) p.sr *= WS; placed.push(p); return p; };
+    const dirs = yaw => ({ F: [Math.sin(yaw) * WS, Math.cos(yaw) * WS], Rt: [Math.cos(yaw) * WS, -Math.sin(yaw) * WS] });   // every offset below is written in real metres and shrunk to the people's world scale here
     SI.benches.forEach((b, i) => { const { F, Rt } = dirs(b.yaw); P('Bench', b.x, b.z, b.yaw, { sol: [[-.9, 0], [0, 0], [.9, 0]], sr: .32 }); for (const o of [-.5, .5]) seats.push({ kind: 'bench', site: i, x: b.x + Rt[0] * o - F[0] * .02, z: b.z + Rt[1] * o - F[1] * .02, yaw: b.yaw, ax: b.x + Rt[0] * o + F[0] * 1.05, az: b.z + Rt[1] * o + F[1] * 1.05, taken: null }); });
     SI.tables.forEach((t, i) => { const { F, Rt } = dirs(t.yaw); P('Table_Large', t.x, t.z, t.yaw, { sol: [[-.9, 0], [0, 0], [.9, 0]], sr: .5 });
       for (const sx of [-.7, .7]) for (const sf of [-1, 1]) { const sx_ = t.x + Rt[0] * sx + F[0] * sf * .95, sz_ = t.z + Rt[1] * sx + F[1] * sf * .95; P('Stool', sx_, sz_, 0, { sol: [[0, 0]], sr: .22 }); seats.push({ kind: 'table', site: i, x: sx_, z: sz_, yaw: t.yaw + (sf > 0 ? Math.PI : 0), ax: sx_ + F[0] * sf * .75, az: sz_ + F[1] * sf * .75, taken: null }); }
-      P('Mug', t.x + Rt[0] * -.5, t.z + Rt[1] * -.5, 0, { y: gh(t.x, t.z) + .81 }); P('Pot_1', t.x + Rt[0] * .4, t.z + Rt[1] * .4, 0, { y: gh(t.x, t.z) + .81 }); });
+      P('Mug', t.x + Rt[0] * -.5, t.z + Rt[1] * -.5, 0, { y: gh(t.x, t.z) + .81 * WS }); P('Pot_1', t.x + Rt[0] * .4, t.z + Rt[1] * .4, 0, { y: gh(t.x, t.z) + .81 * WS }); });
     SI.shops.forEach((s, i) => { const { F, Rt } = dirs(s.yaw); s.F = F; s.Rt = Rt; P('Workbench', s.x, s.z, s.yaw, { sol: [[-.6, 0], [.6, 0]], sr: .5 }); P('Anvil', s.x + Rt[0] * 1.8, s.z + Rt[1] * 1.8, s.yaw, { sol: [[0, 0]], sr: .35 }); P('Whetstone', s.x - Rt[0] * 1.9, s.z - Rt[1] * 1.9, s.yaw + 1, { sol: [[0, 0]], sr: .45 }); s.stand = [s.x + F[0] * .95, s.z + F[1] * .95]; s.astand = [s.x + Rt[0] * 1.8 + F[0] * .8, s.z + Rt[1] * 1.8 + F[1] * .8]; });
     SI.farms.forEach((f, i) => { const { F, Rt } = dirs(f.yaw); f.crate = P('FarmCrate_Empty', f.x + Rt[0] * 2.1, f.z + Rt[1] * 2.1, f.yaw, { sol: [[0, 0]], sr: .4 }); f.plants = []; f.n = 0;
       for (let ix = -1; ix <= 1; ix++) for (let iz = 0; iz <= 1; iz++) { const x = f.x + Rt[0] * ix * .8 + F[0] * (iz ? .55 : -.55), z = f.z + Rt[1] * ix * .8 + F[1] * (iz ? .55 : -.55); const pl = P('Carrot', x, z, rr(0, TAU), { y: gh(x, z) + .1, vis: 0 }); pl.stage = 0; pl.ready = 0; pl.stand = [x + F[0] * (iz ? -.9 : .9) * 0 + (iz ? F[0] : -F[0]) * .75, z + (iz ? F[1] : -F[1]) * .75]; pl.look = [x, z]; f.plants.push(pl); }
       f.stand = [f.x + Rt[0] * 2.1 + F[0] * .8, f.z + Rt[1] * 2.1 + F[1] * .8]; });
-    SI.hauls.forEach((h, i) => { for (const e of ['a', 'b']) { const [x, z] = h[e]; h['s' + e] = []; for (let k = 0; k < 3; k++) { const p = P('Crate_Wooden', x + (k % 2) * .95 - .4, z + (k >> 1) * .95, rr(-.15, .15), { sol: [[0, 0]], sr: .5, s: .85, vis: k < 2 ? 1 : 0 }); h['s' + e].push(p); } P('Barrel', x - 1.1, z + .2, rr(0, TAU), { sol: [[0, 0]], sr: .35 }); } });
-    SI.wells.forEach(w => { P('Bucket_Wooden_1', w.x + .8, w.z - .3, rr(0, 6), {}); });
+    SI.hauls.forEach((h, i) => { for (const e of ['a', 'b']) { const [x, z] = h[e]; h['s' + e] = []; for (let k = 0; k < 3; k++) { const p = P('Crate_Wooden', x + ((k % 2) * .95 - .4) * WS, z + (k >> 1) * .95 * WS, rr(-.15, .15), { sol: [[0, 0]], sr: .5, s: .85, vis: k < 2 ? 1 : 0 }); h['s' + e].push(p); } P('Barrel', x - 1.1 * WS, z + .2 * WS, rr(0, TAU), { sol: [[0, 0]], sr: .35 }); } });
+    SI.wells.forEach(w => { P('Bucket_Wooden_1', w.x + .8 * WS, w.z - .3 * WS, rr(0, 6), {}); });
     for (const p of placed) if (p.sol) for (const o of p.sol) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); Nav.blockDisk(p.x + c * o[0] + s * (o[1] || 0), p.z - s * o[0] + c * (o[1] || 0), Math.max(.25, p.sr * .8), true); }
     Nav.rebuild();
   }
@@ -113,7 +116,7 @@
       else if (!want && has && d > 85 || (p.vis === 0 && has)) { FX.release(p.a); p.a = null; }
     }
   }
-  const solidList = () => { solids.length = 0; for (const p of placed) if (p.sol && Math.hypot(p.x - px, p.z - pz) < 16) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); for (const o of p.sol) solids.push({ x: p.x + c * o[0], z: p.z - s * o[0], r: p.sr, y1: p.y + .9 }); } for (const n of R) if (n.actor && n.d < 10 && !n.inside) solids.push({ x: n.x, z: n.z, r: .3, y1: (n.actor.gy || 0) + n.h * .9 }); root.__solids = solids; };
+  const solidList = () => { solids.length = 0; for (const p of placed) if (p.sol && Math.hypot(p.x - px, p.z - pz) < 16) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); for (const o of p.sol) solids.push({ x: p.x + c * o[0], z: p.z - s * o[0], r: p.sr, y1: p.y + .9 }); } for (const n of R) if (n.actor && n.d < 10 && !n.inside) solids.push({ x: n.x, z: n.z, r: Math.max(.1, .3 * WS), y1: (n.actor.gy || 0) + n.h * .9 }); root.__solids = solids; };
 
   /* ---- seats ---- */
   function takeSeat(n, kind) {
@@ -183,8 +186,8 @@
     }
   }
   function locoClip(n) {
-    const v = n.v; n.once = false; if (v < .12) { n.clip = idleOf(n); n.rate = 1; return; } const kid = n.age === 'child', s = Math.pow(n.h / 1.7, 1), cl = c => { n.clip = c; n.rate = clamp(v / (cv(c) * s), .55, 1.7); };
-    if (n.carry && TWO[n.carry]) return cl(kid ? 'N:kin_carry' : 'N:carry_walk'); if (v <= 2.1) return cl(walkOf(n)); if (v <= 3.3) return cl(kid ? 'N:kin_jog' : 'N:jog'); cl(kid ? 'N:kin_run' : 'N:sprint');
+    const v = n.v; n.once = false; if (v < .12) { n.clip = idleOf(n); n.rate = 1; return; } const kid = n.age === 'child', s = n.h / 1.7 * WS, cl = c => { n.clip = c; n.rate = clamp(v / (cv(c) * s), .55, 1.7); };
+    if (n.carry && TWO[n.carry]) return cl(kid ? 'N:kin_carry' : 'N:carry_walk'); if (v <= 2.1 * WS) return cl(walkOf(n)); if (v <= 3.3 * WS) return cl(kid ? 'N:kin_jog' : 'N:jog'); cl(kid ? 'N:kin_run' : 'N:sprint');
   }
   function request(n, x, z) { n.plan = Nav.Plan(n.x, n.z, x, z); n.path = null; Q.push(n); }
   function goStep(n, t, dt) {
@@ -199,14 +202,14 @@
     const w = n.path[n.pi]; if (!w) { n.q.shift(); n.path = null; n.v = 0; return; } const last = n.pi === n.path.length - 1; let dx = w[0] - n.x, dz = w[1] - n.z, d = Math.hypot(dx, dz);
     if (d < (last ? .15 : .45)) { n.pi++; if (n.pi >= n.path.length) { n.q.shift(); n.path = null; n.v = 0; return; } return; }
     let ux = dx / d, uz = dz / d, slow = 1; if (n.actor) { const a = avoid(n, ux, uz); ux = a[0]; uz = a[1]; slow = a[2]; }
-    const tv = (t.run ? runV(n) : walkV(n)) * (TWO[n.carry] ? .85 : 1) * slow * (last ? clamp(d / 1.2, .35, 1) : 1);
+    const tv = (t.run ? runV(n) : walkV(n)) * (TWO[n.carry] ? .66 : 1) * slow * (last ? clamp(d / 1.2, .35, 1) : 1);
     n.v += clamp(tv - n.v, -5 * dt, 2.6 * dt); const st = Math.min(d, n.v * dt); let nx = n.x + ux * st, nz = n.z + uz * st;
     if (n.actor) { const q = Nav.slide(n.x, n.z, nx, nz); if (q[0] === n.x && q[1] === n.z && st > .004) n.stuck = (n.stuck || 0) + dt; else n.stuck = 0; nx = q[0]; nz = q[1]; if (n.stuck > 2.2) { n.stuck = 0; n.fails = (n.fails || 0) + 1; if (n.fails > 2) { n.fails = 0; clearQ(n, true); n.cool = 2; return; } request(n, t.x, t.z); return; } }
     if (n.v > .15) n.yaw += Nav.angDiff(n.yaw, Math.atan2(ux, uz)) * Math.min(1, dt * 7); n.x = nx; n.z = nz; locoClip(n);
   }
   function avoid(n, ux, uz) {                                      // separation + keep-right + queueing, against the other near people and the player
     let sx = 0, sz = 0, slow = 1;
-    const test = (ox, oz, ov) => { const dx = ox - n.x, dz = oz - n.z, d = Math.hypot(dx, dz); if (d > 1.5 || d < .01) return; const al = (dx * ux + dz * uz) / d; if (d < 1.0) { sx -= dx / d * (1 - d) * 1.3; sz -= dz / d * (1 - d) * 1.3; } if (al > .35) { const pr = Math.abs(dx * -uz + dz * ux); if (pr < .75) { slow = Math.min(slow, clamp((d - .55) / .85, .25, 1)); sx += uz * .55; sz -= ux * .55; } } };
+    const test = (ox, oz, ov) => { const dx = (ox - n.x) / WS, dz = (oz - n.z) / WS, d = Math.hypot(dx, dz); if (d > 1.5 || d < .01) return; const al = (dx * ux + dz * uz) / d; if (d < 1.0) { sx -= dx / d * (1 - d) * 1.3; sz -= dz / d * (1 - d) * 1.3; } if (al > .35) { const pr = Math.abs(dx * -uz + dz * ux); if (pr < .75) { slow = Math.min(slow, clamp((d - .55) / .85, .25, 1)); sx += uz * .55; sz -= ux * .55; } } };
     for (const o of R) if (o !== n && o.actor && !o.inside) test(o.x, o.z); test(pp[0], pp[1]);
     ux += sx; uz += sz; const l = Math.hypot(ux, uz) || 1; return [ux / l, uz / l, slow];
   }
@@ -229,7 +232,7 @@
   }
   function chaseStep(n, t, dt) {                                   // children's game of tag: chase, then swap roles
     if (!t.on) { t.on = 1; t.T = 0; n.tag = 1; if (t.who) t.who.tagged = { by: n, T: 0 }; } t.T += dt; const o = t.who; setState(n, 'running');
-    if (!o || o.inside || t.T > t.t || near(n, o) < .9) { if (o && o.tagged) o.tagged = null; n.tag = 0; n.q.shift(); n.cool = 1; if (o && near(n, o) < 1.2 && o.actor && n.actor) say(o, 'Tag! You’re it!'); return; }
+    if (!o || o.inside || t.T > t.t || near(n, o) < .9 * WS) { if (o && o.tagged) o.tagged = null; n.tag = 0; n.q.shift(); n.cool = 1; if (o && near(n, o) < 1.2 * WS && o.actor && n.actor) say(o, 'Tag! You’re it!'); return; }
     const x = o.x, z = o.z; if (!n.path || (t.rp = (t.rp || 0) - dt) < 0) { t.rp = .8; if (Nav.los(n.x, n.z, x, z)) { n.path = [[x, z]]; n.pi = 0; } else { const p = Nav.path(n.x, n.z, x, z); n.path = p || [[x, z]]; n.pi = 0; } }
     else if (n.path.length === 1) n.path[0] = [x, z]; const w = n.path[Math.min(n.pi, n.path.length - 1)]; let dx = w[0] - n.x, dz = w[1] - n.z, d = Math.hypot(dx, dz); if (d < .3 && n.pi < n.path.length - 1) { n.pi++; return; }
     let ux = dx / (d || 1), uz = dz / (d || 1); if (n.actor) { const a = avoid(n, ux, uz); ux = a[0]; uz = a[1]; } n.v += clamp(runV(n) * .92 - n.v, -5 * dt, 3 * dt); const st = n.v * dt; let nx = n.x + ux * st, nz = n.z + uz * st; if (n.actor) { const q = Nav.slide(n.x, n.z, nx, nz); nx = q[0]; nz = q[1]; } n.yaw += Nav.angDiff(n.yaw, Math.atan2(ux, uz)) * Math.min(1, dt * 9); n.x = nx; n.z = nz; locoClip(n);
@@ -252,7 +255,7 @@
   }
   function talkStep(n, t, dt) {
     const g = t.g; setState(n, 'talking'); n.free = false; const i = g.m.indexOf(n); if (i < 0) { n.q.shift(); return; }
-    const a = g.rot + i / g.m.length * TAU, rad = .85 + .14 * g.m.length, sx = g.cx + Math.cos(a) * rad, sz = g.cz + Math.sin(a) * rad, d = Math.hypot(sx - n.x, sz - n.z);
+    const a = g.rot + i / g.m.length * TAU, rad = (.85 + .14 * g.m.length) * WS, sx = g.cx + Math.cos(a) * rad, sz = g.cz + Math.sin(a) * rad, d = Math.hypot(sx - n.x, sz - n.z);
     if (d > .3 && Nav.free(sx, sz)) { const ux = (sx - n.x) / d, uz = (sz - n.z) / d; n.v += clamp(walkV(n) * .8 - n.v, -5 * dt, 2.6 * dt); const st = Math.min(d, n.v * dt), q = n.actor ? Nav.slide(n.x, n.z, n.x + ux * st, n.z + uz * st) : [n.x + ux * st, n.z + uz * st]; n.x = q[0]; n.z = q[1]; n.yaw += Nav.angDiff(n.yaw, Math.atan2(ux, uz)) * Math.min(1, dt * 7); locoClip(n); return; }
     n.v = 0; faceTo(n, [g.cx, g.cz], dt); n.once = false; n.rate = 1; n.clip = g.sp === i ? talkOf(n) : (i % 2 ? 'N:relaxed' : idleOf(n));
   }
@@ -313,18 +316,51 @@
 
   /* ================= population manager: spawn, despawn, pooling, tiers ================= */
   const BEARD = /beard|moustache|mustache/i;
-  function acquire(key) {
+  function acquire(key, kind) {
     const A = root.__actors, pl = pool[key] = pool[key] || []; let a = pl.pop();
-    if (a) { if (A.list.indexOf(a) < 0) A.list.push(a); } else { a = A.add({ key, kind: 'fuse', x: 0, z: 0, yaw: 0, scale: 1 }); }
+    if (a) { if (A.list.indexOf(a) < 0) A.list.push(a); } else { a = A.add({ key, kind: kind || 'fuse', x: 0, z: 0, yaw: 0, scale: 1 }); }
     return a;
   }
+  /* ---- who wears which body ----
+   * 'fuse'    the two tinted civilian bodies (the fallback and the crowd's bulk)
+   * 'donor'   five-ish converted character models from the collected NPC packs (farmer, tunic man, monk, old man): they keep their own painted clothes
+   * 'creator' the creator's own boy / girl packs dressed from its catalogue (6 faces or 5 faces x hairs x colours x medieval outfits), so children and young adults look like the anime cast
+   * Everything is picked from the person's seeded look number, so a person is the same person on every visit. A body that is not loaded falls back to a fuse body. */
+  const DONOR = { npc_farmer: { g: 'm', ages: ['adult'] }, npc_tunic: { g: 'm', ages: ['adult'] }, npc_monk: { g: 'm', ages: ['adult', 'elder'] } };
+  const hashU = (v, k) => (Math.imul((v ^ k) >>> 0, 2654435761) >>> 0) / 4294967296;
+  C.bodyFor = function (n) {
+    const A = root.__actors, has = k => !!(A && A.has && A.has(k)), T = S.teen, cre = k => has(k) && T && T.apply && T.hairsFor;
+    const fuse = { key: n.g === 'f' ? 'fuse_woman' : 'fuse_man', kind: 'fuse' };       // only if the creator bodies could not load (the old civilians are no longer part of the town)
+    const u = hashU(n.look, 0x9e37), u2 = hashU(n.look, 0x85eb), ck = n.g === 'f' ? 'girl' : 'boy', cr = { key: ck, kind: 'creator' };
+    if (n.occ === 'guard' || n.age === 'child' || n.g === 'f' || n.age === 'elder' && n.g === 'f') return cre(ck) ? cr : fuse;
+    if (n.age === 'elder') { const k = u < .3 ? 'npc_monk' : null; if (k && has(k)) return { key: k, kind: 'donor' }; return cre(ck) ? cr : fuse; }
+    if (u < .5 || !(has('npc_farmer') || has('npc_tunic'))) return cre(ck) ? cr : fuse;                       // men: half the creator's faces, half the donor characters
+    const field = n.occ === 'farmer' || n.occ === 'labourer', k = field ? (u2 < .65 ? 'npc_farmer' : 'npc_tunic') : (u2 < .45 ? 'npc_tunic' : u2 < .8 ? 'npc_farmer' : 'npc_monk');
+    return has(k) ? { key: k, kind: 'donor' } : cre(ck) ? cr : fuse;
+  };
+  C.creatorLook = function (n, key) {
+    const T = S.teen, f = n.g === 'f', rr = mul(n.look ^ 0x5bd1e995), pk = (arr, w) => { if (!w) return arr[(rr() * arr.length) | 0]; let t = rr() * w.reduce((x, y) => x + y, 0), i = 0; for (; i < w.length - 1; i++) { t -= w[i]; if (t < 0) break; } return arr[i]; };
+    const base = f ? 6 + ((rr() * 5) | 0) : 0, elder = n.age === 'elder', kid = n.age === 'child', faces = T.facesFor(base), oid = id => T.OUTFITS.findIndex(o => o.id === id);
+    let hairs = T.hairsFor(base).filter(x => !x.h.bald || (elder && !f && rr() < .35)); if (kid && !f) hairs = hairs.filter(x => !x.h.bald);
+    const rich = n.occ === 'merchant' || n.occ === 'shopkeeper', guard = n.occ === 'guard';
+    const outfit = guard ? oid('Ranger') : f ? oid(kid || !rich ? (rr() < .72 ? 'Maid' : 'Gown') : (rr() < .8 ? 'Gown' : 'Maid')) : oid(!kid && rr() < .3 ? 'Dragon' : 'Peasant');
+    const hairCol = elder ? pk([8, 7, 8, 1, 3], [5, 3, 5, 1, 1]) : pk([0, 1, 2, 3, 4, 5, 6, 7, 9, 10], [5, 4, 4, 3, 2, 1.2, 1.4, .6, .4, .4]);
+    return Object.assign({}, T.DEF, { v: 4, base, face: pk(faces).i, hair: pk(hairs).i, hairCol, eyes: pk([0, 1, 2, 3, 4, 5], [5, 4, 2, 1, 1, 1]), skin: pk([0, 1, 2, 3, 4], [4, 4, 2, 1, .6]), outfit, under: 0, gear: 0, cloak: 0, showCrest: 0,
+      top: guard ? 0 : pk([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), pants: guard ? 0 : pk([0, 2, 3, 9, 5, 4], [2, 2, 2, 1, 1, 1]), boots: guard ? 0 : pk([0, 2, 3], [1, 2, 2]), accent: guard ? 0 : pk([0, 1, 2, 7, 10]), shade: rr(), height: rr(), build: elder ? rr() * .5 : kid ? rr() * .5 : rr(), head: rr(), bodyType: 1 });
+  };
+  const AGE = { child: { w: .93, h: 1.05 }, adult: { w: 1.04, h: .95 }, elder: { w: .98, h: .95 } };
   function spawn(n) {
-    if (n.actor || n.inside) return; const key = n.g === 'f' ? 'fuse_woman' : 'fuse_man'; if (!root.__actors.has(key)) return; const ACT = S.actors, Ds = S.destiny;
+    if (n.actor || n.inside || !bodiesReady) return; const B = C.bodyFor(n), key = B.key; if (!root.__actors.has(key)) return; const ACT = S.actors, Ds = S.destiny, ag = AGE[n.age] || AGE.adult, child = n.age === 'child';
     const L = Ds.look(n.look); let top = L.top, bottom = L.bottom; if (n.occ === 'guard') { top = [.2, .27, .22]; bottom = [.26, .22, .17]; }
-    const a = acquire(key); a.look = { skin: L.skin, hair: L.hair, top, bottom, shoes: L.shoes }; a.scale = ACT.scaleFor(ACT.bodyH(key), n.h * (n.age === 'child' ? 1 : L.height)); a.headScale = n.age === 'child' ? 1.12 : 1; a.wide = n.age === 'child' ? .94 : L.width;
-    a.skipRe = BEARD; a.an = null; a.hidden = false; a.x = n.x; a.z = n.z; a.yaw = n.yaw; a.gy = undefined; a.clipT = null; a.clipBlend = 0; a.fade = undefined; a.cr = n; a.cn = n; a.onPose = FX.onPose; a.forceClip = null; a.speed = 0; a.npcId = n.id; a.held = []; a.late = false; a.mat = null;
+    const a = acquire(key, B.kind === 'creator' ? 'rig' : 'fuse');
+    if (B.kind === 'fuse') { a.look = { skin: L.skin, hair: L.hair, top, bottom, shoes: L.shoes }; a.skipRe = BEARD; a.headScale = child ? 1.12 : 1; a.wide = child ? .94 : L.width; a.tintFn = null; }
+    else if (B.kind === 'donor') { a.look = null; a.skipRe = null; a.headScale = 1; a.wide = .96 + (L.width - 1) * .5; a.tintFn = null; }
+    else { try { S.teen.apply(a, C.creatorLook(n, key), 0); } catch (e) { return acquireFail(a, key); } a.live = tier === 'high'; a.headScale = (a.headScale || 1) * ag.h; a.wide = (a.wide || 1) * ag.w; }
+    a.scale = ACT.scaleFor(ACT.bodyH(key), n.h * WS); n.body = key;
+    a.an = null; a.hidden = false; a.x = n.x; a.z = n.z; a.yaw = n.yaw; a.gy = undefined; a.clipT = null; a.clipBlend = 0; a.fade = undefined; a.cr = n; a.cn = n; a.onPose = FX.onPose; a.forceClip = null; a.speed = 0; a.npcId = n.id; a.held = []; a.late = false; a.mat = null;
     n.actor = a; n.hh = null; syncHold(n);
   }
+  function acquireFail(a, key) { a.hidden = true; const i = root.__actors.list.indexOf(a); if (i >= 0) root.__actors.list.splice(i, 1); (pool[key] = pool[key] || []).push(a); }
   function despawn(n) {
     const a = n.actor; if (!a) return; if (FX.dropAll) FX.dropAll(a); n.hh = null; a.cr = null; a.cn = null; a.hidden = true; const i = root.__actors.list.indexOf(a); if (i >= 0) root.__actors.list.splice(i, 1); (pool[a.key] = pool[a.key] || []).push(a); n.actor = null; if (FX.say) { /* bubble expires on its own */ }
   }
@@ -357,13 +393,17 @@
   /* ================= entry points ================= */
   C.detectTier = () => { if (root.__crowdTier) return root.__crowdTier; const nv = root.navigator || {}, hc = nv.hardwareConcurrency || 4, mem = nv.deviceMemory || 4, mob = /iPhone|iPad|Android/i.test(nv.userAgent || ''); let t = hc >= 8 && mem >= 8 ? 'high' : hc >= 6 ? 'mid' : 'low'; if (mob && t === 'high') t = 'mid'; return t; };
   C.init = function (d, si, collide, seed, opt) {                  // pure entry point (tests call this with data and no engine)
-    D = d; SI = si; rng = mul((seed || 1) ^ 0x9e3779b9); Nav.init(collide); tier = (opt && opt.tier) || C.detectTier(); cap = capMax = D.population.cap[tier]; R = C.makeRoster(D, SI, seed || 1); R.forEach(n => { n.q = []; }); build(); initialPlace(); groups.length = 0; Q.length = 0; T = 0; alarmUntil = 0; C.roster = R; C.on = true; return R;
+    D = d; SI = si; WS = (d.population && d.population.ws) || WS; FX.WS = WS; rng = mul((seed || 1) ^ 0x9e3779b9); Nav.init(collide); tier = (opt && opt.tier) || C.detectTier(); cap = capMax = D.population.cap[tier]; R = C.makeRoster(D, SI, seed || 1); R.forEach(n => { n.q = []; }); build(); initialPlace(); groups.length = 0; Q.length = 0; T = 0; alarmUntil = 0; C.roster = R; C.on = true; return R;
   };
+  async function loadBodies() {                                  // extra bodies are a bonus: every failure just leaves the fuse bodies in charge
+    try { if (S.actors && S.actors.ensure) await S.actors.ensure(Object.keys(DONOR)); } catch (e) { console.warn('[crowd] donor bodies unavailable', e); }
+    try { if (S.teen && S.teen.load) await S.teen.load(['boy', 'girl']); } catch (e) { console.warn('[crowd] creator bodies unavailable', e); }
+  }
   C.start = async function () {
-    if (C.on) return true;
+    if (C.on) return true; setTimeout(() => { bodiesReady = true; }, 25000);
     try {
       const v = '?v=' + (root.__APP_VERSION || ''), J = async u => (await fetch(u + v)).json();
-      const [d, si] = await Promise.all([J('data/story/crowd.json'), J('data/story/crowd_sites.json'), FX.loadClips(), FX.loadProps()]); FX.armTint();
+      const [d, si] = await Promise.all([J('data/story/crowd.json'), J('data/story/crowd_sites.json'), FX.loadClips(), FX.loadProps()]); FX.armTint(); bodiesReady = false; loadBodies().then(() => { bodiesReady = true; }, () => { bodiesReady = true; });   // the bodies stream in behind the story; nobody spawns until they are in, so no one appears in the wrong body
       C.init(d, si, root.__world.E().collide, ((S.state && S.state.created) | 0) || 1); ctx.hour = hour(); manage(); return true;
     } catch (e) { console.warn('[crowd] the civilian ecosystem is off:', e); C.on = false; return false; }
   };

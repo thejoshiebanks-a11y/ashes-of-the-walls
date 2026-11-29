@@ -69,7 +69,7 @@
       if (g.mode === 'limb') { const fa = wp(g.j.replace('Hand', 'Forearm')); if (fa) { Y = norm([P[0] - fa[0], P[1] - fa[1], P[2] - fa[2]]); X = norm(cross(Y, F)); Z = cross(X, Y); } }
       const pt = h.pitch !== undefined ? h.pitch : (g.pitch || 0), cp = Math.cos(pt), sp = Math.sin(pt);      // tip the prop forward
       const Y2 = [Y[0] * cp + Z[0] * sp, Y[1] * cp + Z[1] * sp, Y[2] * cp + Z[2] * sp], Z2 = [Z[0] * cp - Y[0] * sp, Z[1] * cp - Y[1] * sp, Z[2] * cp - Y[2] * sp];
-      const o = g.off, s = (g.s || 1) * (h.scale || 1), p = h.actor, m = p.mat || (p.mat = new Float32Array(16)), sc = 1;
+      const kw = (a.cr && a.cr.h ? a.cr.h / 1.7 : 1) * (FX.WS || 1), o = g.off, s = (g.s || 1) * (h.scale || 1) * kw, p = h.actor, m = p.mat || (p.mat = new Float32Array(16)), sc = kw;   // props and grips are authored for a 1.7 m body: shrink them with the person
       const ox = o[0] * sc, oy = o[1] * sc, oz = o[2] * sc;
       m[0] = X[0] * s; m[1] = X[1] * s; m[2] = X[2] * s; m[3] = 0; m[4] = Y2[0] * s; m[5] = Y2[1] * s; m[6] = Y2[2] * s; m[7] = 0; m[8] = Z2[0] * s; m[9] = Z2[1] * s; m[10] = Z2[2] * s; m[11] = 0;
       m[12] = P[0] + X[0] * ox + Y[0] * oy + Z[0] * oz; m[13] = P[1] + X[1] * ox + Y[1] * oy + Z[1] * oz; m[14] = P[2] + X[2] * ox + Y[2] * oy + Z[2] * oz; m[15] = 1; p.x = m[12]; p.z = m[14]; p.hidden = a.hidden;
@@ -93,7 +93,7 @@
     for (let i = live.length - 1; i >= 0; i--) {
       const b = live[i], n = b.n; b.t += dt; const a = n.actor;
       if (b.t > b.ms || !a || a.hidden) { b.el.remove(); spare.push(b.el); live.splice(i, 1); continue; }
-      const E = root.__E, m = E && E.vp; if (!m) continue; const x = a.x, y = (a.gy || 0) + (n.h || 1.7) * (n.state === 'sitting' || n.state === 'eating' ? .78 : 1) + .38, z = a.z;
+      const E = root.__E, m = E && E.vp; if (!m) continue; const x = a.x, y = (a.gy || 0) + (n.h || 1.7) * (FX.WS || 1) * (n.state === 'sitting' || n.state === 'eating' ? .78 : 1) + .38, z = a.z;
       const cx = m[0] * x + m[4] * y + m[8] * z + m[12], cy = m[1] * x + m[5] * y + m[9] * z + m[13], cw = m[3] * x + m[7] * y + m[11] * z + m[15];
       if (cw < .1) { b.el.style.opacity = 0; continue; } const sx = (cx / cw * .5 + .5) * innerWidth, sy = (1 - (cy / cw * .5 + .5)) * innerHeight;
       b.el.style.left = sx.toFixed(1) + 'px'; b.el.style.top = sy.toFixed(1) + 'px'; b.el.style.opacity = b.t > b.ms - .35 ? Math.max(0, (b.ms - b.t) / .35) : 1;

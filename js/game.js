@@ -591,6 +591,7 @@ function actClass(a,mat){const m=mat.toLowerCase();
 function actTint(a){return mat=>{const L=a.look;if(!L)return null;const c=actClass(a,mat),col=L[c];if(!col)return null;return c==='skin'?[col[0],col[1],col[2],0]:[col[0],col[1],col[2],1]}}
 function actorClip(a,sp){
  if(a.forceClip)return a.forceClip;/* a.forceClip: [clip,rate] chosen by a cinematic */
+ if(a.cr&&window.__crowdClip){const r_=window.__crowdClip(a);if(r_)return r_}/* civilians (js/story/crowd.js) pick their own activity clip */
  if(a.pose==='crouch')return['L:Crouch Idle',1];
  if(a.pose==='fall')return[AN.meta.clips['L:Falling Idle']?'L:Falling Idle':'L:Unarmed Idle',1];
  {const r_=window.__actorClip&&window.__actorClip(a,sp);if(r_)return r_}
@@ -600,12 +601,14 @@ function actorClip(a,sp){
  return[a.idle||'L:Unarmed Idle',1]}
 function drawActors(dt){
  if(!AN||!gl||!ACTORS.length)return;dt=Math.min(.05,dt||.016);
- for(const a of ACTORS){
+ for(let pass=0;pass<2;pass++)for(const a of ACTORS){if((pass===1)!==!!a.late)continue;/* held and placed props (a.late) draw after the people so a hand-held prop never lags a frame behind the hand */
   const M=MD[a.key];if(!M||a.hidden)continue;
   if(a.isPlayer&&camDist<.7&&!window.__cine)continue;   // the lens is inside the body's reach: draw nothing rather than show the inside of the mesh
   if(a.isPlayer){const sp=Math.hypot(v[0],v[2]);a.x=H[0];a.z=H[2];a.gy=H[1]-HH;
     if(sp>.4){const ty=Math.atan2(v[0],v[2]);let d=ty-a.yaw;while(d>Math.PI)d-=6.2832;while(d<-Math.PI)d+=6.2832;a.yaw+=d*Math.min(1,dt*9)}
-    a.speed=grounded?sp:0;
+    /* the gait only plays with real ground under the feet: if the physics flag says grounded but the feet are clearly above the floor (a hop over a step, a ledge, a flicker after a jump with the stick held) the walk is held at zero so nobody strides on air */
+    {const gap=grounded&&!swimming&&sp>.3?H[1]-HH-floorY():0;a._hov=gap>.4?(a._hov||0)+dt:0}
+    a.speed=(grounded&&!(a._hov>.08))?sp:0;
     /* creator characters jump with the reference Jump clip: the stored frames follow the real flight: launch 21 -> apex 30 by the rising speed, then the contact pose 39 is reached only at the real ground contact (time-to-floor from the live height and fall speed), so the feet never touch down in mid-air, then the landing absorbs on frames 39-53; the feet stay pinned to the real ground the whole time, so nobody lands and walks on air */
     {const JC=a.live&&AN.meta.clips['M:Jump'],air=!grounded&&!swimming&&!grab&&cling<=0&&!hk[0].on&&!hk[1].on;a._air=(!grounded&&!swimming)?(a._air||0)+dt:0;
      /* two reference jumps: a standing jump (M:Jump, launch 21 / apex 30 / contact 39 / settled 53) and a running leap (L:Unarmed Jump Running, launch 12 / apex 22 / contact 32 / settled 42) picked by the speed at take-off, so a runner leaps stride-forward like a person instead of tucking up like a standing jump */
@@ -634,10 +637,10 @@ function drawActors(dt){
    M.adj=a.live?liveHead(a,M,dt):null;M.pose(toDirs(pz,1));if(sv)M.loc.set(sv,hi*16);M.adj=null;
    const sc=a.scale,wd=a.wide||1,U=[0,1,0],F=[Math.sin(a.yaw),0,Math.cos(a.yaw)],R=nrm(cross(U,F)),o=[a.x,a.gy+(a.fly||0),a.z];
    const mm=relModel(R.map(x=>x*sc*wd),U.map(x=>x*sc),F.map(x=>x*sc*wd),o,pz,M.py);if(a.vg!==undefined){if(M.low){let mn=1e9;for(const i of M.low){const w=M.W[i],y=mm[1]*w[12]+mm[5]*w[13]+mm[9]*w[14]+mm[13];if(y<mn)mn=y}mm[13]+=a.vg+(M.py||1)*.075*sc-mn}}else if(!a.fly)if(/^M:Standard_/.test(cn)){gfE=a._gf===undefined?-9:a._gf;groundFixL(M,mm,a.gy,true,sc,true,dt);a._gf=gfE}else{a._gf=undefined;groundFix(M,mm,a.gy,true,sc)}/* walk/run keep the captured vertical bounce: the body is lifted at once when a foot would sink but only settles slowly, instead of being glued to the lowest foot every frame *//* a.vg: a virtual ground height, unclamped (the opening sinks or heaves the Colossal) *//* a.fly: metres above ground, used by the opening for flying Scouts */
-   M.hsw=a.live?liveHair(a,M,mm,dt,sc,R,U,F):null;M.tintFn=a.tintFn||(a.tintFn=actTint(a));M.wnd=null;if(a.wind){const W=a.wind,tm=performance.now()*.001,sw_=Math.sin(tm*.37),sq_=Math.max(0,Math.min(1,(sw_+.35)/1.1)),g=W.g!==undefined?W.g:Math.max(.03,Math.min(1.2,.06+.98*sq_*sq_*(3-2*sq_)+(.04+.14*sq_)*Math.sin(tm*1.3+1)+.05*sq_*Math.sin(tm*3.1))),wx=W.dir[0]*W.str*g,wz=W.dir[1]*W.str*g,c=Math.cos(a.yaw),sn=Math.sin(a.yaw),mx=(wx*c-wz*sn)/sc,mz=(wx*sn+wz*c)/sc,P={};for(const k in W.parts){const q=W.parts[k];P[q.prim]=[mx*q.k,0,mz*q.k,q.top,q.span,q.flutter]}M.wnd={t:tm,p:P}}drawModel(M,mm,0,null,null,a.skipRe||(a.kind==='aot'?ACT_GEAR:null));M.wnd=null;M.hsw=null;
+   if(a.onPose)a.onPose(a,M,mm);/* a.onPose: place held props from the finished pose */M.hsw=a.live?liveHair(a,M,mm,dt,sc,R,U,F):null;M.tintFn=a.tintFn||(a.tintFn=actTint(a));M.wnd=null;if(a.wind){const W=a.wind,tm=performance.now()*.001,sw_=Math.sin(tm*.37),sq_=Math.max(0,Math.min(1,(sw_+.35)/1.1)),g=W.g!==undefined?W.g:Math.max(.03,Math.min(1.2,.06+.98*sq_*sq_*(3-2*sq_)+(.04+.14*sq_)*Math.sin(tm*1.3+1)+.05*sq_*Math.sin(tm*3.1))),wx=W.dir[0]*W.str*g,wz=W.dir[1]*W.str*g,c=Math.cos(a.yaw),sn=Math.sin(a.yaw),mx=(wx*c-wz*sn)/sc,mz=(wx*sn+wz*c)/sc,P={};for(const k in W.parts){const q=W.parts[k];P[q.prim]=[mx*q.k,0,mz*q.k,q.top,q.span,q.flutter]}M.wnd={t:tm,p:P}}drawModel(M,mm,0,null,null,a.skipRe||(a.kind==='aot'?ACT_GEAR:null));M.wnd=null;M.hsw=null;
   }else{
-   M.pose({});const sc=a.scale,U=[0,1,0],F=[Math.sin(a.yaw),0,Math.cos(a.yaw)],R=nrm(cross(U,F)),mm=modelMat(R,U,F,[a.x,a.y||0,a.z],sc);
-   M.tintFn=null;drawModel(M,mm,0,null,null,a.skipRe||null)}}}
+   M.pose({});const sc=a.scale,U=[0,1,0],F=[Math.sin(a.yaw),0,Math.cos(a.yaw)],R=nrm(cross(U,F)),mm=a.mat||modelMat(R,U,F,[a.x,a.y||0,a.z],sc);/* a.mat: a full placement matrix (held props) */
+   M.tintFn=a.tintFn||null;drawModel(M,mm,0,null,null,a.skipRe||null)}}}
 window.__initHandLoc=initHandLoc;window.__actors={
  list:ACTORS,
  add(d){const a=Object.assign({id:ACT_ID++,x:0,z:0,yaw:0,scale:PLS,kind:'aot',look:null,pi:0,wait:0,speed:0},d);ACTORS.push(a);return a},
@@ -694,6 +697,7 @@ function buildFB(){const J=E.J,vf=A.vf,ib=A.ib,inst=A.inst,re=/^(canal_fence|mk_
    for(let ix=Math.floor(x0/CS);ix<=Math.floor(x1/CS);ix++)for(let iz=Math.floor(z0/CS);iz<=Math.floor(z1/CS);iz++){const key=ix*100003+iz;let l=G.get(key);if(!l)G.set(key,l=[]);l.push(t)}}}}}
 function segD(p,a,b){const abx=b[0]-a[0],abz=b[1]-a[1],l2=abx*abx+abz*abz||1e-9;let u=((p[0]-a[0])*abx+(p[1]-a[1])*abz)/l2;u=u<0?0:u>1?1:u;const qx=a[0]+abx*u,qz=a[1]+abz*u;return[Math.hypot(p[0]-qx,p[1]-qz),qx,qz]}
 function blockStep(){if(!A||cling>0||vlt)return;if(!FB)buildFB();const r=.34,foot=H[1]-HH;
+ if(window.__solids)for(const q of window.__solids){if(foot>q.y1)continue;const dx=H[0]-q.x,dz=H[2]-q.z,d=Math.hypot(dx,dz),m=r+q.r;if(d<m&&d>1e-4){const k=(m-d)/d;H[0]+=dx*k;H[2]+=dz*k;const vn=(v[0]*dx+v[2]*dz)/d;if(vn<0){v[0]-=dx/d*vn;v[2]-=dz/d*vn}}}/* placed props and people are solid (js/story/crowd.js) */
  for(let pass=0;pass<2;pass++){const l=FB.G.get(Math.floor(H[0]/FB.CS)*100003+Math.floor(H[2]/FB.CS));if(l)for(const t of l){if(foot>t.y1-.08||H[1]+.5<t.y0)continue;const p=[H[0],H[2]];
    const sa=segD(p,t.a,t.b),sb=segD(p,t.b,t.c),sc=segD(p,t.c,t.a);let m=sa;if(sb[0]<m[0])m=sb;if(sc[0]<m[0])m=sc;
    const ins=((t.b[0]-t.a[0])*(p[1]-t.a[1])-(t.b[1]-t.a[1])*(p[0]-t.a[0]))>=0===(((t.c[0]-t.b[0])*(p[1]-t.b[1])-(t.c[1]-t.b[1])*(p[0]-t.b[0]))>=0)&&(((t.c[0]-t.b[0])*(p[1]-t.b[1])-(t.c[1]-t.b[1])*(p[0]-t.b[0]))>=0)===(((t.a[0]-t.c[0])*(p[1]-t.c[1])-(t.a[1]-t.c[1])*(p[0]-t.c[0]))>=0);

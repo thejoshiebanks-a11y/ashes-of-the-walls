@@ -44,7 +44,7 @@
 
   /* ---- spawning ---- */
   A.clearNpcs = () => { for (const id in A.npcs) root.__actors.remove(A.npcs[id].id); A.npcs = {}; if (A.anchor) { root.__actors.remove(A.anchor.id); A.anchor = null; } };
-  A.clearAll = () => { root.__actors.clear(false); A.npcs = {}; A.player = null; A.anchor = null; A.colossal = null; };
+  A.clearAll = () => { if (S.crowd && S.crowd.stop) S.crowd.stop(); root.__actors.clear(false); A.npcs = {}; A.player = null; A.anchor = null; A.colossal = null; };
   A.spawnNpc = function (id, x, z, yaw) {
     const d = S.data.npcs[id]; if (!d || !root.__actors.has(d.model)) return null;
     const a = root.__actors.add({ key: d.model, kind: d.kind, x, z, yaw: yaw || 0, scale: A.scaleFor(bodyH(d.model), d.height), look: d.look, headScale: d.head || 1, wide: d.width || 1, idle: d.idle, npcId: id, walk: d.walk || Math.min(1.1, 1.35 * 0.42 * d.height),

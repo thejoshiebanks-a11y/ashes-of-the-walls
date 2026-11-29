@@ -118,6 +118,31 @@
    ]
   },
   {
+   "title": "Townspeople (v0.9.39)",
+   "items": [
+    {
+     "what": "Universal Animation Library [Standard] (walk, idle, sit, talk, interact and more, retargeted onto the town’s people)",
+     "who": "Quaternius",
+     "lic": "CC0 1.0"
+    },
+    {
+     "what": "Fantasy Props MegaKit [Standard] (benches, tables, stools, crates, barrels, tools, carrots, bags, mugs, torches and more)",
+     "who": "Quaternius",
+     "lic": "CC0 1.0"
+    },
+    {
+     "what": "KinemIQ Free Animation Pack (35 game animations)",
+     "who": "KinemIQ",
+     "lic": "CC0"
+    },
+    {
+     "what": "NPC and character animations (harvest, repair, chop tree, carry walk, push, open chest, sitting talk, talk and more)",
+     "who": "3D Valley pack supplied by the project owner",
+     "lic": "as supplied with the pack (licence to be confirmed)"
+    }
+   ]
+  },
+  {
    "title": "Engine and story code",
    "items": [
     {

@@ -132,6 +132,10 @@ def head_fill(body, skins, cen=(0., 1.77, -.04), na=96, nt=40, tmax=140., inset=
     G = np.where(G <= 0, .1, G)
     G = minimum_filter(G, size=(3, 3), mode=('nearest', 'wrap')); G = gaussian_filter(G, 1.6, mode=('nearest', 'wrap')) - inset
     th = (np.arange(nt) + .5) / nt * np.radians(tmax); ph = (np.arange(na)) / na * 2 * np.pi
+    # a smooth oval cranium: the donor skull and face mask meet in a straight diagonal crease over the forehead (seen from the side the head "slopes from the middle"). Above the brow line the shell is blended into a true ellipsoid (centre, width .108, height .136, depth .142 forward / .118 back m: the measured size of this head), fading out before the brows
+    ex_ = np.cos(ph)[None, :] * np.sin(th)[:, None]; ey_ = np.cos(th)[:, None] * np.ones((1, na)); ez_ = np.sin(ph)[None, :] * np.sin(th)[:, None]
+    az_ = np.where(ez_ > 0, .142, .118); Ge = 1.0 / np.sqrt((ex_ / .108) ** 2 + (ey_ / .136) ** 2 + (ez_ / az_) ** 2); u = np.clip((np.radians(76.) - th) / np.radians(26.), 0, 1)[:, None]; w_ = u * u * (3 - 2 * u)
+    G = G * (1 - w_) + Ge * w_
     TH, PH = np.meshgrid(th, ph, indexing='ij'); dirs = np.stack([np.sin(TH) * np.cos(PH), np.cos(TH), np.sin(TH) * np.sin(PH)], -1)
     pos = (c + dirs * G[..., None]).reshape(-1, 3); out = (dirs).reshape(-1, 3)
     pole = c + np.array([0, 1, 0]) * G[0].mean(); pos = np.vstack([pos, pole[None]]); out = np.vstack([out, [[0, 1, 0]]]); n0 = nt * na; pi = n0
@@ -177,7 +181,7 @@ def blend_mask(p, rfun, c, inset=.0025, band=.07):
     L = np.linalg.norm(pos[u[:, 0]] - pos[u[:, 1]], axis=1); G = coo_matrix((np.r_[L, L], (np.r_[u[:, 0], u[:, 1]], np.r_[u[:, 1], u[:, 0]])), shape=(n, n)).tocsr()
     bd = dijkstra(G, indices=bv, min_only=True); t = np.clip(bd / band, 0, 1); t = t * t * (3 - 2 * t)
     ss = lambda x: (lambda y: y * y * (3 - 2 * y))(np.clip(x, 0, 1))
-    wy = ss((pos[:, 1] - 1.68) / .04); e = (1 - t) * wy
+    wy = ss((pos[:, 1] - 1.68) / .04); e = np.maximum((1 - t) * wy, ss((pos[:, 1] - 1.83) / .04))      # above the brow line the whole mask lies on the smooth oval cranium (no forehead plane at all)
     d = pos - c; r = np.linalg.norm(d, axis=1); rs = rfun(pos) + inset; rn = r - e * (r - rs)
     q = dict(p); q['pos'] = (c + d * (rn / np.maximum(r, 1e-9))[:, None]).astype(p['pos'].dtype)
     rad = d / np.maximum(r, 1e-9)[:, None]; sg = -1.0 if np.median((p['nrm'].astype(np.float64) * rad)[pos[:, 1] > 1.6].sum(1)) < 0 else 1.0; no = sg * p['nrm'].astype(np.float64); wn = ss((pos[:, 1] - 1.69) / .10) * .97
@@ -353,5 +357,41 @@ def main(out):
     ex += maid_outfit(d, body, T, wp, advshoe)
     ex += scout_outfit(None, body, T, wp)
     ex = [(p, t) for p, t in ex if not re.search(r'_(EyeWhite|EyeHL)$', p['mat'])]      # no white sclera plate or sparkle highlights: the eyes are the iris, the lash line and the skin around them
+    ex = eye_whites(ex)
     BB.assemble('girl', ex, wp, out)
+
+def eye_whites(ex):
+    """the donor faces have no sclera: the 'white' of each eye was a patch of the face's own skin, which the game's skin dye turns pink / red. Every face gets a real white plate (Face<k>_EyeWhite, never dyed) built from its own iris plate, a little wider than the iris and a hair behind it. The cat-girl and maid lash sheets are lifted so their strokes sit on the lid above the iris instead of across it."""
+    out = []
+    for p, t in ex:
+        m = re.match(r'Face(\d)_(Iris|Eyeline)$', p['mat'])
+        if m and m.group(2) == 'Eyeline' and m.group(1) in ('3', '4'):
+            q = dict(p); q['pos'] = p['pos'].copy(); q['pos'][:, 1] += {'3': .0075, '4': .0055}[m.group(1)]; out.append((q, t)); continue
+        out.append((p, t))
+        if m and m.group(2) == 'Iris':
+            P0 = p['pos'].astype(np.float64); seg = 28; rings = (.34, .68, 1.0); pos_l = []; ix_l = []; nrm_l = []
+            from scipy.spatial import cKDTree
+            sk = next(pp['pos'].astype(np.float64) for pp, _ in ex if pp['mat'] == 'Face%s_Skin' % m.group(1)); skf = sk[sk[:, 2] > .02]; skt = cKDTree(skf[:, :2])
+            it_ = cKDTree(P0[:, :2])
+            for sgn in (-1, 1):
+                mk = P0[:, 0] * sgn > 0
+                if not mk.any(): continue
+                lo, hi = P0[mk].min(0), P0[mk].max(0); c = (lo + hi) / 2; rx, ry = (hi[0] - lo[0]) / 2 * 1.30, (hi[1] - lo[1]) / 2 * 1.04; zc = lo[2] - .0016; b = len(pos_l)
+                pos_l.append([c[0], c[1], zc]); a_ = np.linspace(0, 2 * np.pi, seg, endpoint=False)
+                for rf in rings:                       # a shallow dish: it lies a hair above the skin around the eye and behind the iris in the middle
+                    xy = np.stack([c[0] + np.cos(a_) * rx * rf, c[1] + np.sin(a_) * ry * rf], 1); zs = skf[skt.query(xy, k=4)[1], 2].mean(1) + .0008
+                    dq, iq = it_.query(xy); zi = P0[iq, 2] - .0007; zz = np.maximum(zc, zs); zz = np.where(dq < .0035, np.minimum(zz, zi), zz)      # never in front of the iris itself
+                    pos_l += [[xy[k, 0], xy[k, 1], zz[k]] for k in range(seg)]
+                nrm_l += [[0, 0, 1]] * (1 + seg * len(rings))
+                ix_l += [[b, b + 1 + k, b + 1 + (k + 1) % seg] for k in range(seg)]
+                for r_ in range(len(rings) - 1):
+                    o0, o1 = b + 1 + r_ * seg, b + 1 + (r_ + 1) * seg
+                    for k in range(seg): k2 = (k + 1) % seg; ix_l += [[o0 + k, o1 + k, o1 + k2], [o0 + k, o1 + k2, o0 + k2]]
+            P = np.array(pos_l); N_ = np.array(nrm_l, dtype=p['nrm'].dtype)
+            uvw = np.full((len(P), 2), .5, dtype=p['uv'].dtype); q = dict(p, mat='Face%s_EyeWhite' % m.group(1), pos=P.astype(p['pos'].dtype), nrm=N_, uv=uvw, ix=np.array(ix_l, dtype=p['ix'].dtype).reshape(-1), srctex=99)
+            nn = cKDTree(P0).query(P)[1]
+            for k_ in ('jj', 'ww'):
+                if k_ in p: q[k_] = p[k_][nn]
+            tt = dict(t); tt[99] = Image.new('RGBA', (8, 8), (247, 247, 245, 255)); out.append((q, tt))
+    return out
 if __name__ == '__main__': main(sys.argv[1])

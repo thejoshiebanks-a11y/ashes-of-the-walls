@@ -1,4 +1,13 @@
 # Changelog
+## 0.9.39 (on top of 0.9.38)
+- **Living town:** about 96 named townspeople (merchants, farmers, shopkeepers, craftsmen, labourers, housekeepers, children, elderly, ordinary civilians, guards, a woodcutter) with households, personalities, friends and daily routines on the game clock: stalls, farming (plant, water, harvest), hauling crates, crafting, chopping, fetching water, shopping, meals, benches, children's tag, strolls, guard patrols (torches at night).
+- **Behaviour:** a 13-state machine (idle, walking, running, working, talking, shopping, sitting, eating, carrying, interacting, returning home, reacting, following schedule); people sit on real benches and stools, hold real props in their hands, queue and avoid each other and the player (navigation reads the game's own collision grid; no second world).
+- **Social:** greetings, two-to-four person conversations with a speaking order, friends and family talk more, customers and merchants trade, people remember you (relationship counts are saved).
+- **You:** walk up to anyone and press the talk button (Browse wares at stalls). Sprinting or flying close to people startles them. The wall breach sends everyone home and guards run to it. More interactions (dialogue, quests, trading) plug into `STORY.crowd.register`.
+- **Performance:** three distance tiers, a visible-people cap by device (and a frame-time governor), pooled actors and props, one shared props model.
+- **Jump:** see docs note; **Female:** real white eyes (never dyed), lashes no longer across the iris on the Sharp and Maid faces, and a rounder oval bald head.
+- Verified in simulation, unit tests and renders. Never run on a phone.
+
 ## 0.9.38 (on top of 0.9.37)
 - **Ninja outfit removed** permanently from the male creator (saved characters wearing it become Peasant).
 - **Jump:** hop speed capped, weaker air steering, and the floor probe now sweeps from low so no "invisible stairs" after a joystick jump.

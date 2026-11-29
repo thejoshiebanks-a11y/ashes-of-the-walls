@@ -26,3 +26,9 @@ Creator characters (v0.9.12). The new anime body, outfits and animations were as
 - Maid dress and straight hime-cut hairstyle: "Anime Maid Character Model - VR Chat" (https://sketchfab.com/3d-models/anime-maid-character-model-vr-chat-bd2075e771a249aabfb0937b76867dfe) by VR Avatars (https://sketchfab.com/VR_Avatars), CC-BY 4.0.
 - Bob-with-braids hairstyle and "Sharp" face: "Cat Girl - Anime Character Model" (https://sketchfab.com/3d-models/cat-girl-anime-character-model-c3ebdd8cadf549cda8fd01685bf76ed0) by VR Avatars (https://sketchfab.com/VR_Avatars), CC-BY 4.0.
 - Female Scout Regiment outfit: "Aotwa mikasa ackerman" (https://sketchfab.com/3d-models/aotwa-mikasa-ackerman-20d55c7c03a447e2876212ef34cccc1b) by Prime Slayer3D (https://sketchfab.com/ianadrielbravo), CC-BY 4.0.
+
+Townspeople (v0.9.39). The living town (civilian routines, props and animations) uses:
+- Universal Animation Library [Standard] by Quaternius (https://quaternius.com), CC0 1.0: walk, idle, sit, talk, interact, carry and more clips, retargeted by bone direction onto the game's people.
+- Fantasy Props MegaKit [Standard] by Quaternius (https://quaternius.com), CC0 1.0: benches, tables, stools, crates, barrels, buckets, carrots, bags, mugs, torches, workbench, anvil and other props.
+- KinemIQ Free Animation Pack (35 game animations), CC0: walks, runs, carry, sit and interaction clips.
+- "NPC and character animations" (harvest, repair, chop tree, carry walk, push, open chest, sitting talk, talk, water, plant and more): the 3D Valley pack supplied by the project owner; licence as supplied with the pack, to be confirmed before any public release.

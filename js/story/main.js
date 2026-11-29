@@ -124,6 +124,7 @@
       const k = at('kids'); KIDS.forEach(([id, ox, oz]) => ACT.spawnNpc(id, k.x + ox, k.z + oz, yawTo(k.x + ox, k.z + oz, k.x, k.z + 0.2)));
     });
     syncActors();
+    if (S.crowd && S.crowd.start) await S.crowd.start();                // the town's civilians (js/story/crowd.js); never blocks or breaks the story if it cannot load
   }
   function syncActors() {                                   // the Anchor stands wherever the story needs them
     if (!ACT.anchor || !S.world.points().length) return;
@@ -141,10 +142,12 @@
     wasPlaying = true; nTick++;
     if (mode !== 'story') return;
     S.state.playSec += dt;
+    if (S.crowd && S.crowd.on) S.crowd.update(dt);
     const me = G.pos(); S.world.tick(me.x, me.z);
     if (nTick % 20 === 0) { syncActors(); ACT.faceTowards(me.x, me.z, 9); }
     const near = S.world.nearest(me.x, me.z);
-    UI.setTalk(near ? 'Talk to ' + nameOf(near.p) : null, () => startTalk(near)); UI._near = near;
+    const cn = !near && S.crowd && S.crowd.on ? S.crowd.talkTarget() : null;       // a civilian in reach, when no story character is
+    UI.setTalk(near ? 'Talk to ' + nameOf(near.p) : cn ? cn.label : null, near ? () => startTalk(near) : cn ? cn.run : null); UI._near = near;
     const W = innerWidth, Hh = innerHeight, marks = S.quests.markers(), list = [];
     for (const a of S.world.active()) {
       const p = a.p, q = S.world.pos(p), d = Math.hypot(q.x - me.x, q.z - me.z), obj = marks[p.id];
@@ -175,7 +178,7 @@
     async breach() {
       S.fsm.set('cutscene'); doc.body.classList.add('sv-letterbox'); UI.letterbox(true); AU.stopMusic(); AU.wind(0.02);
       await sleep(900); AU.thud(1); UI.shake(900); await sleep(1100);
-      AU.lightning(); UI.flash(1200); UI.shake(1800); AU.crowd(5); AU.thud(1.2); await sleep(1500);
+      AU.lightning(); UI.flash(1200); UI.shake(1800); AU.crowd(5); AU.thud(1.2); if (S.crowd && S.crowd.on) { const me = G.pos(); S.crowd.alert(me.x, me.z, 'alarm', 600); } await sleep(1500);
       const done = once('dialogue:end'); S.dialogue.start('breach_fate'); await done;
       doc.body.classList.remove('sv-letterbox'); UI.letterbox(false); cineOff();
       capture(); await doSave('auto').catch(() => {});

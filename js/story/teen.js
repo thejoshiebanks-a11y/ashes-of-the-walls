@@ -129,7 +129,7 @@
       if (m === 'Skin_Body') return rv >= 3 && outfit !== clayOutfit;      // bare body with the boxers; a body pressed in under the cloth for every other outfit
       if (m === 'Skin_BodyD') return !(rv >= 3 && outfit !== clayOutfit);
       if (m === 'Skin_BodyL') return !(rv >= 3 && O.legs);                  // bare shins for the outfits whose trousers stop at the calf
-      const f = FACEP.exec(m); if (f) return +f[1] !== k.face || (/^(Iris|EyeHL)$/.test(f[2]) && rv < 1);
+      const f = FACEP.exec(m); if (f) return +f[1] !== k.face || (/^(Iris|EyeHL|EyeWhite)$/.test(f[2]) && rv < 1);
       if (m.startsWith('Hair_')) { if (rv < 2 || hood) return true; if (H.bald) return true; return m !== 'Hair_' + H.f && m !== 'Hair_' + H.k; }
       if (m.startsWith('Gear_')) return !(gearOn && rv >= 3);
       if (m === 'Outfit_Ranger_HeadHood') return !hood || outfit !== 'Ranger';

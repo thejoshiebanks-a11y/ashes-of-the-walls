@@ -36,3 +36,5 @@ console.log('jump tests:',pass,'passed');
  t('a standing jump keeps a small drift allowance and a walking jump keeps its own speed',()=>{const v=[0,0,1],h=mk()({hop:2.3},v);h.start();assert(Math.abs(v[2]-1)<1e-9&&h.get()>=1.6)});
  t('source: air steering is weak and capped while hopping, cleared by hook/gas/landing',()=>{assert(/jAir\?P\.steer\*\.3/.test(src));assert(/if\(h_>jAir\)/.test(src));assert(/jAir=0;\/\* a plain jump/.test(src));assert(/v\[1\]=0;jAir=0;/.test(src))});
 }
+
+{const s=fs.readFileSync(R+'/js/game.js','utf8');t('source: the walk speed is gated on real ground contact (no striding on air)',()=>{assert(/a\._hov=gap>\.4/.test(s)&&/a\.speed=\(grounded&&!\(a\._hov>\.08\)\)\?sp:0/.test(s))})}

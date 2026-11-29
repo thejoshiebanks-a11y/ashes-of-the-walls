@@ -25,6 +25,8 @@ Creator characters (v0.9.12). The new anime body, outfits and animations were as
 - Female hairstyle (soft cropped bob): "Galaxia anime girl" (https://sketchfab.com/3d-models/galaxia-anime-girl-485f95459fa747fdbe42c87203e1a156) by Tatenashi (https://sketchfab.com/Tatenashi), CC-BY 4.0.
 - Maid dress and straight hime-cut hairstyle: "Anime Maid Character Model - VR Chat" (https://sketchfab.com/3d-models/anime-maid-character-model-vr-chat-bd2075e771a249aabfb0937b76867dfe) by VR Avatars (https://sketchfab.com/VR_Avatars), CC-BY 4.0.
 - Bob-with-braids hairstyle and "Sharp" face: "Cat Girl - Anime Character Model" (https://sketchfab.com/3d-models/cat-girl-anime-character-model-c3ebdd8cadf549cda8fd01685bf76ed0) by VR Avatars (https://sketchfab.com/VR_Avatars), CC-BY 4.0.
+- "Jade" face and feathered-bob hairstyle: "Princess Anime Girl - Fully Rigged 3D Model" (https://sketchfab.com/3d-models/princess-anime-girl-fully-rigged-3d-model-170d225195f148aea9ccb66adbcfda0a) by infinitymanpk (https://sketchfab.com/infinitymanpk), CC-BY 4.0.
+- "Ember" face, long-silken-locks hairstyle and the Hallowed coat outfit: "Anime2" (https://sketchfab.com/3d-models/anime2-b5b0ee23e0084d20a15b7d29df3ec7ee) by infinitymanpk (https://sketchfab.com/infinitymanpk), CC-BY 4.0.
 - Female Scout Regiment outfit: "Aotwa mikasa ackerman" (https://sketchfab.com/3d-models/aotwa-mikasa-ackerman-20d55c7c03a447e2876212ef34cccc1b) by Prime Slayer3D (https://sketchfab.com/ianadrielbravo), CC-BY 4.0.
 
 Townspeople (v0.9.39). The living town (civilian routines, props and animations) uses:

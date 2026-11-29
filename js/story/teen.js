@@ -33,7 +33,8 @@
     { id: 'Gown', name: 'Noble gown', locked: false, dye: true, g: 'f' },
     { id: 'Adventurer', name: 'Wayfarer corset', locked: true, flag: 'scout_unlocked', note: 'Unlocks during missions', dye: false, g: 'f' },
     { id: 'Maid', name: 'Maid dress', locked: false, dye: true, g: 'f' },
-    { id: 'FScout', name: 'Scout Regiment', locked: true, flag: 'scout_unlocked', note: 'Unlocks during missions', g: 'f' }];
+    { id: 'FScout', name: 'Scout Regiment', locked: true, flag: 'scout_unlocked', note: 'Unlocks during missions', g: 'f' },
+    { id: 'Tunic', name: 'Hallowed coat', locked: false, dye: true, g: 'f' }];
   T.GEARLOCK = { flag: 'odm_unlocked', note: 'Unlocks after you finish training' };
   T.gearUnlocked = () => !!(S.flag && S.flag(T.GEARLOCK.flag));
   T.HAIR = [{ id: 'B0', name: 'Short fringe', f: 'B0', k: 'B0Back' }, { id: 'D0', name: 'Spiked crop', f: 'D0', k: 'D0Back' },
@@ -43,13 +44,14 @@
     { id: 'FA0', name: 'Side-swept bob', f: 'FA0', k: 'FA0Back', g: 'f' }, { id: 'FB0', name: 'Long fringe', f: 'FB0', k: 'FB0Back', g: 'f' }, { id: 'FC0', name: 'Flowing locks', f: 'FC0', k: 'FC0Back', g: 'f' },
     { id: 'FD0', name: 'Short crop', f: 'FD0', k: 'FD0Back', g: 'f' }, { id: 'FE0', name: 'Bob and band', f: 'FE0', k: 'FE0Back', g: 'f' },
     { id: 'FF0', name: 'Soft cropped bob', f: 'FF0', k: 'FF0Back', g: 'f' },
-    { id: 'FG0', name: 'Straight hime cut', f: 'FG0', k: 'FG0Back', g: 'f' }, { id: 'FH0', name: 'Bob with braids', f: 'FH0', k: 'FH0Back', g: 'f' }];
+    { id: 'FG0', name: 'Straight hime cut', f: 'FG0', k: 'FG0Back', g: 'f' }, { id: 'FH0', name: 'Bob with braids', f: 'FH0', k: 'FH0Back', g: 'f' },
+    { id: 'FI0', name: 'Feathered bob', f: 'FI0', k: 'FI0Back', g: 'f' }, { id: 'FJ0', name: 'Long silken locks', f: 'FJ0', k: 'FJ0Back', g: 'f' }];
   T.baseOf = L => T.BASES[(L && L.base) | 0] || T.BASES[0];
   T.hairsFor = b => { const f = (T.BASES[b | 0] || T.BASES[0]).g === 'f'; return T.HAIR.map((h, i) => ({ h, i })).filter(x => x.h.bald || (x.h.g === 'f') === f); };
   T.outfitsFor = b => { const g = (T.BASES[b | 0] || T.BASES[0]).g || 'm'; return T.OUTFITS.map((o, i) => ({ o, i })).filter(x => !x.o.g || x.o.g === g); };
   T.baseHair = b => Math.max(0, T.HAIR.findIndex(h => h.f === (T.BASES[b | 0] || T.BASES[0]).hair));
-  T.FACES = ['Calm', 'Fierce', 'Gentle', 'Bright', 'Sly', 'Soft'].map((n, i) => ({ id: 'Face' + i, name: n }));
-  T.facesFor = b => (T.BASES[b | 0] || T.BASES[0]).g === 'f' ? T.FACES.slice(0, 5).map((f, i) => ({ id: f.id, name: ['Soft', 'Bright', 'Calm', 'Sharp', 'Gentle'][i], i })) : T.FACES.map((f, i) => ({ id: f.id, name: f.name, i }));
+  T.FACES = ['Calm', 'Fierce', 'Gentle', 'Bright', 'Sly', 'Soft', 'Ember'].map((n, i) => ({ id: 'Face' + i, name: n }));
+  T.facesFor = b => (T.BASES[b | 0] || T.BASES[0]).g === 'f' ? T.FACES.map((f, i) => ({ id: f.id, name: ['Soft', 'Bright', 'Calm', 'Sharp', 'Gentle', 'Jade', 'Ember'][i], i })) : T.FACES.slice(0, 6).map((f, i) => ({ id: f.id, name: f.name, i }));
   T.HAIRCOL = [C('Black', 24, 21, 22), C('Dark brown', 58, 42, 32), C('Brown', 92, 66, 48), C('Chestnut', 116, 80, 56), C('Auburn', 128, 64, 46), C('Ginger', 168, 94, 52), C('Blond', 200, 170, 112), C('Ash blond', 180, 166, 138), C('Silver', 190, 192, 204), C('Crimson', 150, 30, 40), C('Midnight', 30, 38, 84), { name: 'Original', c: null, css: 'linear-gradient(135deg,#c93030 33%,#3a3a3a 33% 66%,#4ec9a0 66%)' }];   // 'Original' keeps the colour the model was painted with
   T.EYES = [C('Black', 22, 18, 18), C('Dark brown', 82, 50, 30), C('Hazel', 132, 102, 42), C('Green', 62, 138, 82), C('Blue', 72, 112, 188), C('Grey', 134, 142, 154), C('Amber', 198, 140, 42)];
   T.SKIN = [C('Natural', 255, 255, 255), C('Warm', 250, 232, 214), C('Olive', 224, 205, 176), C('Tan', 200, 178, 152), C('Golden', 176, 150, 122), C('Brown', 150, 126, 108), C('Deep', 106, 90, 80), C('Sun', 238, 203, 176)];   // multipliers on the teen's own skin, kept close to neutral so the hue stays natural
@@ -82,7 +84,7 @@
       const o3 = ['Under', 'Peasant', 'Ranger', 'Scout', 'Dragon', 'Ninja', 'Gown', 'Adventurer', 'Maid'][k.outfit | 0] || 'Under'; k.outfit = Math.max(0, T.OUTFITS.findIndex(o => o.id === (o3 === 'Ninja' ? 'Peasant' : o3))); k.v = 4; }
     if (!T.BASES[k.base]) k.base = 0;
     if (!T.FACES[k.face]) k.face = 0; if (!T.HAIR[k.hair]) k.hair = 0; if (!T.OUTFITS[k.outfit]) k.outfit = 0; if (!T.BOXCOL[k.under]) k.under = 0;
-    { const g = (T.BASES[k.base].g) || 'm'; if (g === 'f' && k.face > 4) k.face = 0;
+    { const g = (T.BASES[k.base].g) || 'm'; if (k.face >= T.facesFor(k.base).length) k.face = 0;
       if (!T.hairsFor(k.base).some(x => x.i === k.hair)) k.hair = T.baseHair(k.base);
       if (!T.outfitsFor(k.base).some(x => x.i === k.outfit)) k.outfit = 0; }
     return k; };
@@ -123,7 +125,7 @@
     const rv = T.reveal ? T.reveal.st : 3;                    // creator intro: 0 clay mannequin, 1 skin + eyes, 2 hair, 3 everything
     const hood = rv > 2 && outfit === 'Ranger' && k.cloak, cloak = rv > 2 && outfit === 'Scout' && k.cloak;
     const clayOutfit = 'Under', gearOn = !!k.gear && T.gearUnlocked();
-    a.armOut = T.isFemale(k) ? ({ Gown: .32, Maid: .3, Adventurer: .14, FScout: .05 }[outfit] || 0) : 0;      // at rest the arms stand clear of a flared skirt, so the hands never sink into the gown
+    a.armOut = T.isFemale(k) ? ({ Gown: .32, Maid: .3, Adventurer: .14, FScout: .05, Tunic: .12 }[outfit] || 0) : 0;      // at rest the arms stand clear of a flared skirt, so the hands never sink into the gown
     a.skipRe = { test: m => {
       if (m === 'Skin_Neck') return false;
       if (m === 'Skin_Body') return rv >= 3 && outfit !== clayOutfit;      // bare body with the boxers; a body pressed in under the cloth for every other outfit

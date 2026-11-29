@@ -12,8 +12,9 @@ RIGIFY = dict(zip(BB.SHORT, ['DEF-spine', 'DEF-thigh.L', 'DEF-shin.L', 'DEF-foot
                                  'DEF-shoulder.L', 'DEF-upper_arm.L', 'DEF-forearm.L', 'DEF-hand.L', 'DEF-spine.005', 'DEF-spine.006', None, None, 'DEF-shoulder.R', 'DEF-upper_arm.R', 'DEF-forearm.R', 'DEF-hand.R']))
 SRC += [('galaxia', os.path.join(S, 'ag2', 'Anime Girl Model 2', 'galaxia_anime_girl.glb'), BB.VRM, 'y')]     # 'Galaxia anime girl' by Tatenashi, CC-BY-4.0: one hairstyle only
 SRC += [('cat', os.path.join(S, 'ag3', 'cat_girl.glb'), BB.VRM, 'y'), ('maid', os.path.join(S, 'ag3', 'maid_vrchat.glb'), BB.MAIDT, 'zup')]     # 'Cat Girl' and 'Anime Maid Character Model' by VR Avatars, CC-BY-4.0: a hairstyle with ears, and the maid dress
-FACES = ['dancer', 'fit', 'ag', 'cat', 'maid']         # face 0..4
-HAIRS = [('dancer', 'FA'), ('fit', 'FB'), ('ag', 'FC'), ('g3', 'FD'), ('g4', 'FE'), ('galaxia', 'FF'), ('maid', 'FG'), ('cat', 'FH')]        # donor, id prefix  (id + '0')
+SRC += [('princess', os.path.join(S, 'nf', 'princess.glb'), BB.VRM, 'vrm'), ('anime2', os.path.join(S, 'nf', 'anime2.glb'), BB.VRM, 'vrm')]     # 'Princess anime girl' and 'anime2' by infinitymanpk, CC-BY-4.0: a face and a hairstyle each
+FACES = ['dancer', 'fit', 'ag', 'cat', 'maid', 'princess', 'anime2']         # face 0..4
+HAIRS = [('dancer', 'FA'), ('fit', 'FB'), ('ag', 'FC'), ('g3', 'FD'), ('g4', 'FE'), ('galaxia', 'FF'), ('maid', 'FG'), ('cat', 'FH'), ('princess', 'FI'), ('anime2', 'FJ')]        # donor, id prefix  (id + '0')
 def load():
     d = {}
     for key, rel, tb, mode in SRC:
@@ -45,7 +46,7 @@ def load():
                             import cv2
                             a[..., :3] = (30, 22, 24); big = cv2.morphologyEx((mx > 120).astype(np.uint8), cv2.MORPH_OPEN, np.ones((7, 7), np.uint8)); big = cv2.dilate(big, np.ones((9, 9), np.uint8)); a[..., 3][big > 0] = 0; a[..., 3] = np.minimum(255, cv2.dilate(a[..., 3], np.ones((3, 3), np.uint8)).astype(np.int32) * 2).astype(np.uint8)
                         texs[p['tex']] = Image.fromarray(a, 'RGBA')
-        if key in ('dancer', 'fit', 'ag', 'cat', 'maid'):                        # lashes and lid lines are black on every female face (some sheets carried pale pink or white strokes)
+        if key in ('dancer', 'fit', 'ag', 'cat', 'maid', 'princess', 'anime2'):                        # lashes and lid lines are black on every female face (some sheets carried pale pink or white strokes)
             texs = list(texs)
             for p in raw:
                 if p['key'] == 'Eyeline' and p['tex'] is not None:
@@ -276,6 +277,13 @@ def maid_outfit(d, body, T, wp, advshoe):
     ti = max(st) + 1000; st[ti] = Image.fromarray(a.astype(np.uint8), 'RGBA'); out.append((q, T)); out.append((dict(sp, srctex=ti), st))
     return out
 
+def tunic_outfit(d, wp):
+    """the white fantasy coat-tunic and boots of 'anime2' (infinitymanpk, CC-BY-4.0) on our body: same VRoid skeleton, so the cloth is carried over by its joints"""
+    traw, twp, ttx = d['anime2']; ttx = dict(ttx)
+    op = C.shift_by_joints(BB.name_native([p for p in traw if p['key'] in ('Tops', 'Shoes')], 'x', 'Tunic'), twp, wp)
+    for p in op: ttx[p['srctex']] = NO.opaque(ttx[p['srctex']])
+    return [(p, ttx) for p in op]
+
 def scout_outfit(S_, body, T, wp):
     """female Scout Regiment uniform from the 'Aotwa Mikasa Ackerman' model by Prime Slayer3D (CC-BY-4.0): cropped jacket with the Wings emblem, scarf, white shirt, black skirt-flap, white trousers with the leg harness and tall boots, fitted to our body. A thin lining cut from our own body, in the cloth colours, closes every hairline where the donor's thinner shapes would show skin"""
     import scout_probe as SP
@@ -336,6 +344,8 @@ def main(out):
                 if mm.sum() > 20:                                  # meet the skull exactly where the mask ends (forehead / temples), not only on average
                     gain = np.clip(_samp(tex0[body['srctex']], body['uv'][(body['pos'][:, 1] > 1.70) & (body['pos'][:, 1] < 1.80) & (body['pos'][:, 2] > -.09)]).mean(0) / _samp(nt, p['uv'][mm]).mean(0), .9, 1.1)
                     a = np.asarray(nt.convert('RGBA')).astype(np.float64); a[..., :3] = np.clip(a[..., :3] * gain, 0, 255); nt = BB.Image.fromarray(a.astype(np.uint8), 'RGBA') if hasattr(BB, 'Image') else __import__('PIL.Image', fromlist=['x']).fromarray(a.astype(np.uint8), 'RGBA')
+                if k >= 5:                                         # the added faces are brought to the same skin value as the first five (mean of their skin colour 247 / 227 / 212), so every face meets the neck and the dyes alike
+                    ms = np.asarray(BB.mean_skin(nt), float); a = np.asarray(nt.convert('RGBA')).astype(np.float64); a[..., :3] = np.clip(a[..., :3] * np.clip(np.array([247.4, 226.8, 211.8]) / ms, .85, 1.15), 0, 255); nt = __import__('PIL.Image', fromlist=['x']).fromarray(a.astype(np.uint8), 'RGBA')
                 newtex[p['srctex']] = nt
         part = [trim_top(p, 1.80) if p['mat'].endswith('_Skin') else p for p in part]; ex += [(p, newtex) for p in part]; skp.append(next(p for p in part if p['mat'].endswith('_Skin'))['pos'])
     hb, rfun, hc = head_fill(body, skp); ex[0] = (hb, tex0); ex[1] = (tuck_torso(dict(hb, mat='Skin_BodyD')), tex0)
@@ -356,42 +366,8 @@ def main(out):
         ex += [(p, otx) for p in op]; advshoe = (dict(next(p for p in op if p['mat'].endswith('_Shoes')), mat='Outfit_Maid_Shoes'), otx)
     ex += maid_outfit(d, body, T, wp, advshoe)
     ex += scout_outfit(None, body, T, wp)
-    ex = [(p, t) for p, t in ex if not re.search(r'_(EyeWhite|EyeHL)$', p['mat'])]      # no white sclera plate or sparkle highlights: the eyes are the iris, the lash line and the skin around them
-    ex = eye_whites(ex)
+    ex += tunic_outfit(d, wp)
+    # the eyes are the donors' own (white of the eye, iris, highlight, lash line): untouched, exactly as in the models you uploaded; only the iris is recoloured by the game
     BB.assemble('girl', ex, wp, out)
 
-def eye_whites(ex):
-    """the donor faces have no sclera: the 'white' of each eye was a patch of the face's own skin, which the game's skin dye turns pink / red. Every face gets a real white plate (Face<k>_EyeWhite, never dyed) built from its own iris plate, a little wider than the iris and a hair behind it. The cat-girl and maid lash sheets are lifted so their strokes sit on the lid above the iris instead of across it."""
-    out = []
-    for p, t in ex:
-        m = re.match(r'Face(\d)_(Iris|Eyeline)$', p['mat'])
-        if m and m.group(2) == 'Eyeline' and m.group(1) in ('3', '4'):
-            q = dict(p); q['pos'] = p['pos'].copy(); q['pos'][:, 1] += {'3': .0075, '4': .0055}[m.group(1)]; out.append((q, t)); continue
-        out.append((p, t))
-        if m and m.group(2) == 'Iris':
-            P0 = p['pos'].astype(np.float64); seg = 28; rings = (.34, .68, 1.0); pos_l = []; ix_l = []; nrm_l = []
-            from scipy.spatial import cKDTree
-            sk = next(pp['pos'].astype(np.float64) for pp, _ in ex if pp['mat'] == 'Face%s_Skin' % m.group(1)); skf = sk[sk[:, 2] > .02]; skt = cKDTree(skf[:, :2])
-            it_ = cKDTree(P0[:, :2])
-            for sgn in (-1, 1):
-                mk = P0[:, 0] * sgn > 0
-                if not mk.any(): continue
-                lo, hi = P0[mk].min(0), P0[mk].max(0); c = (lo + hi) / 2; rx, ry = (hi[0] - lo[0]) / 2 * 1.30, (hi[1] - lo[1]) / 2 * 1.04; zc = lo[2] - .0016; b = len(pos_l)
-                pos_l.append([c[0], c[1], zc]); a_ = np.linspace(0, 2 * np.pi, seg, endpoint=False)
-                for rf in rings:                       # a shallow dish: it lies a hair above the skin around the eye and behind the iris in the middle
-                    xy = np.stack([c[0] + np.cos(a_) * rx * rf, c[1] + np.sin(a_) * ry * rf], 1); zs = skf[skt.query(xy, k=4)[1], 2].mean(1) + .0008
-                    dq, iq = it_.query(xy); zi = P0[iq, 2] - .0007; zz = np.maximum(zc, zs); zz = np.where(dq < .0035, np.minimum(zz, zi), zz)      # never in front of the iris itself
-                    pos_l += [[xy[k, 0], xy[k, 1], zz[k]] for k in range(seg)]
-                nrm_l += [[0, 0, 1]] * (1 + seg * len(rings))
-                ix_l += [[b, b + 1 + k, b + 1 + (k + 1) % seg] for k in range(seg)]
-                for r_ in range(len(rings) - 1):
-                    o0, o1 = b + 1 + r_ * seg, b + 1 + (r_ + 1) * seg
-                    for k in range(seg): k2 = (k + 1) % seg; ix_l += [[o0 + k, o1 + k, o1 + k2], [o0 + k, o1 + k2, o0 + k2]]
-            P = np.array(pos_l); N_ = np.array(nrm_l, dtype=p['nrm'].dtype)
-            uvw = np.full((len(P), 2), .5, dtype=p['uv'].dtype); q = dict(p, mat='Face%s_EyeWhite' % m.group(1), pos=P.astype(p['pos'].dtype), nrm=N_, uv=uvw, ix=np.array(ix_l, dtype=p['ix'].dtype).reshape(-1), srctex=99)
-            nn = cKDTree(P0).query(P)[1]
-            for k_ in ('jj', 'ww'):
-                if k_ in p: q[k_] = p[k_][nn]
-            tt = dict(t); tt[99] = Image.new('RGBA', (8, 8), (247, 247, 245, 255)); out.append((q, tt))
-    return out
 if __name__ == '__main__': main(sys.argv[1])

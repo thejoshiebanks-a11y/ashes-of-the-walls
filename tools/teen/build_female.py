@@ -173,18 +173,40 @@ def head_fill(body, skins, cen=(0., 1.77, -.04), na=96, nt=40, tmax=140., inset=
         e = (1 - t)[hv] * ss_((bp[hv, 1] - 1.66) / .04); rs_ = rfun(bp[hv]) + .0007; rn = np.where(rr > rs_, rr - e * (rr - rs_), rr)
         q['pos'][hv] = (c + dv * (rn / np.maximum(rr, 1e-9))[:, None]).astype(q['pos'].dtype)
     return q, rfun, c
-def blend_mask(p, rfun, c, inset=.0025, band=.07):
+def blend_mask(p, rfun, c, inset=.0025, band=.07, sink=.003):
     """melt the face mask into the head: its border eases down onto the head surface, and the flat forehead/temple normals take the head's smooth radial normal, so there is no step, plane or patch edge"""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import dijkstra
     pos = p['pos'].astype(np.float64); n = len(pos); F = p['ix'].reshape(-1, 3); E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
     Es = np.sort(E, axis=1); u, cnt = np.unique(Es, axis=0, return_counts=True); bv = np.unique(u[cnt == 1])
+    # only the OUTER border of the mask melts into the head; the openings (eyes, nostrils, ears) keep the donor's own lid and rim relief, otherwise the eyelids sink behind the eyeball and the white of the eye bulges through as a ring (the old 'halo')
+    from scipy.sparse.csgraph import connected_components
+    ob = u[cnt == 1]; gb = coo_matrix((np.ones(len(ob)), (ob[:, 0], ob[:, 1])), shape=(n, n)); _, lab = connected_components(gb, directed=False)
+    comps = {l: np.unique(ob[lab[ob[:, 0]] == l]) for l in np.unique(lab[bv])}
+    outer = max(comps.values(), key=lambda vs: np.ptp(pos[vs], axis=0).sum()); eye = [vs for vs in comps.values() if 16 <= len(vs) <= 40 and .02 < abs(pos[vs][:, 0].mean()) < .09 and 1.69 < pos[vs][:, 1].mean() < 1.76 and pos[vs][:, 2].mean() > .03]
+    bv_all = bv; bv = outer
     L = np.linalg.norm(pos[u[:, 0]] - pos[u[:, 1]], axis=1); G = coo_matrix((np.r_[L, L], (np.r_[u[:, 0], u[:, 1]], np.r_[u[:, 1], u[:, 0]])), shape=(n, n)).tocsr()
     bd = dijkstra(G, indices=bv, min_only=True); t = np.clip(bd / band, 0, 1); t = t * t * (3 - 2 * t)
     ss = lambda x: (lambda y: y * y * (3 - 2 * y))(np.clip(x, 0, 1))
-    wy = ss((pos[:, 1] - 1.68) / .04); e = np.maximum((1 - t) * wy, ss((pos[:, 1] - 1.83) / .04))      # above the brow line the whole mask lies on the smooth oval cranium (no forehead plane at all)
-    d = pos - c; r = np.linalg.norm(d, axis=1); rs = rfun(pos) + inset; rn = r - e * (r - rs)
-    q = dict(p); q['pos'] = (c + d * (rn / np.maximum(r, 1e-9))[:, None]).astype(p['pos'].dtype)
+    wy = ss((pos[:, 1] - 1.68) / .04); e = np.maximum((1 - t) * wy, ss((pos[:, 1] - 1.83) / .04))
+    if eye: e = e * ss(dijkstra(G, indices=np.concatenate(eye), min_only=True) / .02)   # nothing is flattened within 2 cm of an eye opening      # above the brow line the whole mask lies on the smooth oval cranium (no forehead plane at all)
+    d = pos - c; r = np.linalg.norm(d, axis=1); rs = rfun(pos) + inset - sink * (1 - t) * wy; rn = r - e * (r - rs)   # sink: the outer edge dips 3 mm UNDER the skull so the skull hides it; a flush edge showed as a thin dark wall (the hairline ridge on a shaved head)
+    newp = c + d * (rn / np.maximum(r, 1e-9))[:, None]
+    # straighten the outer edge: the donor's border is a zig-zag of triangle corners (a few spikes stood up as nicks at the temples); walk the loop and relax it, then put it back on the sunken surface
+    adj = {}
+    for a_, b_ in u[cnt == 1]:
+        if a_ in set(outer) and b_ in set(outer): adj.setdefault(a_, []).append(b_); adj.setdefault(b_, []).append(a_)
+    if len(adj) > 20 and all(len(v) == 2 for v in adj.values()):
+        o_ = [outer[0]]; pv = None
+        while True:
+            nx = [v for v in adj[o_[-1]] if v != pv]
+            if not nx or nx[0] == o_[0]: break
+            pv = o_[-1]; o_.append(nx[0])
+        if len(o_) == len(adj):
+            Pq = newp[o_].copy()
+            for _ in range(6): Pq = .5 * Pq + .25 * (np.roll(Pq, 1, 0) + np.roll(Pq, -1, 0))
+            dd = Pq - c; rr = np.linalg.norm(dd, axis=1); newp[o_] = c + dd * (rs[o_] / np.maximum(rr, 1e-9))[:, None]
+    q = dict(p); q['pos'] = newp.astype(p['pos'].dtype)
     rad = d / np.maximum(r, 1e-9)[:, None]; sg = -1.0 if np.median((p['nrm'].astype(np.float64) * rad)[pos[:, 1] > 1.6].sum(1)) < 0 else 1.0; no = sg * p['nrm'].astype(np.float64); wn = ss((pos[:, 1] - 1.69) / .10) * .97
     # only where the mask is close to the head surface (not on nose / lips / eyelids)
     wn = wn * ss(1 - (r - rs) / .06)
@@ -327,6 +349,106 @@ def scout_outfit(S_, body, T, wp):
         out.append((L, T))
     return out
 HEM = .80
+def seam_normals(mask, body, tex=None, skull_rgb=None, reach=.018, ureach=.007):
+    """the shading seam: where a face mask ends on the skull its vertex normals point a little differently from the skull's own, which on a shaved head shows as a faint dented ring / dark patch at the temples and hairline. Within `reach` of the mask's open border the normals are eased onto the skull's (nearest skull vertex), full strength on the border itself, nothing in the face proper, so the eyes, nose and lips keep their relief."""
+    import numpy as np
+    from scipy.spatial import cKDTree
+    P = mask['pos']; ix = mask['ix'].reshape(-1, 3); n = len(P)
+    ed = {}
+    for t in ix:
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            k = (min(a, b), max(a, b)); ed[k] = ed.get(k, 0) + 1
+    be = [k for k, c in ed.items() if c == 1]
+    if not be: return mask
+    par = {}
+    def fd(x):
+        while par.setdefault(x, x) != x: par[x] = par[par[x]]; x = par[x]
+        return x
+    for a, b in be: par[fd(a)] = fd(b)
+    comp = {}
+    for a, b in be: comp.setdefault(fd(a), set()).update((a, b))
+    bd = sorted(max(comp.values(), key=lambda vs: np.ptp(P[list(vs)], axis=0).sum()))   # the outer border only: the eye and mouth openings are not part of the seam
+    d, _ = cKDTree(P[bd]).query(P)
+    w = np.clip(1 - d / reach, 0, 1)[:, None]; w = w * w * (3 - 2 * w)
+    bm = body['pos'][:, 1] > 1.5; bp = body['pos'][bm]; bn = body['nrm'][bm]
+    _, j = cKDTree(bp).query(P)
+    nn = mask['nrm'] * (1 - w) + bn[j] * w; nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9)
+    print('  seam normals eased on', int((w[:, 0] > .02).sum()), 'of', n, 'verts')
+    out = dict(mask, nrm=nn.astype(mask['nrm'].dtype))
+    if tex is not None and skull_rgb is not None:
+        # the painted rim of the mask (a pinker / lighter band with a hairline stroke across the forehead and temples) is replaced by the colour of the skull it meets: toward the top border the UVs ease onto one clean texel whose colour is the closest to the skull's
+        top = list(bd)   # the whole outer border (hairline, temples, in front of the ear): its last texels are the darker margin of the face texture, which drew a thin pink-brown line on a shaved head
+        if top:
+            dt, _ = cKDTree(P[top]).query(P); wu = np.clip(1 - dt / ureach, 0, 1)[:, None]; wu = wu * wu * (3 - 2 * wu)
+            cand = np.where((dt > ureach) & (P[:, 1] > 1.70) & (abs(P[:, 0]) < .08) & (P[:, 2] > -.02))[0]
+            if len(cand) > 20:
+                col = _samp(tex, mask['uv'][cand]); j2 = int(np.argmin(np.abs(col - skull_rgb).sum(1))); uc = mask['uv'][cand[j2]]
+                out['uv'] = (mask['uv'] * (1 - wu) + uc * wu).astype(mask['uv'].dtype)
+                print('  rim uv eased on', int((wu[:, 0] > .02).sum()), 'verts, clean texel', col[j2].round(), 'skull', np.round(skull_rgb))
+    return out
+
+def fit_eyes(ex):
+    """the eyeball of every donor face is a dome larger than the openings of the face mask: where it lies under the skin it is hidden, but where the mask was eased or inset it came through as a pale grey ring and a white patch round each eye. Every eyeball vertex outside the opening of its own eye is pushed 1 mm behind the mask surface; inside the opening the eye is untouched. The sclera sheet is also made clean white (the donor's has a grey shading band that read as dirt in the game's warm light)."""
+    from matplotlib.path import Path
+    from scipy.spatial import cKDTree
+    byk = {}
+    for p, t in ex:
+        m = p['mat']
+        if m.startswith('Face') and '_' in m: byk.setdefault(m.split('_')[0], {}).setdefault(m.split('_')[1], []).append((p, t))
+    done = {}
+    for fk, parts in byk.items():
+        if 'Skin' not in parts or 'EyeWhite' not in parts: continue
+        sk = parts['Skin'][0][0]; P = sk['pos']; ix = sk['ix'].reshape(-1, 3); ed = {}
+        for t in ix:
+            for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                k = (min(a, b), max(a, b)); ed[k] = ed.get(k, 0) + 1
+        be = [k for k, c in ed.items() if c == 1]; adj = {}
+        for a, b in be: adj.setdefault(a, []).append(b); adj.setdefault(b, []).append(a)
+        seen = set(); holes = []
+        for st in adj:
+            if st in seen: continue
+            comp = []; stack = [st]
+            while stack:
+                v = stack.pop()
+                if v in seen: continue
+                seen.add(v); comp.append(v); stack += adj[v]
+            q = P[comp]
+            if 16 <= len(comp) <= 40 and .02 < abs(q[:, 0].mean()) < .09 and 1.69 < q[:, 1].mean() < 1.76 and q[:, 2].mean() > .03:
+                # walk the loop in order
+                o = [comp[0]]; prev = None
+                while True:
+                    nx = [v for v in adj[o[-1]] if v != prev]
+                    if not nx or nx[0] == o[0]: break
+                    prev = o[-1]; o.append(nx[0])
+                holes.append(Path(P[o][:, :2]))
+        if len(holes) != 2: print('  fit_eyes', fk, 'holes', len(holes), '- skipped'); continue
+        tree = cKDTree(P[:, :2]); n_all = 0
+        for (ep, et) in parts['EyeWhite']:
+            Q = ep['pos'].copy(); inside = np.zeros(len(Q), bool)
+            for h in holes: inside |= h.contains_points(Q[:, :2], radius=-.0006)
+            d, j = tree.query(Q[:, :2], k=3); w = 1 / np.maximum(d, 1e-4); mz = (P[j][:, :, 2] * w).sum(1) / w.sum(1)
+            out = ~inside; lim = mz - .001; mv = out & (Q[:, 2] > lim)
+            n_all += int(mv.sum())
+            im = np.full((et[ep['srctex']].size[1], et[ep['srctex']].size[0], 4), 255, np.uint8); im[..., :3] = (251, 249, 248)
+            et[ep['srctex']] = Image.fromarray(im, 'RGBA')
+        print('  fit_eyes', fk, 'eyeball vertices in front of the mask outside the opening (left as the donor has them):', n_all)
+    return ex
+
+def defringe(img, k):
+    """some donor masks have their fringe / sideburns painted into the skin texture (the Ember face has a dark bang band across the forehead and temples); on a shaved head that reads as a dark patch. Every dark, non-skin texel of the skin texture is replaced by the face's own skin colour, feathered, so the mask is pure skin + blush and the shaved scalp shows no hairline."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+    a = np.asarray(img.convert('RGBA')).astype(np.float64); rgb = a[..., :3]; luma = rgb @ np.array([.299, .587, .114])
+    skin = rgb[(luma > 200) & (a[..., 3] > 200)]
+    if len(skin) < 100: return img
+    sk = np.median(skin, 0); dark = ((rgb[..., 0] < 190) & (luma < 165) & (a[..., 3] > 20)).astype(np.uint8) * 255
+    n = int((dark > 0).sum())
+    print('  defringe face', k, 'dark texels', n)
+    if n < 40: return img
+    m = Image.fromarray(dark, 'L').filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(2.5)); w = np.asarray(m).astype(np.float64)[..., None] / 255.
+    a[..., :3] = rgb * (1 - w) + sk * w
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
+
 def main(out):
     d = load(); raw0, wp, tex0 = d['dancer']; pr0 = BB.name_native(raw0, 'FA0', 'Gown'); body = next(p for p in pr0 if p['mat'] == 'Skin_Body'); body = bridge_torso(body, tex0[body['srctex']]); pr0 = [body if p['mat'] == 'Skin_Body' else p for p in pr0]
     tex0 = dict(tex0); tex0[body['srctex']] = clean_body_tex(tex0[body['srctex']])
@@ -340,7 +462,7 @@ def main(out):
         ft = BB.mean_skin(ftx[next(p for p in fp if p['mat'] == 'Skin_Face')['srctex']]); newtex = dict(ftx)
         for p in part:
             if p['mat'].endswith('_Skin'):
-                nt = BB.tone_match(ftx[p['srctex']], ft, bt); P = p['pos']; mm = (P[:, 1] > 1.72) & (P[:, 1] < 1.80)
+                nt = defringe(BB.tone_match(ftx[p['srctex']], ft, bt), k); P = p['pos']; mm = (P[:, 1] > 1.72) & (P[:, 1] < 1.80)
                 if mm.sum() > 20:                                  # meet the skull exactly where the mask ends (forehead / temples), not only on average
                     gain = np.clip(_samp(tex0[body['srctex']], body['uv'][(body['pos'][:, 1] > 1.70) & (body['pos'][:, 1] < 1.80) & (body['pos'][:, 2] > -.09)]).mean(0) / _samp(nt, p['uv'][mm]).mean(0), .9, 1.1)
                     a = np.asarray(nt.convert('RGBA')).astype(np.float64); a[..., :3] = np.clip(a[..., :3] * gain, 0, 255); nt = BB.Image.fromarray(a.astype(np.uint8), 'RGBA') if hasattr(BB, 'Image') else __import__('PIL.Image', fromlist=['x']).fromarray(a.astype(np.uint8), 'RGBA')
@@ -350,6 +472,9 @@ def main(out):
         part = [trim_top(p, 1.80) if p['mat'].endswith('_Skin') else p for p in part]; ex += [(p, newtex) for p in part]; skp.append(next(p for p in part if p['mat'].endswith('_Skin'))['pos'])
     hb, rfun, hc = head_fill(body, skp); ex[0] = (hb, tex0); ex[1] = (tuck_torso(dict(hb, mat='Skin_BodyD')), tex0)
     ex = [((blend_mask(p, rfun, hc, inset=.0007), t) if p['mat'].startswith('Face') and p['mat'].endswith('_Skin') else (p, t)) for p, t in ex]
+    sk0 = _samp(tex0[body['srctex']], body['uv'][(body['pos'][:, 1] > 1.72) & (body['pos'][:, 1] < 1.80) & (body['pos'][:, 2] > -.09)]).mean(0)
+    ex = [((seam_normals(p, hb, t[p['srctex']], sk0), t) if p['mat'].startswith('Face') and p['mat'].endswith('_Skin') else (p, t)) for p, t in ex]
+    ex = fit_eyes(ex)
     for dk, pre in HAIRS:
         hraw, hwp, htx = d[dk]; hp = [p for p in BB.name_native(hraw, pre + '0', 'x') if p['mat'].startswith('Hair_')]
         hp = BB.move_hair(hp, hwp, wp); hp = scalp(hp, htx, hb); ex += [(p, htx) for p in hp]

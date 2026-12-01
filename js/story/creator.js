@@ -259,8 +259,8 @@
           sec('PREVIEW OPTIONS', el('div', 'tc-togs', toggle('showCrest', 'Show Emblem')))];
       },
       face() { return [sec('FACE', grid('face', T.facesFor(L.base | 0).map(f => ({ name: f.name, img: thumb(T.isFemale(L) ? 'ff' : 'face', f.i), i: f.i })), 'tc-g4')), sec('SKIN TONE', sw('skin', T.SKIN, 'big')), sec('HEAD', slider('head', 'HEAD SIZE', v => Math.round(T.headScale({ head: v }) * 100) + '%'))]; },
-      hair() { return [sec('HAIR STYLE', grid('hair', T.hairsFor(L.base | 0).map(x => ({ name: x.h.name, img: thumb('hair', x.i), i: x.i })), 'tc-g4')), sec('HAIR COLOUR', sw('hairCol', T.HAIRCOL, 'big')), sec('', slider('shade', 'SHADE', v => v < .4 ? 'Darker' : v > .6 ? 'Lighter' : 'Natural'))]; },
-      eyes() { return [sec('EYE COLOUR', sw('eyes', T.EYES, 'big round')), sec('', el('p', 'tc-note', 'Choose any colour, any time.'))]; },
+      hair() { return [sec('HAIR STYLE', grid('hair', T.hairsFor(L.base | 0).map(x => ({ name: x.h.name, img: thumb('hair', x.h.bald && T.isFemale(L) ? 'bf' : x.i), i: x.i })), 'tc-g4')), sec('HAIR COLOUR', sw('hairCol', T.HAIRCOL, 'big')), sec('', slider('shade', 'SHADE', v => v < .4 ? 'Darker' : v > .6 ? 'Lighter' : 'Natural'))]; },
+      eyes() { return [sec('EYE COLOUR', sw('eyes', T.eyesFor(L.base | 0), 'big round')), sec('', el('p', 'tc-note', 'Choose any colour, any time.'))]; },
       body() { return [sec('BODY TYPE', grid('bodyType', T.BODYTYPES.map((b, i) => { const n = el('span', 'tc-sil'); n.innerHTML = '<svg viewBox="0 0 64 80">' + SIL[i] + '</svg>'; return { name: b.name, node: n }; }), 'tc-g4 bodies')),
         sec('', slider('height', 'HEIGHT', v => T.heightCm({ height: v }) + ' cm'), slider('build', 'BUILD', v => Math.round(v * 100) + '%'), slider('head', 'HEAD SIZE', v => Math.round(T.headScale({ head: v }) * 100) + '%'))]; },
       clothing() {

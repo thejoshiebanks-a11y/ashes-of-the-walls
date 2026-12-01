@@ -19,6 +19,8 @@ t('a normal jump: frames 21..39 in the air, landing 39..53, then released',()=>{
   assert(air[0].f<=22&&air[air.length-1].f>=36,'sweeps the whole air phase');assert(land.length>=20&&land[0].f>=39&&land[land.length-1].f<=53,'landing frames');
   assert(!a.forceClip&&a.clipT==null&&!a.jS&&!a.fade,'clip released: normal walking resumes on the ground')});
 t('landing while moving hands over to the gait quickly (<0.25 s)',()=>{const {log}=sim(4.7,0,true);const land=log.filter(x=>x.g&&x.fc==='L:Unarmed Jump Running');assert(land.length>0&&land.length<=15)});
+t('landing with the stick held never plays the leap settle frames (no air-walk): contact pose, then straight back to the gait',()=>{const {log}=sim(4.7,0,true);const land=log.filter(x=>x.g&&x.fc==='L:Unarmed Jump Running');assert(land.length<=5,'at most a few contact frames: '+land.length);assert(land.every(x=>x.f<=34),'no frame past the contact pose: '+land.map(x=>x.f));const i=log.findIndex(x=>x.g&&!x.fc);assert(i>0&&log.slice(i).every(x=>!x.fc),'released for good')});
+t('a standing landing still absorbs on frames 39..53',()=>{const {log}=sim(4.7,0,false);const land=log.filter(x=>x.g&&x.fc==='M:Jump');assert(land.length>=20)});
 t('a runner leaps with the running-jump clip over its own frames 12..32, a standing jump keeps M:Jump',()=>{const {log}=sim(4.7,0,true),air=log.filter(x=>!x.g&&x.fc);assert(air.length>20&&air.every(x=>x.fc==='L:Unarmed Jump Running'&&x.f>=12&&x.f<=32),'run leap frames');assert(air[0].f<=13&&air[air.length-1].f>=30);const s2=sim(4.7,0,false).log.filter(x=>!x.g&&x.fc);assert(s2.every(x=>x.fc==='M:Jump'))});
 t('hopping off a ledge (no jump impulse) uses the falling pose, not the jump clip',()=>{const a={live:true,isPlayer:true},st={grounded:false,swimming:false,grab:null,cling:0,hk:[{on:false},{on:false}],v:[0,-2,0]};for(let k=0;k<30;k++)run(a,st,1/60,2,AN,P,[0,5,0],1,()=>0);assert(a.pose==='fall'&&!a.forceClip)});
 t('a tiny terrain bump (grounded flickers for 2 frames) does not trigger anything',()=>{const a={live:true,isPlayer:true},st={grounded:false,swimming:false,grab:null,cling:0,hk:[{on:false},{on:false}],v:[0,0,0]};run(a,st,1/60,2,AN,P,[0,5,0],1,()=>0);run(a,st,1/60,2,AN,P,[0,5,0],1,()=>0);st.grounded=true;run(a,st,1/60,2,AN,P,[0,5,0],1,()=>0);assert(!a.pose&&!a.forceClip)});
@@ -38,3 +40,7 @@ console.log('jump tests:',pass,'passed');
 }
 
 {const s=fs.readFileSync(R+'/js/game.js','utf8');t('source: the walk speed is gated on real ground contact (no striding on air)',()=>{assert(/a\._hov=gap>\.4/.test(s)&&/a\.speed=\(grounded&&!\(a\._hov>\.08\)\)\?sp:0/.test(s))})}
+
+{const s=fs.readFileSync(R+'/js/game.js','utf8');
+ t('source: a gait entered after a jump pins the body to the lowest foot for .4 s and releases a big lift quickly (no floating run)',()=>{assert(/a\._gfT=a\._gf===undefined\?0:\(a\._gfT\|\|0\)\+dt/.test(s)&&/a\._gfT<\.4/.test(s));assert(/gfE-sh-\.2\*sc\)\*gfK/.test(s)&&/let gfE=0,gfK=0;/.test(s))});
+ t('source: a mover leaves the leap clip at touchdown, the standing jump keeps the absorb',()=>{assert(/mv&&a\.jL>\.05/.test(s)&&/sp>\.6&&AN\.meta\.clips\['L:Unarmed Jump Running'\]/.test(s))})}

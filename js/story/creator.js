@@ -118,7 +118,7 @@
       full: { dist: 4.3, h: 1.0, el: .0, fov: .78, az: .2 } };
     const AUTO = { base: 'default', face: 'close', hair: 'close', eyes: 'close', body: 'full', clothing: 'full', gear: 'full', emblem: 'default', voice: 'default', options: 'default' };
     const cam = { dist: 5.5, h: 1.0, el: .45, fov: .8, az: .0, panX: 0, panY: 0, zoom: 1, zoomT: 1, shift: .0, t: PRE.default };
-    let portraitMode = false, a = null, yaw = stage.yaw + .35, yawT = yaw, swing = 0, spinOn = false, spinP = 0, pop = 0, popT = 0, last = performance.now(), raf = 0, introT = 0;
+    let portraitMode = false, shotWait = 0, shotCb = null, a = null, yaw = stage.yaw + .35, yawT = yaw, swing = 0, spinOn = false, spinP = 0, pop = 0, popT = 0, last = performance.now(), raf = 0, introT = 0;
     const actor = () => A.player;
     function setCamMode(id, fromUser) { camMode = id; cam.t = PRE[id]; for (const k in camBtns) camBtns[k].classList.toggle('on', k === id); if (!fromUser) manual = false; }
     function freeShift() {                                       // NDC x of the middle of the free area between the option panel and the right column
@@ -147,6 +147,7 @@
         const cn = root.__cine; cn.on = true; cn.pos = [pos[0] + rr[0] * off, pos[1], pos[2] + rr[2] * off]; cn.target = [tgt[0] + rr[0] * off, tgt[1], tgt[2] + rr[2] * off]; cn.fov = fov;
         // turntable / drag / equip animation
         if (turn) yawT += dt * .9; yaw += (yawT - yaw) * (1 - Math.exp(-dt * 9)); swing *= Math.exp(-dt * 5.5);
+        if (portraitMode && shotWait > 0 && --shotWait === 0) root.__shot = { cb: shotCb };
         let spin = 0; if (spinOn) { spinP = Math.min(1, spinP + dt / 1.15); spin = ease(spinP) * 6.2832; if (spinP >= 1) { spinOn = false; spin = 0; } }
         a.yaw = yaw + swing + spin;
         if (popT > 0) { popT = Math.max(0, popT - dt); const p = 1 - popT / .42; pop = Math.sin(p * Math.PI) * (1 - p * .4) * .055; if (a.baseScale) a.scale = a.baseScale * (1 + pop); if (!popT && a.baseScale) a.scale = a.baseScale; }
@@ -311,10 +312,14 @@
     /* the HUD portrait: the camera glides to the face close-up (centred, no panel offset) and one frame of the real scene is cut to a round-friendly square, so the corner of the screen shows the character the player actually made */
     function grabPortrait() {
       return new Promise(res => {
-        let done = false; const fin = v => { if (!done) { done = true; portraitMode = false; res(v); } };
+        let done = false; const fin = v => { if (!done) { done = true; portraitMode = false; shotWait = 0; res(v); } };
         try {
-          portraitMode = true; cam.t = PRE.close; cam.zoomT = 1; cam.panX = cam.panY = 0; turn = false; yawT = stage.yaw + .2; if (!root.__E) return fin(null);
-          setTimeout(() => { root.__shot = { cb: fin }; setTimeout(() => fin(null), 900); }, 760);
+          if (!root.__E) return fin(null);
+          /* always the FRONT of the face: every camera / turn value is snapped to the portrait pose at once (the old version only eased toward it and was cut after a fixed 0.76 s, which on a slow phone - where a frame is capped at 50 ms - left the head half-turned: the side-view portrait), the model is turned to look straight into the lens, and the frame is cut after three real frames */
+          const t = PRE.close; portraitMode = true; turn = false; spinOn = false; spinP = 0; swing = 0; pop = popT = 0; if (actor() && actor().baseScale) actor().scale = actor().baseScale; introT = 1;
+          Object.assign(cam, { dist: t.dist, h: t.h, el: t.el, fov: t.fov, az: t.az, zoom: 1, zoomT: 1, shift: 0, panX: 0, panY: 0, t });
+          yaw = yawT = stage.yaw + t.az; shotCb = fin; shotWait = 4;
+          setTimeout(() => fin(null), 3000);
         } catch (e) { fin(null); }
       });
     }

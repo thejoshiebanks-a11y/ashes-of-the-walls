@@ -434,6 +434,13 @@ def fit_eyes(ex):
         print('  fit_eyes', fk, 'eyeball vertices in front of the mask outside the opening (left as the donor has them):', n_all)
     return ex
 
+def open_eyes(hb):
+    """the skull is a closed surface, so under a face mask with deep-set eyes (the 'Bright' face) it can lie in FRONT of the eyeballs and show through the openings as a skin-coloured patch (a zig-zag seam on a skin-coloured 'eye white'); the skull triangles right behind both eye openings are removed, the face mask covers everything round them and the eyeball fills the opening, whichever face is worn."""
+    P = hb['pos']; F = hb['ix'].reshape(-1, 3); c = P[F].mean(1)
+    box = (np.abs(c[:, 0]) > .018) & (np.abs(c[:, 0]) < .088) & (c[:, 1] > 1.692) & (c[:, 1] < 1.752) & (c[:, 2] > .03)
+    print('  open_eyes: skull triangles removed behind the eye openings:', int(box.sum()))
+    return C.sub(hb, ~box)
+
 def defringe(img, k):
     """some donor masks have their fringe / sideburns painted into the skin texture (the Ember face has a dark bang band across the forehead and temples); on a shaved head that reads as a dark patch. Every dark, non-skin texel of the skin texture is replaced by the face's own skin colour, feathered, so the mask is pure skin + blush and the shaved scalp shows no hairline."""
     import numpy as np
@@ -470,7 +477,7 @@ def main(out):
                     ms = np.asarray(BB.mean_skin(nt), float); a = np.asarray(nt.convert('RGBA')).astype(np.float64); a[..., :3] = np.clip(a[..., :3] * np.clip(np.array([247.4, 226.8, 211.8]) / ms, .85, 1.15), 0, 255); nt = __import__('PIL.Image', fromlist=['x']).fromarray(a.astype(np.uint8), 'RGBA')
                 newtex[p['srctex']] = nt
         part = [trim_top(p, 1.80) if p['mat'].endswith('_Skin') else p for p in part]; ex += [(p, newtex) for p in part]; skp.append(next(p for p in part if p['mat'].endswith('_Skin'))['pos'])
-    hb, rfun, hc = head_fill(body, skp); ex[0] = (hb, tex0); ex[1] = (tuck_torso(dict(hb, mat='Skin_BodyD')), tex0)
+    hb, rfun, hc = head_fill(body, skp); hb = open_eyes(hb); ex[0] = (hb, tex0); ex[1] = (tuck_torso(dict(hb, mat='Skin_BodyD')), tex0)
     ex = [((blend_mask(p, rfun, hc, inset=.0007), t) if p['mat'].startswith('Face') and p['mat'].endswith('_Skin') else (p, t)) for p, t in ex]
     sk0 = _samp(tex0[body['srctex']], body['uv'][(body['pos'][:, 1] > 1.72) & (body['pos'][:, 1] < 1.80) & (body['pos'][:, 2] > -.09)]).mean(0)
     ex = [((seam_normals(p, hb, t[p['srctex']], sk0), t) if p['mat'].startswith('Face') and p['mat'].endswith('_Skin') else (p, t)) for p, t in ex]

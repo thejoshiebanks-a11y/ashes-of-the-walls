@@ -1,0 +1,123 @@
+{
+"_": "Conversation material for the crowd (js/story/chat.js). Every entry is a pair [English subtitle, Japanese speech]. The engine builds each reply from an opener (by personality) + a body (by topic, occupation, time of day, what has happened in the story) + a tail, so two people never answer alike.",
+"greet": {
+ "cheerful": [["Well, hello there!","やあ、こんにちは！"],["Ah, a friendly face!","おや、いい顔だね！"],["A fine face to meet on such a day!","会えて嬉しいよ。こんな日にね！"]],
+ "shy":      [["Oh... hello.","あ…こんにちは。"],["Um... yes?","えっと…はい？"],["H-hello.","こ、こんにちは。"]],
+ "gruff":    [["Hm. What is it?","ん。何だ？"],["Yes? Make it quick.","何か用か。手短にな。"],["Mind the road. Well?","足元に気をつけな。で、何だ？"]],
+ "curious":  [["Oh! Hello! Do you have news?","あっ、こんにちは！ 何か知らせはある？"],["Hello! You look like you've seen something.","やあ！ 何か見てきたって顔だね。"],["Ah, there you are. I was just wondering about things.","ああ、ちょうどいいところに。いろいろ気になってたんだ。"]],
+ "stern":    [["State your business.","用件を言え。"],["Keep it brief, citizen.","手短にな、市民。"],["Yes. What is it?","何だ。"]],
+ "nervous":  [["Oh! You startled me.","わっ！ びっくりした。"],["Is something wrong?","何かあったの？"],["P-please, keep your voice down.","お、お願い、声は小さくね。"]],
+ "kind":     [["Hello, dear. Good to see you well.","こんにちは。元気そうでよかったわ。"],["Ah, come here. Stay a moment.","あら、いらっしゃい。ちょっとお話ししましょう。"],["Bless you, you look tired. Sit if you like.","まあ、疲れた顔ね。よかったら座って。"]]
+},
+"known": [["Back again? Good.","また来たのね。いいことだわ。"],["You again! You keep turning up.","また君か！ よく会うね。"],["Ah, I remember you.","ああ、君のことは覚えてるよ。"],["Hello again. Well, what shall we talk about this time?","また会ったね。さて、今日は何を話そうか。"]],
+"tod": {
+ "morning":   [["The morning is the best part of the day. Before the heat, before the noise.","朝は一日で一番いい時間だ。暑くなる前、騒がしくなる前のね。"],["I was up before the bells. You get used to it.","鐘より先に起きたよ。慣れるものさ。"]],
+ "afternoon": [["The sun is high. Good time to be in the shade.","日が高いね。日陰にいるのが一番だよ。"],["Half the day gone and I've barely sat down.","一日の半分が過ぎたのに、ほとんど座ってもいないよ。"]],
+ "evening":   [["The light is going. Nearly time to head home.","日が傾いてきたね。そろそろ帰る時間だ。"],["Evenings are when the district is at its kindest.","夕方は、この区が一番やさしくなる時間なんだ。"]],
+ "night":     [["It's late. You shouldn't be out in the dark.","もう遅いよ。暗いのに出歩いちゃだめだ。"],["Quiet night. Too quiet, some would say.","静かな夜だ。静かすぎるって言う人もいるけどね。"]]
+},
+"topics": {
+ "work": {
+  "ask": [["What do you do all day?","毎日、何をしているの？"],["How is work?","仕事はどう？"],["Is your trade a good one?","その仕事は、いい仕事？"]],
+  "occ": {
+   "merchant":   [["Selling, mostly. Smiling while I do it. Harder than it sounds.","売ること、それと笑うことだね。口で言うほど簡単じゃないんだ。"],["Prices go up, customers' purses go down. Somebody has to be clever in between.","値は上がるのに、財布は軽くなる。その間をうまくやるのが商売さ。"]],
+   "shopkeeper": [["Rope, tools, lamp oil. Nothing glamorous, but everybody needs it sooner or later.","ロープに道具に、ランプの油。地味だけど、誰もがいつかは必要になる。"],["I keep the shelves full and the door open. That's the whole secret.","棚をいっぱいにして、戸を開けておく。それだけが秘訣さ。"]],
+   "farmer":     [["The soil doesn't care about walls. It wants water and patience.","土は壁のことなんか気にしない。水と、辛抱が欲しいだけさ。"],["Wheat, cabbage, whatever the weather lets me keep. Hard work, honest work.","小麦にキャベツ、天気が許すものをね。きつい仕事だが、まっとうな仕事だ。"]],
+   "craftsman":  [["I make things with my hands. A good joint holds a hundred years. Better than most promises.","手でものを作ってる。いい継ぎ目は百年もつ。たいていの約束よりずっとな。"],["Every piece I finish is a small argument against falling apart.","仕上げるひとつひとつが、ばらばらになることへの、ささやかな反論なんだ。"]],
+   "labourer":   [["Carrying, lifting, hauling. My back keeps a diary of every day.","運んで、持ち上げて、引いて。俺の腰は、毎日のことを日記につけてるよ。"],["Somebody has to move the heavy things. Might as well be me.","重いものは誰かが運ばなきゃならない。俺でいいさ。"]],
+   "woodcutter": [["Trees don't argue. That's why I like them.","木は口答えしない。だから好きなんだ。"],["The wall takes the sky from the forest. I take the timber. We're even.","壁は森から空を取った。俺は木を取る。おあいこさ。"]],
+   "housekeeper":[["Cleaning, cooking, mending. Nobody notices until it stops.","掃除に料理に繕いもの。やめるまで、誰も気づかないのよ。"],["A tidy house is a quiet mind. That's what my mother said.","きれいな家は、静かな心。母さんがそう言ってたわ。"]],
+   "elder":      [["Work? I did my share. Now I sit and watch the young ones hurry.","仕事か？ わしの分はもうやったよ。今は座って、若い者が急ぐのを眺めとる。"]],
+   "child":      [["I help with chores! And then I get to play. Sometimes.","お手伝いしてるよ！ そのあとで遊べるんだ。たまにね。"]],
+   "guard":      [["I watch. That's the job. Mostly nothing happens, which is the point.","見張るのが仕事だ。たいてい何も起きない。それでいいんだ。"],["Keep the peace, keep the gate. Don't let anybody tell you it's glamorous.","治安を守り、門を守る。かっこいい仕事だなんて、誰にも言わせるな。"]],
+   "civilian":   [["This and that. Whatever the day asks of me.","あれやこれやだよ。その日が求めることをね。"],["Odd jobs, mostly. We get by.","その場しのぎの仕事さ。まあ、なんとかやってる。"]]
+  }
+ },
+ "walls": {
+  "ask": [["What do you think about the walls?","壁のこと、どう思う？"],["Do you ever think about what's outside?","壁の外のこと、考えたことはある？"],["Are we really safe here?","私たち、本当にここで安全なの？"]],
+  "by": {
+   "cheerful": [["Safe as a cradle! A hundred years and not a scratch. Why worry?","揺りかごみたいに安全さ！ 百年、かすり傷ひとつない。何を心配するんだい？"]],
+   "shy":      [["I try not to think about it. Is that bad?","あまり考えないようにしてる。…それって、だめかな？"]],
+   "gruff":    [["Stone is stone. It's held so far. That's all I need to know.","石は石だ。今まで持ちこたえてきた。それだけわかれば十分だ。"]],
+   "curious":  [["Who built them, and how? Nobody can tell me. Doesn't that bother you?","誰が、どうやって作ったのか。誰も教えてくれない。気にならない？"]],
+   "stern":    [["The walls are the District's duty and its pride. Speak of them with respect.","壁はこの区の務めであり、誇りだ。敬意を持って語れ。"]],
+   "nervous":  [["I look at them every morning and tell myself they'll hold. Every morning.","毎朝、あれを見て、きっと持ちこたえると自分に言い聞かせるの。毎朝よ。"]],
+   "kind":     [["They keep us. Whether they should is something I stopped asking years ago.","私たちを守ってくれてる。それでいいのかは、何年も前に問うのをやめたわ。"]]
+  },
+  "tail": [["But who knows what the future holds.","でも、この先のことは誰にもわからないわ。"],["I'd just like my children to grow up without fear.","ただ、子どもたちが怖がらずに育ってほしいの。"],["Funny how a hundred years can feel like forever.","百年が永遠みたいに感じるなんて、不思議ね。"]]
+ },
+ "rumour": {
+  "ask": [["Have you heard anything strange lately?","最近、変な話を聞いた？"],["Is there any news?","何か知らせはある？"],["What are people talking about?","みんな、何を話してるの？"]],
+  "lines": [["They say the Garrison doubled the watch at the gate. Nobody will say why.","駐屯兵団が、門の見張りを倍にしたそうだ。理由は誰も言わない。"],["Old Oswin swears the wall hums at night. People laugh. I'm not so sure.","井戸のオズウィンじいさんは、夜になると壁が唸ると言い張る。みんな笑うけど、私はどうだか。"],["Three children by the plaza keep reading a book about the sea. Imagine that. Salt water as far as you can see.","広場で、三人の子どもが海の本ばかり読んでるんだ。想像できるかい。見渡す限りの塩水だよ。"],["Market day is coming. The whole district will be out. Pickpockets too.","市場の日が近いよ。区じゅうの人が出てくる。すりもね。"],["A merchant said the price of bread will rise again. I'll believe it when I pay it.","パンの値がまた上がると、商人が言ってたよ。払うまでは信じないけどね。"],["Somebody saw a Scout Regiment cart pass through at dawn. They look so tired when they return.","明け方に、調査兵団の荷馬車が通ったのを見た人がいる。戻ってくる人たちは、いつもとても疲れた顔をしてるよ。"]]
+ },
+ "family": {
+  "ask": [["Do you have family here?","この区に家族はいるの？"],["How is your family?","ご家族はお元気？"]],
+  "lines": [["My family has lived on this street for three generations. We don't plan to move.","うちは三代、この通りに住んでる。引っ越すつもりはないよ。"],["Everyone at home is well, thank you. A full table, a warm room. I can't ask for more.","うちはみんな元気だよ、ありがとう。食卓がにぎやかで、部屋があたたかい。それ以上は望めないさ。"],["It's just me, these days. The house is quiet. I'm getting used to it.","今は、私ひとりなの。家は静か。少しずつ慣れてきたわ。"],["My little ones keep me running. I'd have it no other way.","小さい子たちに振り回されてるの。でも、それがいいのよ。"]]
+ },
+ "food": {
+  "ask": [["Do you know where to get good bread?","おいしいパンはどこで買える？"],["What do you eat around here?","この辺では、何を食べるの？"]],
+  "lines": [["Marta in the Old Square bakes the best loaf in Shiganshina. Get there early, though.","旧広場のマルタさんが、シガンシナで一番のパンを焼くよ。ただし、早めに行きなよ。"],["Potatoes, bread, a little cheese when the harvest is kind. We don't starve, thank the walls.","芋にパン、収穫がよければチーズも少し。飢えずに済んでるのは、壁のおかげだね。"],["Fresh fish at the canal market, if the boys are lucky. Smells awful. Tastes wonderful.","運河の市場に、運がよければ新鮮な魚が出るよ。匂いはひどいが、味は最高だ。"]]
+ },
+ "garrison": {
+  "ask": [["What do you think of the Garrison?","駐屯兵団のこと、どう思う？"],["And the Scout Regiment?","調査兵団は？"]],
+  "lines": [["The Garrison keeps our walls. A man can have a drink on duty, and still the walls stand. That's the standard.","駐屯兵団は私たちの壁を守ってる。勤務中に一杯やっても壁は立ってる。それが、基準ってものさ。"],["The Scouts go out and come back fewer. I don't know whether to admire them or pity them.","調査兵団は出ていって、減って戻ってくる。尊敬すべきか、哀れむべきか、わからないね。"],["Soldiers are people too. They just get stared at more.","兵士だって人間さ。ただ、よけいに見られるだけでね。"]]
+ },
+ "self": {
+  "ask": [["And you? How are you really?","あなたは？ 本当のところ、どう？"],["Is there something on your mind?","何か気にかかってることはある？"]],
+  "lines": [["Tired, honestly. But there's bread on the table, so I don't complain.","正直、疲れてる。でも食卓にパンがあるから、文句は言わないよ。"],["I worry. More than I let on. Don't tell anyone.","心配してる。見せてるより、ずっとね。誰にも言わないで。"],["Happy enough. That's a great deal, when you think of it.","まあ、幸せだよ。考えてみれば、それはすごいことさ。"],["I wonder what I'd do if everything changed tomorrow. Then I stop wondering. It's better.","明日、何もかもが変わったらどうするだろう。そう考えて、やめるんだ。そのほうがいい。"]]
+ },
+ "where": {
+  "ask": [["Where can I find the market?","市場はどこ？"],["Is there a well nearby?","近くに井戸はある？"],["Where are the shops?","お店はどこにあるの？"]],
+  "plain": [["Ask me about places and I'll point the way.","場所のことなら、道を教えるよ。"]]
+ },
+ "weather": {
+  "ask": [["Lovely weather, isn't it?","いい天気だね。"],["Will it rain?","雨は降るかな？"]],
+  "lines": [["I can feel it in my knees. Clear skies, I'd say.","膝でわかるんだ。晴れだと思うよ。"],["A little cloud on the horizon, but nothing worrying.","地平線に少し雲があるけど、心配するほどじゃない。"],["The wall blocks half the sunrise. We get our light late here.","壁が朝日を半分隠すんだ。この区は、光が来るのが遅いのさ。"]]
+ },
+ "advice": {
+  "ask": [["Any advice for me?","私に何か助言はある？"]],
+  "lines": [["Keep your boots dry and your friends close. That's all I've learned.","靴は乾かして、友だちは近くに。私が学んだのはそれだけさ。"],["Never walk the canal edge in the dark.","暗い中、運河の縁を歩いちゃだめだ。"],["Be kind to the old and the very young. They remember.","お年寄りと、小さい子には優しくね。ちゃんと覚えてるから。"],["Eat when you can, sleep when you can, and look up from time to time.","食べられるときに食べ、眠れるときに眠って、ときどき空を見上げな。"]]
+ }
+},
+"intents": [
+ ["thanks", "thank|thanks|grateful|appreciate", ["You're welcome.","どういたしまして。"], ["Think nothing of it.","気にしないで。"]],
+ ["name", "your name|who are you|call you", ["I'm {me}. Nothing more to it.","{me}だよ。それだけさ。"], ["{me}. And yourself?","{me}よ。あなたは？"]],
+ ["greet", "^(hi|hello|hey|good (morning|day|evening))\\b", ["Hello to you, too.","こちらこそ、こんにちは。"]],
+ ["work", "work|job|trade|do for a living|busy", null],
+ ["walls", "wall|titan|outside|beyond|safe|danger|scary|afraid", null],
+ ["rumour", "news|rumou?r|heard|gossip|strange|happen|story", null],
+ ["family", "family|wife|husband|mother|father|sister|brother|child|kids|son|daughter", null],
+ ["food", "bread|food|eat|hungry|bakery|meal|dinner|lunch|cook", null],
+ ["garrison", "garrison|soldier|scout|survey|military|guard|gate", null],
+ ["self", "how are you|feel|tired|happy|sad|worr|mind", null],
+ ["where", "where|market|well|shop|store|way to|direction|find", null],
+ ["weather", "weather|rain|sun|cold|warm|hot|wind|cloud|storm", null],
+ ["advice", "advice|tip|suggest|help me|should i|recommend", null],
+ ["farewell", "bye|goodbye|farewell|see you|must go|leave|later", null],
+ ["love", "love|marry|like you|pretty|handsome|date", ["Ha! You flatter an old head. Thank you.","ははっ！ 老いぼれをおだてるな。ありがとうよ。"], ["Oh... that's sweet. I don't know what to say.","まあ…うれしいわ。何て言っていいのかしら。"]],
+ ["insult", "stupid|idiot|ugly|hate you|shut up|fool", ["There's no call for that.","そんな言い方はないでしょう。"], ["I'll pretend I didn't hear that.","聞かなかったことにするよ。"]]
+],
+"deflect": {
+ "cheerful": [["Ha! I'm not sure how to answer that, but I like the way you ask.","はは！ どう答えていいかわからないけど、聞き方は気に入ったよ。"]],
+ "shy":      [["I... don't really know what to say to that.","えっと…それには、何て言ったらいいか…。"]],
+ "gruff":    [["Hm. Not my business, and not yours either.","ふん。私の知ったことでも、君の知ったことでもない。"]],
+ "curious":  [["Interesting. Say more? I can't quite follow.","おもしろいね。もっと聞かせて？ よくわからなくて。"]],
+ "stern":    [["That is not a matter I can discuss.","それは、私が話せることではない。"]],
+ "nervous":  [["I... I'd rather not talk about that, if you don't mind.","そ、それは、あまり話したくないの。いいかしら。"]],
+ "kind":     [["That's a deep question for a plain person like me. Let me think on it.","私みたいな普通の人には、難しい質問ね。ちょっと考えさせて。"]]
+},
+"more": [["Anything else?","他にもある？"],["Go on, ask.","さあ、聞いて。"],["What else is on your mind?","他に何か気になることは？"]],
+"bye": {
+ "cheerful": [["Take care! Come by again!","気をつけて！ また寄ってね！"]],
+ "shy":      [["...Goodbye. Thank you for talking to me.","…さようなら。話してくれて、ありがとう。"]],
+ "gruff":    [["Off you go, then.","じゃあな。行きな。"]],
+ "curious":  [["Come back and tell me what you find out!","何かわかったら、また教えに来てね！"]],
+ "stern":    [["Carry on. Stay out of trouble.","行け。面倒は起こすなよ。"]],
+ "nervous":  [["Be careful out there. Please.","気をつけてね。お願いよ。"]],
+ "kind":     [["Go well, dear. The door is always open.","行ってらっしゃい。いつでも訪ねてきてね。"]]
+},
+"bye_player": [["That's all. Thank you.","それだけ。ありがとう。"],["I should go. Take care.","もう行くね。気をつけて。"],["Goodbye.","さようなら。"]],
+"dirs": {
+ "N": ["north","北"], "NE": ["north-east","北東"], "E": ["east","東"], "SE": ["south-east","南東"], "S": ["south","南"], "SW": ["south-west","南西"], "W": ["west","西"], "NW": ["north-west","北西"]
+}
+}

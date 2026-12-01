@@ -298,3 +298,13 @@ body.sv-s-title .sv-ver, body.sv-s-title .sv-ticker { display: none !important; 
 body.sv-s-title #sv-root .sv-hudbtns { display: none; }
 
 
+
+/* typed speech in a conversation */
+.sv-say { display: flex; gap: 8px; margin-top: 2px; }
+.sv-say-in { flex: 1; min-width: 0; min-height: 44px; padding: 8px 14px; font: 400 clamp(15px, 3.4vh, 19px) var(--sv-serif); color: #e8e4d8; background: rgba(0, 0, 0, .35); border: 1px solid var(--sv-line); border-left: 3px solid var(--who, #8c969e); border-radius: 0; outline: none; }
+.sv-say-in:focus { border-color: var(--who, #8c969e); background: rgba(0, 0, 0, .5); }
+.sv-say-go { min-width: 70px; min-height: 44px; padding: 0 16px; font: 600 clamp(14px, 3.2vh, 18px) var(--sv-cond); letter-spacing: .06em; color: #e8e4d8; background: rgba(122, 165, 108, .28); border: 1px solid var(--sv-line); }
+.sv-say-go:active { background: rgba(122, 165, 108, .5); }
+/* anime-style plate: the speaker's name sits on a tab above the line */
+.sv-plate { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 2px 14px 2px 14px; border-left-width: 5px; }
+body.sv-letterbox.sv-s-dialogue .sv-plate { background: linear-gradient(180deg, rgba(10, 14, 20, .78), rgba(8, 11, 16, .9)); }

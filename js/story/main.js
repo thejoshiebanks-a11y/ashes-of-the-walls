@@ -80,16 +80,47 @@
 
   /* ================= dialogue wiring (with a shoulder camera) ================= */
   function speakerActor(id) { return id === 'anchor' ? ACT.anchor : ACT.npcs[id]; }
-  function dialogueCamera(charId) {
-    const a = speakerActor(charId), p = ACT.player; if (!a || !p) return cineOff();
-    const dx = a.x - p.x, dz = a.z - p.z, l = Math.hypot(dx, dz) || 1, d = [dx / l, dz / l], r = [d[1], -d[0]];
-    const gy = G.gh(p.x, p.z), h = Math.max(1.15, Math.min(1.7, a.scale * 1.7 * 0.88));
-    cineOn([p.x - d[0] * 1.15 + r[0] * 0.55, gy + 1.38, p.z - d[1] * 1.15 + r[1] * 0.55], [a.x - r[0] * 0.1, G.gh(a.x, a.z) + h, a.z - r[1] * 0.1], 0.98);
+  /* Shot / reverse-shot like an anime scene: a wide over-the-shoulder, a close-up on whoever speaks, the reverse from behind them, each with a slow push-in. */
+  let dShot = null, dN = 0, dActor = null;
+  function setShot(kind, a) {
+    const p = ACT.player; if (!a || !p) return cineOff();
+    const dx = a.x - p.x, dz = a.z - p.z, l = Math.hypot(dx, dz) || 1, d = [dx / l, dz / l], r = [d[1], -d[0]], gy = G.gh(p.x, p.z), ga = G.gh(a.x, a.z);
+    const fh = Math.max(.5, Math.min(1.62, a.scale * 1.7 * .93)), ph = Math.max(.5, Math.min(1.5, p.scale * 1.7 * .9)), dist = Math.max(.62, Math.min(1.3, a.scale * 1.7 * .62));
+    let pos, tg, fov;
+    if (kind === 1) { pos = [a.x - d[0] * dist + r[0] * .12, ga + fh + .02, a.z - d[1] * dist + r[1] * .12]; tg = [a.x + r[0] * .02, ga + fh - .03, a.z + r[1] * .02]; fov = .66; }               // close-up on the face of whoever the line belongs to
+    else if (kind === 2) { pos = [a.x + d[0] * 1.0 + r[0] * .5, ga + fh * .95, a.z + d[1] * 1.0 + r[1] * .5]; tg = [p.x - r[0] * .08, gy + ph, p.z - r[1] * .08]; fov = .86; }                      // reverse: from beside the other person towards you
+    else { const h = Math.max(1.15, Math.min(1.7, a.scale * 1.7 * .88)); pos = [p.x - d[0] * 1.15 + r[0] * .55, gy + 1.38, p.z - d[1] * 1.15 + r[1] * .55]; tg = [a.x - r[0] * .1, ga + h, a.z - r[1] * .1]; fov = .98; }
+    dShot = { p0: pos.slice(), t0: tg.slice(), p1: [pos[0] + (tg[0] - pos[0]) * .09, pos[1] + (tg[1] - pos[1]) * .09, pos[2] + (tg[2] - pos[2]) * .09], t: 0, fov: fov * 1.0, dur: 7 };
+    cineOn(pos, tg, fov);
   }
-  S.on('dialogue:start', () => { if (!S.fsm.is('dialogue')) { resumeState = S.fsm.is('cutscene') ? 'cutscene' : 'play'; S.fsm.set('dialogue'); } UI.dialogue.open(); if (resumeState === 'play' && mode === 'story' && dlgNpc) tryA(() => dialogueCamera(dlgNpc), 'camera'); });
-  S.on('dialogue:line', l => { UI.dialogue.show(l); for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, l.speaker.id === id); });
+  function dialogueCamera(charId) { const a = typeof charId === 'string' ? speakerActor(charId) : charId; dActor = a; dN = 0; setShot(0, a); }
+  function dlgCamTick(dt) {                                       // slow push-in during a shot
+    if (!dShot || !CINE.on || !S.fsm.is('dialogue')) return; dShot.t = Math.min(dShot.dur, dShot.t + dt); const k = ease(dShot.t / dShot.dur);
+    CINE.pos = lerp3(dShot.p0, dShot.p1, k); CINE.target = dShot.t0; CINE.fov = dShot.fov * (1 - .05 * k);
+  }
+  const SEQ = [0, 1, 0, 2, 1];
+  S.on('dialogue:start', e => {
+    if (!S.fsm.is('dialogue')) { resumeState = S.fsm.is('cutscene') ? 'cutscene' : 'play'; S.fsm.set('dialogue'); } UI.dialogue.open();
+    const dyn = S.dialogue.cur && S.dialogue.cur.dyn;
+    if (resumeState === 'play') { UI.letterbox(true); doc.body.classList.add('sv-letterbox'); }
+    if (resumeState === 'play' && dyn && dyn.npc && dyn.npc.actor) tryA(() => dialogueCamera(dyn.npc.actor), 'camera');
+    else if (resumeState === 'play' && mode === 'story' && dlgNpc) tryA(() => dialogueCamera(dlgNpc), 'camera');
+  });
+  S.on('dialogue:line', l => {
+    UI.dialogue.show(l); for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, l.speaker.id === id);
+    if (S.voice) { try { S.voice.speak(l.speaker.id, l.ja, l.voice); } catch (e) { } }
+    if (resumeState === 'play' && dActor && !S.dialogue.cur.dyn) { dN++; const k = SEQ[dN % SEQ.length]; tryA(() => setShot(l.speaker.id === 'narr' ? 0 : k, k === 2 ? dActor : dActor), 'camera'); }
+    else if (resumeState === 'play' && S.dialogue.cur && S.dialogue.cur.dyn && dActor) { dN++; tryA(() => setShot(SEQ[dN % SEQ.length], dActor), 'camera'); }
+  });
   S.on('dialogue:choice', () => AU.select());
-  S.on('dialogue:end', () => { UI.dialogue.close(); for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, false); if (resumeState === 'play') cineOff(); dlgNpc = null; if (S.fsm.is('dialogue')) S.fsm.set(resumeState); });
+  S.on('dialogue:end', () => {
+    if (S.voice) S.voice.stop();
+    const dyn = S.dialogue.cur && S.dialogue.cur.dyn;
+    UI.dialogue.close(); for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, false); if (resumeState === 'play') { cineOff(); UI.letterbox(false); doc.body.classList.remove('sv-letterbox'); } dShot = null; dActor = null; dlgNpc = null;
+    if (S.crowd && S.crowd.endTalk && lastChatNpc) { S.crowd.endTalk(lastChatNpc); lastChatNpc = null; }
+    if (S.fsm.is('dialogue')) S.fsm.set(resumeState);
+  });
+  let lastChatNpc = null; S.on('crowd:talk', d => { lastChatNpc = S.crowd && S.crowd.byId ? S.crowd.byId(d.id) : null; });
 
   /* ================= quests / tracker / autosave ================= */
   function refreshTracker() {
@@ -131,6 +162,22 @@
     const gate = pointById('anchor_gate'), home = pointById('anchor_home'), usegate = gate && S.world.convFor(gate), q = S.world.pos(usegate ? gate : home);
     ACT.anchor.x = q.x; ACT.anchor.z = q.z;
   }
+  /* the player's own footsteps, breath and landings — driven by ground actually covered, so the sound can never run ahead of the feet */
+  const FT = { x: 0, z: 0, ok: false, acc: 0, n: 0, air: 0, runT: 0, lastV: 0 };
+  function footTick(dt) {
+    if (!G.ready() || S.dialogue.active && S.dialogue.active() || root.__freeze) { FT.ok = false; return; }
+    const p = G.pos(), HH = (root.__actors && root.__actors.HH) || 1.6, ground = p.y - HH <= G.gh(p.x, p.z) + 0.22;
+    if (!FT.ok) { FT.x = p.x; FT.z = p.z; FT.ok = true; FT.acc = 0; return; }
+    const d = Math.hypot(p.x - FT.x, p.z - FT.z); FT.x = p.x; FT.z = p.z;
+    const v = d / Math.max(dt, 1e-3); FT.lastV = FT.lastV + (v - FT.lastV) * Math.min(1, dt * 8);
+    if (d > 6) { FT.acc = 0; return; }                                     // a teleport, not a stride
+    if (!ground) { FT.air += dt; FT.acc = 0; return; }
+    if (FT.air > .28) AU.land(Math.min(1.6, .5 + FT.air)); FT.air = 0;
+    if (FT.lastV < .5) { FT.runT = 0; return; }
+    const run = FT.lastV > 3.2; FT.acc += d;
+    if (FT.acc >= (run ? 1.25 : .78)) { FT.acc = 0; FT.n++; AU.foot(run, 1, Math.min(1, .55 + FT.lastV / 12)); if (run) { FT.runT += 1; if (FT.runT % 7 === 0) AU.breath(Math.min(1.4, .6 + FT.runT / 40)); } }
+    if (!run && FT.runT) FT.runT = Math.max(0, FT.runT - dt * 4);
+  }
   let wasPlaying = false, nTick = 0;
   function tick(dt, now) {
     if (S.fsm.is('title') && CINE.on) {                       // the creeping dawn camera
@@ -142,7 +189,9 @@
     wasPlaying = true; nTick++;
     if (mode !== 'story') return;
     S.state.playSec += dt;
+    dlgCamTick(dt);
     if (S.crowd && S.crowd.on) S.crowd.update(dt);
+    footTick(dt);
     const me = G.pos(); S.world.tick(me.x, me.z);
     if (nTick % 20 === 0) { syncActors(); ACT.faceTowards(me.x, me.z, 9); }
     const near = S.world.nearest(me.x, me.z);
@@ -390,9 +439,9 @@
   /* ================= boot ================= */
   async function boot() {
     UI.mount(); S.map.build(UI); UI.fade.classList.add('on');
-    const names = ['config', 'characters', 'quests', 'dialogue', 'world', 'credits', 'npcs'];
-    const [config, characters, quests, dialogue, world, credits, npcs] = await Promise.all(names.map(n => getJSON('data/story/' + n + '.json')));
-    S.data = { config, characters, quests, dialogue, world, credits, npcs };
+    const names = ['config', 'characters', 'quests', 'dialogue', 'world', 'credits', 'npcs', 'dialogue_ja', 'chat'];
+    const [config, characters, quests, dialogue, world, credits, npcs, dialogue_ja, chat] = await Promise.all(names.map(n => getJSON('data/story/' + n + '.json').catch(() => ({}))));
+    S.data = { config, characters, quests, dialogue, world, credits, npcs, dialogue_ja, chat };
     const backend = await SV.init(); console.info('[story] saves use', backend);
     for (let i = 0; i < 400 && !G.ready(); i++) await sleep(150);
     if (!G.ready()) throw new Error('The game did not finish loading.');

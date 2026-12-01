@@ -95,6 +95,12 @@
         if (line.choices) {
           plate.classList.add('choosing');
           line.choices.forEach((c, i) => box.appendChild(h('button', { type: 'button', class: 'sv-choice', onclick: () => S.dialogue.choose(i) }, h('span', { class: 'sv-ck' }, String(i + 1)), h('span', { text: c.text }))));
+          if (line.free) {                                           // typed speech: say anything, the person answers in character
+            const inp = h('input', { type: 'text', class: 'sv-say-in', maxlength: '120', placeholder: 'Or say something in your own words…', enterkeyhint: 'send', autocomplete: 'off', autocapitalize: 'sentences' });
+            const go = () => { const v = inp.value.trim(); if (v) { inp.blur(); S.dialogue.say(v); } };
+            inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(); } }); inp.addEventListener('keyup', e => e.stopPropagation());
+            box.appendChild(h('div', { class: 'sv-say' }, inp, h('button', { type: 'button', class: 'sv-say-go', onclick: go, text: 'Say' })));
+          }
           const f = box.querySelector('button'); if (f) f.focus({ preventScroll: true });
         }
       };
@@ -271,6 +277,7 @@
   UI.settingsPanel = function (back, extra) {
     const s = screens.pause, nav = s.querySelector('.sv-pnav'); nav.textContent = '';
     nav.append(h('div', { class: 'sv-row' }, h('label', { text: 'Text speed' }), h('div', { class: 'sv-chips' }, ['slow', 'normal', 'fast', 'instant'].map(k => h('button', { type: 'button', class: 'sv-chip', role: 'radio', 'aria-checked': String(UI.settings.textSpeed === k), onclick: () => { UI.settings.textSpeed = k; UI.saveSettings(); UI.settingsPanel(back, extra); }, text: k[0].toUpperCase() + k.slice(1) })))));
+    if (S.voice && S.voice.supported()) nav.append(h('div', { class: 'sv-row' }, h('label', { text: 'Japanese voices' }), h('div', { class: 'sv-chips' }, [[true, 'On'], [false, 'Off']].map(([v, t]) => h('button', { type: 'button', class: 'sv-chip', role: 'radio', 'aria-checked': String(S.voice.settings.on === v), onclick: () => { S.voice.setOn(v); UI.settingsPanel(back, extra); }, text: t })))));
     nav.append(h('div', { class: 'sv-row' }, h('label', { text: 'Screen shake' }), h('div', { class: 'sv-chips' }, [[true, 'On'], [false, 'Off']].map(([v, t]) => h('button', { type: 'button', class: 'sv-chip', role: 'radio', 'aria-checked': String(UI.settings.shake === v), onclick: () => { UI.settings.shake = v; UI.saveSettings(); UI.settingsPanel(back, extra); }, text: t })))));
     (extra || []).forEach(it => nav.append(h('button', { type: 'button', class: 'sv-pbtn', onclick: it.run }, it.text, it.hint ? h('small', { text: it.hint }) : null)));
     nav.append(h('button', { type: 'button', class: 'sv-pbtn', onclick: back, 'data-focus': '' }, 'Back'));

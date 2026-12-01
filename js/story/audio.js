@@ -130,6 +130,26 @@
   A.select = () => A.blade();
   A.step = safe(function () { const t = now(), n = noise(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 500; env(g, t, 0.004, 0.09, 0.18); n.connect(lp); lp.connect(g); out(g, 0.05); n.start(t); n.stop(t + 0.14); });
 
+  // ---- footsteps: a heel-and-sole strike on stone (soft thump + leather click) with a cloth swish; a run hits harder and quicker. The caller decides when (one per stride), `who` shifts the weight (children light, big men heavy).
+  let footAlt = 0;
+  A.foot = safe(function (run, who, vol) {
+    const t = now(), w = who || 1, v = (vol == null ? 1 : vol) * (run ? 1 : .62), side = (footAlt ^= 1) ? 1 : -1, j = 1 + (Math.random() - .5) * .16;
+    const o = osc('sine', (run ? 128 : 104) * j / Math.sqrt(w), t, t + 0.12); o.frequency.exponentialRampToValueAtTime(46, t + 0.09);
+    const g = ctx.createGain(); env(g, t, 0.003, run ? 0.1 : 0.085, 0.34 * v * Math.min(1.4, w)); o.connect(g);
+    const n = noise(), bp = ctx.createBiquadFilter(), gc = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = (run ? 2300 : 1750) * j; bp.Q.value = 1.1; env(gc, t, 0.001, 0.045, 0.2 * v); n.connect(bp); bp.connect(gc);
+    const n2 = noise(), hp = ctx.createBiquadFilter(), gs = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 3200; env(gs, t + 0.012, 0.03, run ? 0.12 : 0.17, 0.045 * v); n2.connect(hp); hp.connect(gs);
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if (pan) { pan.pan.value = side * .12; g.connect(pan); gc.connect(pan); gs.connect(pan); out(pan, 0.05); } else { out(g, 0.05); out(gc, 0.05); out(gs, 0.05); }
+    n.start(t); n.stop(t + 0.1); n2.start(t); n2.stop(t + 0.22);
+  });
+  A.breath = safe(function (level) {      // a short, tired breath while running
+    const t = now(), n = noise(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = .8;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(.05 * (level || 1), t + .18); g.gain.exponentialRampToValueAtTime(0.0001, t + .5); n.connect(bp); bp.connect(g); out(g, .1); n.start(t); n.stop(t + .55);
+  });
+  A.land = safe(function (hard) {          // landing from a jump / a drop
+    const t = now(), o = osc('sine', 90, t, t + .2); o.frequency.exponentialRampToValueAtTime(38, t + .16); const g = ctx.createGain(); env(g, t, .004, .16, .5 * (hard || 1)); o.connect(g); out(g, .08);
+    const n = noise(), lp = ctx.createBiquadFilter(), gn = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1400; env(gn, t, .002, .09, .25 * (hard || 1)); n.connect(lp); lp.connect(gn); out(gn, .06); n.start(t); n.stop(t + .14);
+  });
+
   // ---- generative music: a lonely cello and a distant voice in D minor, never repeating exactly
   const SC = { title: { bass: [73.4, 87.3, 65.4, 55, 73.4, 98], lead: [293.7, 349.2, 329.6, 440, 392, 261.6], gap: [6.5, 9], lvl: 0.55 },
                calm: { bass: [98, 73.4, 87.3, 65.4], lead: [392, 440, 349.2, 293.7], gap: [8, 12], lvl: 0.35 },

@@ -186,7 +186,7 @@
     }
   }
   function locoClip(n) {
-    const v = n.v; n.once = false; if (v < .12) { n.clip = idleOf(n); n.rate = 1; return; } const kid = n.age === 'child', s = n.h / 1.7 * WS, cl = c => { n.clip = c; n.rate = clamp(v / (cv(c) * s), .55, 1.7); };
+    const v = n.vm ? Math.min(n.v, n.ve) : n.v; n.once = false; if (v < .12) { n.clip = idleOf(n); n.rate = 1; return; } const kid = n.age === 'child', s = n.h / 1.7 * WS, cl = c => { n.clip = c; n.rate = clamp(v / (cv(c) * s), .18, 1.7); };        // no floor near .55: a slow start must play a slow step, else the body slides over the ground
     if (n.carry && TWO[n.carry]) return cl(kid ? 'N:kin_carry' : 'N:carry_walk'); if (v <= 2.1 * WS) return cl(walkOf(n)); if (v <= 3.3 * WS) return cl(kid ? 'N:kin_jog' : 'N:jog'); cl(kid ? 'N:kin_run' : 'N:sprint');
   }
   function request(n, x, z) { n.plan = Nav.Plan(n.x, n.z, x, z); n.path = null; Q.push(n); }
@@ -203,9 +203,10 @@
     if (d < (last ? .15 : .45)) { n.pi++; if (n.pi >= n.path.length) { n.q.shift(); n.path = null; n.v = 0; return; } return; }
     let ux = dx / d, uz = dz / d, slow = 1; if (n.actor) { const a = avoid(n, ux, uz); ux = a[0]; uz = a[1]; slow = a[2]; }
     const tv = (t.run ? runV(n) : walkV(n)) * (TWO[n.carry] ? .66 : 1) * slow * (last ? clamp(d / 1.2, .35, 1) : 1);
-    n.v += clamp(tv - n.v, -5 * dt, 2.6 * dt); const st = Math.min(d, n.v * dt); let nx = n.x + ux * st, nz = n.z + uz * st;
+    if (n.v < .3 * tv && tv > 0) n.v = .3 * tv; n.v += clamp(tv - n.v, -5 * dt, 3.4 * dt); const st = Math.min(d, n.v * dt); let nx = n.x + ux * st, nz = n.z + uz * st;
     if (n.actor) { const q = Nav.slide(n.x, n.z, nx, nz); if (q[0] === n.x && q[1] === n.z && st > .004) n.stuck = (n.stuck || 0) + dt; else n.stuck = 0; nx = q[0]; nz = q[1]; if (n.stuck > 2.2) { n.stuck = 0; n.fails = (n.fails || 0) + 1; if (n.fails > 2) { n.fails = 0; clearQ(n, true); n.cool = 2; return; } request(n, t.x, t.z); return; } }
-    if (n.v > .15) n.yaw += Nav.angDiff(n.yaw, Math.atan2(ux, uz)) * Math.min(1, dt * 7); n.x = nx; n.z = nz; locoClip(n);
+    if (n.v > .15) n.yaw += Nav.angDiff(n.yaw, Math.atan2(ux, uz)) * Math.min(1, dt * 7); const ox = n.x, oz = n.z; n.x = nx; n.z = nz;
+    n.ve = (n.ve || 0) + (Math.hypot(nx - ox, nz - oz) / Math.max(dt, 1e-3) - (n.ve || 0)) * Math.min(1, dt * 12); n.vm = 1; locoClip(n); n.vm = 0;      // the legs follow the ground that was REALLY covered this frame (a person pressed against a wall or a queue stops stepping)
   }
   function avoid(n, ux, uz) {                                      // separation + keep-right + queueing, against the other near people and the player
     let sx = 0, sz = 0, slow = 1;
@@ -306,9 +307,12 @@
     const goods = D.occupations[n.occ].goods, g = pickR(goods), sv = save(); sv.bought[g] = (sv.bought[g] || 0) + 1; facePlayer(n, 4); n.q.splice(1, 0, { k: 'do', clip: 'N:interact2', t: 2, s: 'interacting', face: [px, pz] });
     say(n, 'Take a look at the ' + g + '. ' + pickR(D.lines.occupation[n.occ] || D.lines.chat.any), 4200); S.emit('crowd:trade', { id: n.id, goods: g }); if (S.addBond) S.addBond(n.id, 0); } });
   C.register({ id: 'talk', pri: 1, label: n => 'Talk to ' + n.first, when: n => n.state !== 'reacting', run: n => {
+    if (n.actor && S.chat && S.chat.open) { if (n.seat) { n.chat = { until: T + 40 }; } else facePlayer(n, 40); S.emit('crowd:talk', { id: n.id, count: 1 }); if (S.chat.open(n)) return; }          // a real conversation (js/story/chat.js); the old one-liner below is the fallback
     const sv = save(), seen = sv.met[n.id] || 0, nm = nameOfPlayer(); sv.met[n.id] = seen + 1; sv.seen++;
     const text = seen > 0 && R_() < .8 ? pickR(D.lines.known).replace('{name}', nm) : (seen === 0 ? pickR(pers(n).hello) + ' I’m ' + n.first + ', ' + D.occupations[n.occ].label.toLowerCase() + '.' : lineFor(n));
     if (n.seat) { n.chat = { until: T + 6 }; } else facePlayer(n, 6); say(n, text, 4800); if (seen === 2 && S.addBond) S.addBond(n.id, 1); S.emit('crowd:talk', { id: n.id, count: seen + 1 }); } });
+  C.byId = id => R.find(n => n.id === id) || null;
+  C.endTalk = n => { if (!n) return; if (n.q && n.q[0] && n.q[0].s === 'interacting') n.q[0].t = .25; if (n.chat) n.chat.until = 0; };    // the conversation is over: the person goes back to their day
   C.talkTarget = function () {
     let best = null, bd = 3.1; for (const n of R) { if (!n.actor || n.inside) continue; const d = n.d; if (d < bd) { bd = d; best = n; } } if (!best) return null;
     const it = C.interactions.find(i => i.when(best)); return it ? { n: best, label: it.label(best), run: () => it.run(best) } : null;
@@ -393,7 +397,7 @@
   /* ================= entry points ================= */
   C.detectTier = () => { if (root.__crowdTier) return root.__crowdTier; const nv = root.navigator || {}, hc = nv.hardwareConcurrency || 4, mem = nv.deviceMemory || 4, mob = /iPhone|iPad|Android/i.test(nv.userAgent || ''); let t = hc >= 8 && mem >= 8 ? 'high' : hc >= 6 ? 'mid' : 'low'; if (mob && t === 'high') t = 'mid'; return t; };
   C.init = function (d, si, collide, seed, opt) {                  // pure entry point (tests call this with data and no engine)
-    D = d; SI = si; WS = (d.population && d.population.ws) || WS; FX.WS = WS; rng = mul((seed || 1) ^ 0x9e3779b9); Nav.init(collide); tier = (opt && opt.tier) || C.detectTier(); cap = capMax = D.population.cap[tier]; R = C.makeRoster(D, SI, seed || 1); R.forEach(n => { n.q = []; }); build(); initialPlace(); groups.length = 0; Q.length = 0; T = 0; alarmUntil = 0; C.roster = R; C.on = true; return R;
+    D = d; SI = si; C.sitesData = si; WS = (d.population && d.population.ws) || WS; FX.WS = WS; rng = mul((seed || 1) ^ 0x9e3779b9); Nav.init(collide); tier = (opt && opt.tier) || C.detectTier(); cap = capMax = D.population.cap[tier]; R = C.makeRoster(D, SI, seed || 1); R.forEach(n => { n.q = []; }); build(); initialPlace(); groups.length = 0; Q.length = 0; T = 0; alarmUntil = 0; C.roster = R; C.on = true; return R;
   };
   async function loadBodies() {                                  // extra bodies are a bonus: every failure just leaves the fuse bodies in charge
     try { if (S.actors && S.actors.ensure) await S.actors.ensure(Object.keys(DONOR)); } catch (e) { console.warn('[crowd] donor bodies unavailable', e); }

@@ -67,13 +67,13 @@
     if (key === 'teen') {                                  // the character foundation (js/story/teen.js); look.base picks one of the anime bases
       const mk = S.teen.keyFor(pl.look), k2 = root.__actors.has(mk) ? mk : 'boy'; if (!root.__actors.has(k2)) return null;
       if (A.player) root.__actors.remove(A.player.id);
-      const a = root.__actors.add({ key: k2, kind: 'rig', x: x || 0, z: z || 0, yaw: yaw || 0, scale: 1, isPlayer: !!isPlayer }); S.teen.apply(a, pl.look, pl.wear); A.player = a; return a;
+      const a = root.__actors.add({ key: k2, kind: 'rig', x: x || 0, z: z || 0, yaw: yaw || 0, scale: 1, isPlayer: !!isPlayer }); S.teen.apply(a, pl.look, pl.wear); A.player = a; a.onPose = S.steps && S.steps.sense; return a;
     }
     if (!root.__actors.has(key)) return null;
     const P = A.playerParams(pl); if (S.teen && S.teen.loco) S.teen.loco.setCamera(false);
     if (A.player) root.__actors.remove(A.player.id);
     const a = root.__actors.add({ key, kind: 'fuse', x: x || 0, z: z || 0, yaw: yaw || 0, scale: A.scaleFor(bodyH(key), P.meters), look: P.look, headScale: P.head, wide: P.width, skipRe: BEARD, isPlayer: !!isPlayer });
-    a.tintFn = null; A.player = a; return a;
+    a.tintFn = null; A.player = a; a.onPose = S.steps && S.steps.sense; return a;
   };
   A.updatePlayer = function (pl) {                      // live creator preview
     if (!A.player) return; const key = pl.body || 'fuse_woman';

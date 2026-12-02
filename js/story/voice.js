@@ -29,31 +29,45 @@
     return { g, p: (g === 'f' ? .92 : .72) + k * .24, r: .9 + k * .16 };
   };
   const FEM = /kyoko|o-?ren|nanami|haruka|ayumi|sayaka|mizuki|female|woman|premium.*f/i, MAL = /otoya|ichiro|keita|takumi|male(?!.*fe)|man\b/i;
-  function pick(g) {
+  const QUAL = v => (/premium/i.test(v.name) ? 3 : /enhanced|siri/i.test(v.name) ? 2 : /compact/i.test(v.name) ? -1 : 0) + (v.localService ? .1 : 0);
+  function pick(g) {                                                  // the best-sounding installed Japanese voice of the wanted gender (enhanced / premium first)
     if (!voices.length) return null;
-    const want = g === 'f' ? FEM : MAL, hit = voices.filter(v => want.test(v.name));
-    const pool = hit.length ? hit : voices; return pool.find(v => /enhanced|premium|siri/i.test(v.name)) || pool[0];
+    const want = g === 'f' ? FEM : MAL, hit = voices.filter(v => want.test(v.name)), pool = (hit.length ? hit : voices).slice().sort((a, b) => QUAL(b) - QUAL(a)); return pool[0];
   }
   /* what the device should actually pronounce: names in katakana, no stage marks, no leftover braces */
   const SAY = { Eren: 'エレン', Armin: 'アルミン', Mikasa: 'ミカサ', Hannes: 'ハンネス', Marta: 'マルタ', Oswin: 'オズウィン', Garrison: '駐屯兵団', Levi: 'リヴァイ', Titan: '巨人', Titans: '巨人' };
-  V.prep = t => { let s = S.fmt ? S.fmt(t) : String(t); for (const k in SAY) s = s.split(k).join(SAY[k]); return s.replace(/\{[^}]*\}/g, '').replace(/[…]+/g, '、').replace(/[“”"]/g, '').replace(/\s+/g, ' ').trim(); };
-
-  function duck(on) { if (on === ducked) return; ducked = on; try { if (S.audio && S.audio.duck) S.audio.duck(on ? .3 : 1, on ? .25 : .9); } catch (e) { } }
-  V.stop = () => { tok++; clearTimeout(timer); cur = null; if (V.supported()) { try { syn.cancel(); } catch (e) { } } duck(false); };
+  V.prep = t => { let s = S.fmt ? S.fmt(t) : String(t); for (const k in SAY) s = s.split(k).join(SAY[k]); return s.replace(/\{[^}]*\}/g, '').replace(/[“”"]/g, '').replace(/\s+/g, ' ').trim(); };
+  /* a line is spoken as short phrases (one breath each): long utterances are what makes phone speech stutter, stall or run on, and a phrase-by-phrase delivery
+     lets the voice breathe, lift on a question, press on an exclamation and hang on a trailing "…" the way an actor does */
+  V.chunks = text => {
+    const out = [], re = /[^。！？!?、…]+[。！？!?、…]*/g; let m, buf = '';
+    const push = (t, end) => { t = t.replace(/[…]+/g, '').trim(); if (!t) return; const q = /[？?]/.test(end), x = /[！!]/.test(end), el = /…/.test(end), comma = /、/.test(end) && !q && !x && !el; out.push({ t: t.replace(/[。、]+$/g, ''), q, x, el, comma, last: false, gap: el ? 380 : q || x ? 250 : comma ? 110 : 230 }); };
+    while ((m = re.exec(text))) { const piece = m[0], end = (piece.match(/[。！？!?、…]+$/) || [''])[0], body = piece.slice(0, piece.length - end.length); buf += body; if (/、/.test(end) && !/[。！？!?…]/.test(end) && (buf + '').length < 7) { buf += '、'; continue; } push(buf, end); buf = ''; }
+    if (buf) push(buf, ''); if (out.length) { out[out.length - 1].last = true; out[out.length - 1].gap = 0; } return out;
+  };
+  const estDur = (ch, r) => ch.reduce((a, c) => a + c.t.length * .13 / Math.max(.6, r) + (c.gap || 0) / 1000, .12);
+  function duck(on) { if (on === ducked) return; ducked = on; try { if (S.audio && S.audio.duck) S.audio.duck(on ? .28 : 1, on ? .2 : .9); } catch (e) { } }
+  V.stop = () => { tok++; clearTimeout(timer); clearTimeout(V._wd); cur = null; if (V.supported()) { try { syn.cancel(); } catch (e) { } } duck(false); };
   V.speaking = () => !!cur;
-  /* speak(id, japaneseText, {g, age}) — returns false when nothing will be said */
-  V.speak = (id, ja, ex) => {
+  /* speak(id, japaneseText, {g, age}, onStart) — returns false when nothing will be said. onStart({dur}) is called the instant the first sound leaves the speaker (dur = estimated seconds
+     for the whole line), so the subtitle can start in step with the voice instead of before or after it. */
+  V.speak = (id, ja, ex, onStart) => {
     V.stop(); if (!store.on || !V.available() || !ja) return false;
-    const text = V.prep(ja); if (!text) return false;
-    const pr = V.profile(id, ex), me = ++tok;
-    timer = setTimeout(() => {                                   // iOS drops a speak() that directly follows cancel(); a short gap makes it reliable
-      if (me !== tok) return;
-      const u = new Utter(text), v = pick(pr.g); if (v) u.voice = v; u.lang = (v && v.lang) || 'ja-JP';
-      u.pitch = Math.max(.1, Math.min(2, pr.p * (pr.g === 'f' && v ? 1 : 1))); u.rate = Math.max(.5, Math.min(1.6, pr.r)); u.volume = 1;
-      u.onstart = () => { if (me === tok) duck(true); };
-      u.onend = u.onerror = () => { if (me === tok) { cur = null; duck(false); } };
-      cur = u; try { syn.speak(u); } catch (e) { cur = null; duck(false); }
-    }, 70);
+    const text = V.prep(ja); if (!text) return false; const ch = V.chunks(text); if (!ch.length) return false;
+    const pr = V.profile(id, ex), me = tok, v = pick(pr.g), base = 1 + (pr.p - 1) * .55, rate0 = Math.max(.7, Math.min(1.25, pr.r)), est = estDur(ch, rate0); let began = false;
+    const begin = () => { if (began || me !== tok) return; began = true; duck(true); try { onStart && onStart({ dur: est }); } catch (e) { } };
+    const play = i => {
+      if (me !== tok) return; if (i >= ch.length) { cur = null; duck(false); return; }
+      const c = ch[i], u = new Utter(c.t), j = () => 1 + (Math.random() - .5) * .05;
+      if (v) u.voice = v; u.lang = (v && v.lang) || 'ja-JP';
+      u.pitch = Math.max(.8, Math.min(1.3, base * j() * (c.q ? 1.07 : c.x ? 1.03 : c.last && !c.el ? .96 : 1))); u.rate = Math.max(.6, Math.min(1.3, rate0 * j() * (c.x ? 1.05 : c.el ? .9 : 1))); u.volume = c.x ? 1 : .94;
+      let fin = false; const next = () => { if (fin || me !== tok) return; fin = true; clearTimeout(V._wd); timer = setTimeout(() => play(i + 1), c.gap); };
+      u.onstart = () => { if (i === 0) begin(); }; u.onend = next; u.onerror = e => { if (e && (e.error === 'interrupted' || e.error === 'canceled')) return; next(); };
+      clearTimeout(V._wd); V._wd = setTimeout(() => { if (fin || me !== tok) return; try { syn.cancel(); } catch (e) { } next(); }, 1500 + c.t.length * 420 / rate0);       // a phrase that never finishes (a known phone quirk) is dropped, not allowed to stall the line
+      cur = u; try { syn.speak(u); } catch (e) { cur = null; next(); }
+      if (i === 0) setTimeout(begin, 1100);                                                                     // if the device never reports a start, the subtitle must not wait for it
+    };
+    timer = setTimeout(() => play(0), 60);                                                                      // phones drop a speak() that directly follows cancel(); a short gap makes it reliable
     return true;
   };
   /* iOS only lets speech start after a tap: any first touch prepares the engine silently */

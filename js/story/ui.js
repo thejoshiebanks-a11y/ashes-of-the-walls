@@ -66,10 +66,11 @@
       h('div', { class: 'sv-plate' },
         h('div', { class: 'sv-who' }, h('span', { class: 'sv-seal' }), h('span', { class: 'sv-name' })),
         h('p', { class: 'sv-line', 'aria-live': 'polite' }, h('span', { class: 'sv-vis' }), h('span', { class: 'sv-hid' })),
-        h('div', { class: 'sv-choices' }),
-        h('span', { class: 'sv-more', 'aria-hidden': 'true' })));
+        h('div', { class: 'sv-sayrow', hidden: true }),
+        h('span', { class: 'sv-more', 'aria-hidden': 'true' })),
+      h('div', { class: 'sv-choices' }));
     R.appendChild(UI.dlg);
-    UI.dlg.querySelector('.sv-plate').addEventListener('pointerdown', e => { if (e.target.closest('.sv-choices')) return; UI.dialogue.tap(); });
+    UI.dlg.querySelector('.sv-plate').addEventListener('pointerdown', e => { if (e.target.closest('.sv-choices,.sv-sayrow')) return; UI.dialogue.tap(); });
     UI.tap.addEventListener('pointerdown', () => { if (!UI.dlg.hidden) UI.dialogue.tap(); });
   }
   UI._cb = n => UI.handlers && UI.handlers[n] && UI.handlers[n]();
@@ -77,41 +78,48 @@
 
   /* ---------- dialogue plate ---------- */
   let typer = null;
+  const icon = svg => { const e = h('span', { class: 'sv-ck sv-chat-ic' }); e.innerHTML = svg; return e; };
   UI.dialogue = {
     open() { UI.dlg.hidden = false; UI.tap.hidden = false; },
     close() { UI.dlg.hidden = true; UI.tap.hidden = true; if (typer) typer.finish(true); typer = null; },
-    show(line) {
+    /* prep: the name tab changes and the old line / options vanish at once, so a new speaker never shows the previous speaker's words while the voice is starting */
+    prep(line) {
       const plate = UI.dlg.querySelector('.sv-plate'), sp = line.speaker, narr = sp.id === 'narr';
-      plate.classList.toggle('narr', narr); plate.classList.toggle('prompt', !line.text);
+      plate.classList.toggle('narr', narr); plate.classList.toggle('prompt', !line.text); plate.classList.remove('choosing');
       plate.style.setProperty('--who', sp.color); plate.dataset.mood = line.mood || '';
-      UI.dlg.querySelector('.sv-seal').textContent = sp.mono || '';
-      UI.dlg.querySelector('.sv-name').textContent = sp.name;
-      const vis = UI.dlg.querySelector('.sv-vis'), hid = UI.dlg.querySelector('.sv-hid'), box = UI.dlg.querySelector('.sv-choices'), more = UI.dlg.querySelector('.sv-more');
-      box.textContent = ''; more.classList.remove('on'); plate.classList.remove('choosing');
-      if (typer) typer.finish(true);
+      UI.dlg.querySelector('.sv-seal').textContent = sp.mono || ''; UI.dlg.querySelector('.sv-name').textContent = sp.name;
+      UI.dlg.querySelector('.sv-vis').textContent = ''; UI.dlg.querySelector('.sv-hid').textContent = line.text || '';
+      UI.dlg.querySelector('.sv-choices').textContent = ''; const sr = UI.dlg.querySelector('.sv-sayrow'); sr.textContent = ''; sr.hidden = true;
+      UI.dlg.querySelector('.sv-more').classList.remove('on'); if (typer) typer.finish(true); typer = null;
+    },
+    /* show(line, {dur}) — types the subtitle; with dur (seconds the voice will take) the text is paced to finish with the voice */
+    show(line, info) {
+      UI.dialogue.prep(line);
+      const plate = UI.dlg.querySelector('.sv-plate'), vis = UI.dlg.querySelector('.sv-vis'), hid = UI.dlg.querySelector('.sv-hid'), box = UI.dlg.querySelector('.sv-choices'), more = UI.dlg.querySelector('.sv-more'), sr = UI.dlg.querySelector('.sv-sayrow');
       const full = line.text || '';
       const showEnd = () => {
         more.classList.toggle('on', !line.choices);
-        if (line.choices) {
-          plate.classList.add('choosing');
-          line.choices.forEach((c, i) => box.appendChild(h('button', { type: 'button', class: 'sv-choice', onclick: () => S.dialogue.choose(i) }, h('span', { class: 'sv-ck' }, String(i + 1)), h('span', { text: c.text }))));
-          if (line.free) {                                           // typed speech: say anything, the person answers in character
-            const inp = h('input', { type: 'text', class: 'sv-say-in', maxlength: '120', placeholder: 'Or say something in your own words…', enterkeyhint: 'send', autocomplete: 'off', autocapitalize: 'sentences' });
-            const go = () => { const v = inp.value.trim(); if (v) { inp.blur(); S.dialogue.say(v); } };
-            inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(); } }); inp.addEventListener('keyup', e => e.stopPropagation());
-            box.appendChild(h('div', { class: 'sv-say' }, inp, h('button', { type: 'button', class: 'sv-say-go', onclick: go, text: 'Say' })));
-          }
-          const f = box.querySelector('button'); if (f) f.focus({ preventScroll: true });
+        if (!line.choices) return; plate.classList.add('choosing');
+        line.choices.forEach((c, i) => box.appendChild(h('button', { type: 'button', class: 'sv-choice', onclick: () => S.dialogue.choose(i) }, h('span', { class: 'sv-ck' }, String(i + 1)), h('span', { text: c.text }))));
+        if (line.free) {                                           // a chat icon: tap it to type anything in your own words
+          const inp = h('input', { type: 'text', class: 'sv-say-in', maxlength: '120', placeholder: 'Say something…', enterkeyhint: 'send', autocomplete: 'off', autocapitalize: 'sentences' });
+          const go = () => { const v = inp.value.trim(); if (v) { inp.blur(); S.dialogue.say(v); } };
+          inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(); } }); inp.addEventListener('keyup', e => e.stopPropagation());
+          sr.appendChild(inp); sr.appendChild(h('button', { type: 'button', class: 'sv-say-go', 'aria-label': 'Send', onclick: go, text: '➤' }));
+          const chat = h('button', { type: 'button', class: 'sv-choice sv-chatbtn', 'aria-label': 'Chat: say something in your own words', onclick: () => { sr.hidden = !sr.hidden; box.classList.toggle('typing', !sr.hidden); if (!sr.hidden) inp.focus(); } },
+            icon('<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v11H10l-4 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>'), h('span', { text: 'Chat' }));
+          box.appendChild(chat);
         }
       };
-      const cps = SPEED[UI.settings.textSpeed] || 0;
-      let i = 0, done = false, raf = 0, t0 = performance.now();
+      let cps = SPEED[UI.settings.textSpeed] || 0;
+      if (cps && info && info.dur > .4 && full) cps = Math.max(9, Math.min(60, full.length / (info.dur * .92)));          // the words arrive at the speed they are being spoken
+      let i = 0, done = false, raf = 0; const t0 = performance.now();
       const paint = n => { vis.textContent = full.slice(0, n); hid.textContent = full.slice(n); };
       const finish = silent => { if (done) return; done = true; cancelAnimationFrame(raf); paint(full.length); if (!silent) showEnd(); };
       typer = { finish, isDone: () => done };
       if (!cps || !full) { paint(full.length); done = true; showEnd(); return; }
       paint(0);
-      const tick = now => { i = Math.floor((now - t0) / 1000 * cps); if (i >= full.length) return finish(); paint(i); raf = requestAnimationFrame(tick); };
+      const tick = now => { i = Math.floor((now - t0) / 1000 * cps); if (i >= full.length) return finish(); if (i !== tick.l) { tick.l = i; paint(i); } raf = requestAnimationFrame(tick); };
       raf = requestAnimationFrame(tick);
     },
     tap() { if (typer && !typer.isDone()) typer.finish(); else S.dialogue.advance(); },

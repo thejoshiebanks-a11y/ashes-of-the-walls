@@ -62,7 +62,7 @@
     root.__freeze = st !== 'play' || mode === null;
     if (root.__freeze && G.ready()) G.clearKeys();
     b.className = b.className.replace(/\bsv-s-\S+/g, '').trim() + ' sv-s-' + st;
-    b.classList.toggle('sv-hidehud', HIDE_HUD.includes(st) || mode === null);
+    b.classList.toggle('sv-hidehud', HIDE_HUD.includes(st) || mode === null || (st === 'dialogue' && resumeState === 'play'));
     b.classList.toggle('sv-story', mode === 'story'); b.classList.toggle('sv-sandbox', mode === 'roam'); b.classList.toggle('sv-noodm', !!root.__noOdm);
     const playing = st === 'play' && mode !== null;
     UI.setHudButtons(playing);
@@ -80,25 +80,31 @@
 
   /* ================= dialogue wiring (with a shoulder camera) ================= */
   function speakerActor(id) { return id === 'anchor' ? ACT.anchor : ACT.npcs[id]; }
-  /* Shot / reverse-shot like an anime scene: a wide over-the-shoulder, a close-up on whoever speaks, the reverse from behind them, each with a slow push-in. */
-  let dShot = null, dN = 0, dActor = null;
+  /* Shots modelled on the game's conversations: an over-the-shoulder two-shot (your shoulder soft in the corner, the other person on the right third), a close-up on whoever speaks,
+     and the reverse from behind them back to you. Everything is measured from the REAL head heights of both bodies (read from the skeleton), so it frames a child, a man or a giant correctly. */
+  let lineSeq = 0, dShot = null, dN = 0, dActor = null, lastKind = -1;
+  const bodyU = a => { const g = G.gh(a.x, a.z), hy = a._hy != null ? a._hy : g + Math.max(.45, a.scale * 1.7 * .93); return { g, hy, u: Math.max(.4, hy - g) }; };
+  function clampCam(tg, c, minY) {                                 // never inside a wall, never under the ground
+    const W = root.__world, dx = c[0] - tg[0], dy = c[1] - tg[1], dz = c[2] - tg[2], L = Math.hypot(dx, dy, dz) || 1;
+    try { const h = W.cast(tg, [dx / L, dy / L, dz / L], L); if (h && h.t != null && h.t < L) { const k = Math.max(.3, h.t - .12) / L; c = [tg[0] + dx * k, tg[1] + dy * k, tg[2] + dz * k]; } } catch (e) { }
+    const g = G.gh(c[0], c[2]); if (isFinite(g)) c[1] = Math.max(c[1], g + minY); return c;
+  }
   function setShot(kind, a) {
-    const p = ACT.player; if (!a || !p) return cineOff();
-    const dx = a.x - p.x, dz = a.z - p.z, l = Math.hypot(dx, dz) || 1, d = [dx / l, dz / l], r = [d[1], -d[0]], gy = G.gh(p.x, p.z), ga = G.gh(a.x, a.z);
-    const fh = Math.max(.5, Math.min(1.62, a.scale * 1.7 * .93)), ph = Math.max(.5, Math.min(1.5, p.scale * 1.7 * .9)), dist = Math.max(.62, Math.min(1.3, a.scale * 1.7 * .62));
+    const p = ACT.player; if (!a || !p) return cineOff(); lastKind = kind;
+    const N = bodyU(a), P = bodyU(p), dx = a.x - p.x, dz = a.z - p.z, D = Math.hypot(dx, dz) || 1, d = [dx / D, dz / D], r = [d[1], -d[0]], u = N.u, gy = P.g, ga = N.g;
     let pos, tg, fov;
-    if (kind === 1) { pos = [a.x - d[0] * dist + r[0] * .12, ga + fh + .02, a.z - d[1] * dist + r[1] * .12]; tg = [a.x + r[0] * .02, ga + fh - .03, a.z + r[1] * .02]; fov = .66; }               // close-up on the face of whoever the line belongs to
-    else if (kind === 2) { pos = [a.x + d[0] * 1.0 + r[0] * .5, ga + fh * .95, a.z + d[1] * 1.0 + r[1] * .5]; tg = [p.x - r[0] * .08, gy + ph, p.z - r[1] * .08]; fov = .86; }                      // reverse: from beside the other person towards you
-    else { const h = Math.max(1.15, Math.min(1.7, a.scale * 1.7 * .88)); pos = [p.x - d[0] * 1.15 + r[0] * .55, gy + 1.38, p.z - d[1] * 1.15 + r[1] * .55]; tg = [a.x - r[0] * .1, ga + h, a.z - r[1] * .1]; fov = .98; }
-    dShot = { p0: pos.slice(), t0: tg.slice(), p1: [pos[0] + (tg[0] - pos[0]) * .09, pos[1] + (tg[1] - pos[1]) * .09, pos[2] + (tg[2] - pos[2]) * .09], t: 0, fov: fov * 1.0, dur: 7 };
+    if (kind === 1) { pos = [a.x - d[0] * u * 1.0 + r[0] * u * .2, N.hy - u * .03, a.z - d[1] * u * 1.0 + r[1] * u * .2]; tg = [a.x - r[0] * u * .02, N.hy - u * .06, a.z - r[1] * u * .02]; fov = .5; }                           // close-up on the speaker
+    else if (kind === 2) { pos = [a.x + d[0] * u * .55 - r[0] * u * .34, N.hy + u * .02, a.z + d[1] * u * .55 - r[1] * u * .34]; tg = [p.x + r[0] * u * .13, P.hy - u * .05, p.z + r[1] * u * .13]; fov = .56; }                  // reverse: from behind them, to you
+    else { pos = [p.x - d[0] * u * .5 + r[0] * u * .34, P.hy + u * .05, p.z - d[1] * u * .5 + r[1] * u * .34]; tg = [a.x - r[0] * u * .13, N.hy - u * .07, a.z - r[1] * u * .13]; fov = .6; }                                  // over your shoulder
+    pos = clampCam(tg, pos, u * .12);
+    const k = .06; dShot = { p0: pos.slice(), t0: tg.slice(), p1: [pos[0] + (tg[0] - pos[0]) * k, pos[1] + (tg[1] - pos[1]) * k, pos[2] + (tg[2] - pos[2]) * k], t: 0, fov, dur: 9, r, u };
     cineOn(pos, tg, fov);
   }
-  function dialogueCamera(charId) { const a = typeof charId === 'string' ? speakerActor(charId) : charId; dActor = a; dN = 0; setShot(0, a); }
-  function dlgCamTick(dt) {                                       // slow push-in during a shot
-    if (!dShot || !CINE.on || !S.fsm.is('dialogue')) return; dShot.t = Math.min(dShot.dur, dShot.t + dt); const k = ease(dShot.t / dShot.dur);
-    CINE.pos = lerp3(dShot.p0, dShot.p1, k); CINE.target = dShot.t0; CINE.fov = dShot.fov * (1 - .05 * k);
+  function dialogueCamera(charId) { const a = typeof charId === 'string' ? speakerActor(charId) : charId; dActor = a; dN = 0; if (a) { a.onPose = a.onPose || (S.steps && S.steps.sense); } setShot(0, a); }
+  function dlgCamTick(dt) {                                       // a slow push-in and the faintest hand-held drift
+    if (!dShot || !CINE.on || !S.fsm.is('dialogue')) return; dShot.t = Math.min(dShot.dur, dShot.t + dt); const k = ease(dShot.t / dShot.dur), w = performance.now() * .001, sw = Math.sin(w * .7) * .004 * dShot.u, sh = Math.sin(w * .9 + 1) * .0025 * dShot.u;
+    CINE.pos = lerp3(dShot.p0, dShot.p1, k); CINE.pos = [CINE.pos[0] + dShot.r[0] * sw, CINE.pos[1] + sh, CINE.pos[2] + dShot.r[1] * sw]; CINE.target = dShot.t0; CINE.fov = dShot.fov * (1 - .04 * k);
   }
-  const SEQ = [0, 1, 0, 2, 1];
   S.on('dialogue:start', e => {
     if (!S.fsm.is('dialogue')) { resumeState = S.fsm.is('cutscene') ? 'cutscene' : 'play'; S.fsm.set('dialogue'); } UI.dialogue.open();
     const dyn = S.dialogue.cur && S.dialogue.cur.dyn;
@@ -107,10 +113,15 @@
     else if (resumeState === 'play' && mode === 'story' && dlgNpc) tryA(() => dialogueCamera(dlgNpc), 'camera');
   });
   S.on('dialogue:line', l => {
-    UI.dialogue.show(l); for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, l.speaker.id === id);
-    if (S.voice) { try { S.voice.speak(l.speaker.id, l.ja, l.voice); } catch (e) { } }
-    if (resumeState === 'play' && dActor && !S.dialogue.cur.dyn) { dN++; const k = SEQ[dN % SEQ.length]; tryA(() => setShot(l.speaker.id === 'narr' ? 0 : k, k === 2 ? dActor : dActor), 'camera'); }
-    else if (resumeState === 'play' && S.dialogue.cur && S.dialogue.cur.dyn && dActor) { dN++; tryA(() => setShot(SEQ[dN % SEQ.length], dActor), 'camera'); }
+    for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, l.speaker.id === id);
+    UI.dialogue.prep(l);                                             // name tab at once, old words gone
+    const mine = ++lineSeq; let shown = false; const showNow = info => { if (shown || mine !== lineSeq || S.dialogue.cur == null) return; shown = true; UI.dialogue.show(l, info); };
+    let spoke = false; if (S.voice) { try { spoke = S.voice.speak(l.speaker.id, l.ja, l.voice, showNow); } catch (e) { } }
+    if (!spoke) showNow(); else setTimeout(() => showNow(), 1200);                  // the subtitle starts with the voice; if a phone never reports the start, it still appears
+    if (resumeState === 'play' && dActor) {
+      dN++; const isMe = l.speaker.id === 'anchor', sa = isMe ? null : (speakerActor(l.speaker.id) || dActor), k = isMe ? 2 : (dN === 1 ? 0 : lastKind === 1 ? 0 : 1);
+      tryA(() => setShot(k, k === 2 ? dActor : (sa || dActor)), 'camera');
+    }
   });
   S.on('dialogue:choice', () => AU.select());
   S.on('dialogue:end', () => {
@@ -120,7 +131,7 @@
     if (S.crowd && S.crowd.endTalk && lastChatNpc) { S.crowd.endTalk(lastChatNpc); lastChatNpc = null; }
     if (S.fsm.is('dialogue')) S.fsm.set(resumeState);
   });
-  let lastChatNpc = null; S.on('crowd:talk', d => { lastChatNpc = S.crowd && S.crowd.byId ? S.crowd.byId(d.id) : null; });
+  let lastChatNpc = null; S.on('crowd:talk', d => { lastChatNpc = S.crowd && S.crowd.byId ? S.crowd.byId(d.id) : null; if (lastChatNpc && G.ready()) { const me = G.pos(); root.__st.wyaw = yawTo(me.x, me.z, lastChatNpc.x, lastChatNpc.z); G.clearKeys(); } });
 
   /* ================= quests / tracker / autosave ================= */
   function refreshTracker() {
@@ -162,21 +173,24 @@
     const gate = pointById('anchor_gate'), home = pointById('anchor_home'), usegate = gate && S.world.convFor(gate), q = S.world.pos(usegate ? gate : home);
     ACT.anchor.x = q.x; ACT.anchor.z = q.z;
   }
-  /* the player's own footsteps, breath and landings — driven by ground actually covered, so the sound can never run ahead of the feet */
-  const FT = { x: 0, z: 0, ok: false, acc: 0, n: 0, air: 0, runT: 0, lastV: 0 };
+  /* the player's own footsteps: one sound per REAL foot contact (js/story/steps.js reads the ankles from the skeleton). This part only tells it whether you are on the ground,
+     adds the tired breath while running, a landing thud, and — only if the skeleton cannot be read on some device — a distance-based fallback so the feet are never silent. */
+  const FT = { x: 0, z: 0, ok: false, acc: 0, air: 0, runT: 0, lastV: 0 }, STP = S.steps;
+  if (STP) STP.pos = () => { const p = G.pos(); return [p.x, p.z]; };
+  if (STP) STP.onStep = (a, run) => { AU.foot(run, 1, run ? 1 : .8, 0); if (run && ++FT.runT % 8 === 0) AU.breath(Math.min(1.4, .6 + FT.runT / 50)); };
   function footTick(dt) {
-    if (!G.ready() || S.dialogue.active && S.dialogue.active() || root.__freeze) { FT.ok = false; return; }
-    const p = G.pos(), HH = (root.__actors && root.__actors.HH) || 1.6, ground = p.y - HH <= G.gh(p.x, p.z) + 0.22;
+    if (!G.ready() || S.dialogue.active() || root.__freeze) { FT.ok = false; if (STP) STP.playerGround = true; return; }
+    const p = G.pos(), HH = (root.__actors && root.__actors.HH) || 1.6, ground = p.y - HH <= G.gh(p.x, p.z) + 0.22; if (STP) STP.playerGround = ground;
     if (!FT.ok) { FT.x = p.x; FT.z = p.z; FT.ok = true; FT.acc = 0; return; }
     const d = Math.hypot(p.x - FT.x, p.z - FT.z); FT.x = p.x; FT.z = p.z;
     const v = d / Math.max(dt, 1e-3); FT.lastV = FT.lastV + (v - FT.lastV) * Math.min(1, dt * 8);
-    if (d > 6) { FT.acc = 0; return; }                                     // a teleport, not a stride
+    if (d > 6) { FT.acc = 0; return; }
     if (!ground) { FT.air += dt; FT.acc = 0; return; }
     if (FT.air > .28) AU.land(Math.min(1.6, .5 + FT.air)); FT.air = 0;
     if (FT.lastV < .5) { FT.runT = 0; return; }
-    const run = FT.lastV > 3.2; FT.acc += d;
-    if (FT.acc >= (run ? 1.25 : .78)) { FT.acc = 0; FT.n++; AU.foot(run, 1, Math.min(1, .55 + FT.lastV / 12)); if (run) { FT.runT += 1; if (FT.runT % 7 === 0) AU.breath(Math.min(1.4, .6 + FT.runT / 40)); } }
-    if (!run && FT.runT) FT.runT = Math.max(0, FT.runT - dt * 4);
+    const sensed = STP && STP.ok && performance.now() / 1000 - STP.lastPlayer < .9;                      // the real feet are being heard: no fallback
+    if (sensed) return; const run = FT.lastV > 3.2; FT.acc += d;
+    if (FT.acc >= (run ? 1.25 : .78)) { FT.acc = 0; AU.foot(run, 1, run ? 1 : .8, 0); }
   }
   let wasPlaying = false, nTick = 0;
   function tick(dt, now) {
@@ -185,6 +199,7 @@
       CINE.pos = P.pos; CINE.target = P.target; CINE.fov = P.fov;
     }
     const playing = S.fsm.is('play') && mode !== null;
+    if (!playing && mode === 'story' && S.fsm.is('dialogue')) { dlgCamTick(dt); if (S.crowd && S.crowd.on) S.crowd.update(dt); }       // everyone else carries on with their day while you talk
     if (!playing) { if (wasPlaying) { UI.syncMarkers([]); UI.setTalk(null); } wasPlaying = false; return; }
     wasPlaying = true; nTick++;
     if (mode !== 'story') return;

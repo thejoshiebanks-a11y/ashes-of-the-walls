@@ -61,6 +61,7 @@
   };
   /* the engine calls this for every skinned actor right after its pose is built (game.js: a.onPose), with the model-space joint matrices M.W and the model matrix mm */
   FX.onPose = function (a, M, mm) {
+    if (S.steps) S.steps.sense(a, M, mm);                                  // footsteps + real head height (js/story/steps.js)
     const hs = a.held; if (!hs || !hs.length) return;
     const wp = (nm) => { const i = M.id('Bip001 ' + nm); if (i < 0) return null; const w = M.W[i]; return [mm[0] * w[12] + mm[4] * w[13] + mm[8] * w[14] + mm[12], mm[1] * w[12] + mm[5] * w[13] + mm[9] * w[14] + mm[13], mm[2] * w[12] + mm[6] * w[13] + mm[10] * w[14] + mm[14]]; };
     const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw), F = [sy, 0, cy], R = [cy, 0, -sy], U = [0, 1, 0];

@@ -131,15 +131,21 @@
   A.step = safe(function () { const t = now(), n = noise(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 500; env(g, t, 0.004, 0.09, 0.18); n.connect(lp); lp.connect(g); out(g, 0.05); n.start(t); n.stop(t + 0.14); });
 
   // ---- footsteps: a heel-and-sole strike on stone (soft thump + leather click) with a cloth swish; a run hits harder and quicker. The caller decides when (one per stride), `who` shifts the weight (children light, big men heavy).
-  let footAlt = 0;
-  A.foot = safe(function (run, who, vol) {
-    const t = now(), w = who || 1, v = (vol == null ? 1 : vol) * (run ? 1 : .62), side = (footAlt ^= 1) ? 1 : -1, j = 1 + (Math.random() - .5) * .16;
-    const o = osc('sine', (run ? 128 : 104) * j / Math.sqrt(w), t, t + 0.12); o.frequency.exponentialRampToValueAtTime(46, t + 0.09);
-    const g = ctx.createGain(); env(g, t, 0.003, run ? 0.1 : 0.085, 0.34 * v * Math.min(1.4, w)); o.connect(g);
-    const n = noise(), bp = ctx.createBiquadFilter(), gc = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = (run ? 2300 : 1750) * j; bp.Q.value = 1.1; env(gc, t, 0.001, 0.045, 0.2 * v); n.connect(bp); bp.connect(gc);
-    const n2 = noise(), hp = ctx.createBiquadFilter(), gs = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 3200; env(gs, t + 0.012, 0.03, run ? 0.12 : 0.17, 0.045 * v); n2.connect(hp); hp.connect(gs);
-    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if (pan) { pan.pan.value = side * .12; g.connect(pan); gc.connect(pan); gs.connect(pan); out(pan, 0.05); } else { out(g, 0.05); out(gc, 0.05); out(gs, 0.05); }
-    n.start(t); n.stop(t + 0.1); n2.start(t); n2.stop(t + 0.22);
+  let footAlt = 0, gritBuf = null, lastFoot = 0;
+  /* a shoe on dry packed earth and cobble dust: a soft heel thud, a leather tap, and a crunch of grit that scatters a little (sparse clicks, not hiss) with a thin puff of dust behind it.
+     Called once per REAL foot contact (js/story/steps.js reads the skeleton). run = harder and quicker, who = body weight (children light), vol = distance / loudness, hard = 0 cobble .. 1 dirt */
+  A.foot = safe(function (run, who, vol, soft) {
+    const t = now(); if (t - lastFoot < 0.035) return; lastFoot = t;
+    const w = who || 1, v = (vol == null ? 1 : vol) * (run ? 1 : .6), side = (footAlt ^= 1) ? 1 : -1, j = 1 + (Math.random() - .5) * .22, sf = soft || 0;
+    if (!gritBuf) { const L = ctx.sampleRate * 0.5 | 0; gritBuf = ctx.createBuffer(1, L, ctx.sampleRate); const d = gritBuf.getChannelData(0); let y = 0; for (let i = 0; i < L; i++) { const c = Math.random() < 0.022 ? (Math.random() * 2 - 1) : 0; y = y * .55 + c; d[i] = y * Math.exp(-i / (ctx.sampleRate * .22)) * 1.8; } }
+    const o = osc('sine', (run ? 150 : 118) * j / Math.sqrt(w), t, t + 0.14); o.frequency.exponentialRampToValueAtTime(52, t + 0.1);
+    const g = ctx.createGain(); env(g, t, 0.004, run ? 0.11 : 0.09, 0.3 * v * Math.min(1.4, w) * (1 - .3 * sf)); o.connect(g);
+    const n = noise(), bp = ctx.createBiquadFilter(), gc = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = (run ? 1900 : 1450) * j; bp.Q.value = 0.9; env(gc, t, 0.002, 0.05, 0.22 * v); n.connect(bp); bp.connect(gc);
+    const gr = ctx.createBufferSource(); gr.buffer = gritBuf; gr.playbackRate.value = (0.85 + Math.random() * .4) * (run ? 1.1 : .9); const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1400; const gg = ctx.createGain(); env(gg, t + .006, 0.012, run ? 0.2 : 0.16, 0.34 * v * (1 + .5 * sf)); gr.connect(hp); hp.connect(gg);
+    const n2 = noise(), lp = ctx.createBiquadFilter(), gs = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 2600; env(gs, t + .02, 0.05, run ? 0.2 : 0.26, 0.06 * v * (1 + sf)); n2.connect(lp); lp.connect(gs);
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null; const mix = ctx.createGain(); mix.gain.value = 1; g.connect(mix); gc.connect(mix); gg.connect(mix); gs.connect(mix);
+    if (pan) { pan.pan.value = side * .1; mix.connect(pan); out(pan, 0.07); } else out(mix, 0.07);
+    n.start(t); n.stop(t + 0.1); gr.start(t + .006, Math.random() * .2, .32); n2.start(t); n2.stop(t + 0.3);
   });
   A.breath = safe(function (level) {      // a short, tired breath while running
     const t = now(), n = noise(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = .8;

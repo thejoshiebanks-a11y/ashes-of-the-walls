@@ -56,4 +56,15 @@ for(let i=0;i<30*70;i++)C.update(dt); ok(rosterN.filter(n=>n.inside).length>rost
   ok(mn(ages.adult)>1.0&&mx(ages.adult)<1.32,'adults are 1.0-1.3 x the teen: '+mn(ages.adult).toFixed(2)+'-'+mx(ages.adult).toFixed(2)); ok(mx(ages.child)<.95&&mn(ages.child)>.6,'children are shorter than the teen: '+mn(ages.child).toFixed(2)+'-'+mx(ages.child).toFixed(2)); ok(mx(ages.elder)<1.2,'elders are not giants: '+mx(ages.elder).toFixed(2));
   const n0=ros.find(n=>n.age==='adult'&&n.g==='m'); const wv=.955*1.07*WSd*(n0.h/1.7); ok(wv>.38&&wv<.62,'an adult\'s walk ('+wv.toFixed(2)+' m/s) matches the teen\'s walk pace (0.55)');
 }
+// street life: walking through the district by day, somebody is always about
+{
+  globalThis.ODM.hour=9; const ro=C.init(D,SI,DI.collide,777,{tier:'mid'}); C._t.setTime(1e6); C._t.ctx={hour:9}; C._t.ctx={hour:9}; globalThis.__st={wyaw:0};
+  const pts=[SI.plazas[0],SI.plazas[Math.min(3,SI.plazas.length-1)],SI.stalls[0]&&{x:SI.stalls[0].cn[0],z:SI.stalls[0].cn[1]},SI.benches[0],SI.wells[0],SI.shops[0]&&{x:SI.shops[0].stand[0],z:SI.shops[0].stand[1]},SI.homes[3]&&{x:SI.homes[3].d[0],z:SI.homes[3].d[1]}].filter(Boolean);
+  let route=[]; for(let i=0;i+1<pts.length;i++){ const p=Nav.path(pts[i].x,pts[i].z,pts[i+1].x,pts[i+1].z); if(p) route=route.concat(p); }
+  let px_=route[0]?route[0][0]:0,pz_=route[0]?route[0][1]:0,k=0,samples=0,ok2=0,empty=0,dt=1/30;
+  for(let step=0;step<30*60*4&&k<route.length;step++){ globalThis.ODM.hour=9; const tg=route[k],dx=tg[0]-px_,dz=tg[1]-pz_,d=Math.hypot(dx,dz); if(d<.5)k++; else{ px_+=dx/d*.12; pz_+=dz/d*.12; globalThis.__st.wyaw=Math.atan2(dx,dz) }
+    globalThis.__world.H=()=>[px_,0,pz_]; C.update(dt);
+    if(step>30*20&&step%15===0){ samples++; const near=ro.filter(n=>!n.inside&&Math.hypot(n.x-px_,n.z-pz_)<20).length; if(near>=2)ok2++; else empty++; } }
+  ok(samples>200&&ok2/samples>.85,'walking the district by day, 2+ people are within 20 of you '+Math.round(100*ok2/samples)+'% of the time ('+samples+' samples)');
+}
 console.log(fails?'FAILED '+fails:'crowd: all passed'); process.exit(fails?1:0);

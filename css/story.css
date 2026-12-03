@@ -300,27 +300,31 @@ body.sv-s-title #sv-root .sv-hudbtns { display: none; }
 
 
 /* ---- conversation: a small, compact subtitle like the game it is modelled on — a name tab over a thin rule, two short lines of text, nothing else over the picture ---- */
-.sv-dlg::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 24vh; background: linear-gradient(0deg, rgba(0, 0, 0, .5), rgba(0, 0, 0, 0)); pointer-events: none; }
-.sv-plate { left: 50%; bottom: calc(var(--sv-safe-b) + 3vh); width: min(640px, 64vw); padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.sv-dlg::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 22vh; background: linear-gradient(0deg, rgba(0, 0, 0, .46), rgba(0, 0, 0, 0)); pointer-events: none; }
+.sv-plate { left: 50%; bottom: calc(var(--sv-safe-b) + 3vh); width: min(600px, 62vw); padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; animation: sv-plate-in .22s ease-out both; }
 body.sv-letterbox .sv-plate { bottom: calc(var(--sv-safe-b) + 9vh); }
-.sv-who { gap: 0; margin: 0 0 2px; padding: 0 0 2px; border-bottom: 1px solid rgba(255, 255, 255, .6); }
+@keyframes sv-plate-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.sv-who { gap: 0; margin: 0 0 2px; padding: 0 0 2px; border-bottom: 1px solid rgba(255, 255, 255, .55); background: linear-gradient(90deg, var(--who, #fff) 0, var(--who, #fff) 0) left bottom / 38px 2px no-repeat; }
 .sv-seal { display: none; }
-.sv-name { font: 600 clamp(11px, 2.9vh, 15px)/1.2 var(--sv-sans); letter-spacing: .02em; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
-.sv-line { font: 500 clamp(12px, 3.3vh, 17px)/1.34 var(--sv-sans); max-width: none; min-height: 1.34em; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000, 1px 0 0 #000, -1px 0 0 #000; }
+.sv-name { font: 700 clamp(9.5px, 2.5vh, 13px)/1.2 var(--sv-sans); letter-spacing: .09em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+.sv-line { font: 500 clamp(11px, 2.9vh, 15px)/1.36 var(--sv-sans); letter-spacing: .005em; max-width: none; min-height: 1.36em; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000, 1px 0 0 #000, -1px 0 0 #000; }
 .sv-plate.narr { border-top: 0; }
 .sv-plate.narr .sv-line { font-style: italic; color: #ece8dc; text-align: center; }
 .sv-more { right: 0; bottom: 0; }
-/* the options sit at the right edge, small, away from the middle of the picture */
-.sv-choices { position: absolute; right: calc(var(--sv-safe-r) + 3vw); bottom: calc(var(--sv-safe-b) + 19vh); width: min(300px, 38vw); display: flex; flex-direction: column; gap: 3px; margin: 0; pointer-events: auto; }
-body.sv-letterbox .sv-choices { bottom: calc(var(--sv-safe-b) + 24vh); }
+.sv-choices { position: absolute; right: calc(var(--sv-safe-r) + 3vw); bottom: calc(var(--sv-safe-b) + 17vh); width: min(250px, 34vw); display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin: 0; pointer-events: auto; }
+body.sv-letterbox .sv-choices { bottom: calc(var(--sv-safe-b) + 22vh); }
 .sv-choices:empty { display: none; }
-.sv-choice { min-height: 34px; padding: 4px 10px 4px 6px; gap: 8px; align-items: center; background: rgba(0, 0, 0, .5); border: 0; border-left: 2px solid var(--who, #8c969e); color: #fff; font: 500 clamp(11px, 3vh, 15px)/1.25 var(--sv-sans); text-shadow: 0 1px 2px #000; }
-.sv-choice:hover, .sv-choice:focus-visible, .sv-choice:active { background: rgba(255, 255, 255, .2); outline: none; }
-.sv-ck { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .8); color: #fff; font: 700 11px var(--sv-sans); min-width: 20px; }
-.sv-chatbtn { margin-top: 3px; background: rgba(0, 0, 0, .62); }
-.sv-chat-ic svg { display: block; }
-/* typing: a slim input just under the line */
-.sv-sayrow { display: flex; gap: 6px; margin-top: 6px; pointer-events: auto; }
+.sv-choice { min-height: 28px; padding: 3px 10px 3px 5px; gap: 7px; align-items: center; background: linear-gradient(90deg, rgba(8, 10, 14, .72), rgba(8, 10, 14, .46)); border: 0; border-left: 2px solid var(--ck, var(--who, #8c969e)); color: #f4f4f4; font: 500 clamp(10px, 2.7vh, 13.5px)/1.22 var(--sv-sans); text-shadow: 0 1px 2px #000; animation: sv-ch-in .18s ease-out both; text-align: left; }
+.sv-choice:nth-child(2) { animation-delay: .03s; } .sv-choice:nth-child(3) { animation-delay: .06s; } .sv-choice:nth-child(4) { animation-delay: .09s; }
+@keyframes sv-ch-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+.sv-choice:hover, .sv-choice:focus-visible, .sv-choice:active { background: linear-gradient(90deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, .12)); outline: none; }
+.sv-ck { display: grid; place-items: center; flex: none; width: 20px; height: 20px; color: var(--ck, #fff); filter: drop-shadow(0 1px 1px #000); }
+.sv-ck svg { display: block; }
+.sv-ct { flex: 1; min-width: 0; }
+.sv-chatbtn { align-self: flex-end; width: 34px; min-width: 34px; min-height: 34px; padding: 0; margin-top: 4px; justify-content: center; border: 1px solid rgba(255, 255, 255, .65); border-left: 1px solid rgba(255, 255, 255, .65); border-radius: 50%; background: rgba(8, 10, 14, .7); }
+.sv-chatbtn .sv-ct { display: none; }
+.sv-chatbtn .sv-ck { color: #fff; width: 18px; height: 18px; }
+.sv-sayrow { display: flex; gap: 6px; margin-top: 5px; pointer-events: auto; }
 .sv-sayrow[hidden] { display: none; }
-.sv-say-in { flex: 1; min-width: 0; min-height: 34px; padding: 4px 10px; font: 500 16px var(--sv-sans); color: #fff; background: rgba(0, 0, 0, .6); border: 0; border-bottom: 1px solid rgba(255, 255, 255, .7); border-radius: 0; outline: none; }
-.sv-say-go { min-width: 40px; min-height: 34px; color: #fff; background: rgba(0, 0, 0, .6); border: 0; border-left: 2px solid var(--who, #8c969e); font-size: 15px; }
+.sv-say-in { flex: 1; min-width: 0; min-height: 30px; padding: 3px 10px; font: 500 16px var(--sv-sans); color: #fff; background: rgba(8, 10, 14, .66); border: 0; border-bottom: 1px solid rgba(255, 255, 255, .7); border-radius: 0; outline: none; }
+.sv-say-go { min-width: 36px; min-height: 30px; color: #fff; background: rgba(8, 10, 14, .66); border: 0; border-left: 2px solid var(--who, #8c969e); font-size: 14px; }

@@ -89,6 +89,22 @@
     try { const h = W.cast(tg, [dx / L, dy / L, dz / L], L); if (h && h.t != null && h.t < L) { const k = Math.max(.3, h.t - .12) / L; c = [tg[0] + dx * k, tg[1] + dy * k, tg[2] + dz * k]; } } catch (e) { }
     const g = G.gh(c[0], c[2]); if (isFinite(g)) c[1] = Math.max(c[1], g + minY); return c;
   }
+  /* the camera is never allowed inside anybody, and nobody may stand between it and the person it is looking at: bodies are treated as upright capsules, the camera is pushed out of any it touches,
+     and if somebody blocks the view it swings around the subject to the nearest clear angle */
+  function bodiesNear(x, z, R) { const out = [], L = root.__actors && root.__actors.list || []; for (const b of L) { if (!b || b.hidden || b.static || b.kind === 'prop' || b.key === 'props') continue; const dx = b.x - x, dz = b.z - z; if (dx * dx + dz * dz < R * R) out.push(b); } return out; }
+  function clearOfBodies(tg, pos, u, keep) {
+    const Rb = .34 * u, M = .14 * u, near = bodiesNear(tg[0], tg[2], 14 * u).filter(b => keep.indexOf(b) < 0 || true);
+    const inside = (c) => { for (const b of near) { const dx = c[0] - b.x, dz = c[2] - b.z, d = Math.hypot(dx, dz); if (d < Rb + M) return b; } return null; };
+    const blocked = (c) => { const sx = tg[0] - c[0], sz = tg[2] - c[2], L2 = sx * sx + sz * sz || 1; for (const b of near) { if (keep.indexOf(b) >= 0) continue; const t = ((b.x - c[0]) * sx + (b.z - c[2]) * sz) / L2; if (t < .02 || t > .98) continue; const px = c[0] + sx * t - b.x, pz = c[2] + sz * t - b.z; if (Math.hypot(px, pz) < Rb + M * .5) return b; } return null; };
+    let c = pos.slice(); const base = Math.atan2(c[0] - tg[0], c[2] - tg[2]), rad = Math.hypot(c[0] - tg[0], c[2] - tg[2]);
+    for (let i = 0; i < 12; i++) {
+      const ang = base + (i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .3);
+      c = [tg[0] + Math.sin(ang) * rad, pos[1], tg[2] + Math.cos(ang) * rad];
+      let b = inside(c), guard = 0; while (b && guard++ < 4) { const dx = c[0] - b.x, dz = c[2] - b.z, d = Math.hypot(dx, dz) || .01, k = (Rb + M) / d; c[0] = b.x + dx * k; c[2] = b.z + dz * k; b = inside(c); }
+      if (!inside(c) && !blocked(c)) return c;
+    }
+    return pos;
+  }
   function setShot(kind, a) {
     const p = ACT.player; if (!a || !p) return cineOff(); lastKind = kind;
     const N = bodyU(a), P = bodyU(p), dx = a.x - p.x, dz = a.z - p.z, D = Math.hypot(dx, dz) || 1, d = [dx / D, dz / D], r = [d[1], -d[0]], u = N.u, gy = P.g, ga = N.g;
@@ -96,7 +112,7 @@
     if (kind === 1) { pos = [a.x - d[0] * u * 1.0 + r[0] * u * .2, N.hy - u * .03, a.z - d[1] * u * 1.0 + r[1] * u * .2]; tg = [a.x - r[0] * u * .02, N.hy - u * .06, a.z - r[1] * u * .02]; fov = .5; }                           // close-up on the speaker
     else if (kind === 2) { pos = [a.x + d[0] * u * .55 - r[0] * u * .34, N.hy + u * .02, a.z + d[1] * u * .55 - r[1] * u * .34]; tg = [p.x + r[0] * u * .13, P.hy - u * .05, p.z + r[1] * u * .13]; fov = .56; }                  // reverse: from behind them, to you
     else { pos = [p.x - d[0] * u * .5 + r[0] * u * .34, P.hy + u * .05, p.z - d[1] * u * .5 + r[1] * u * .34]; tg = [a.x - r[0] * u * .13, N.hy - u * .07, a.z - r[1] * u * .13]; fov = .6; }                                  // over your shoulder
-    pos = clampCam(tg, pos, u * .12);
+    pos = clampCam(tg, clearOfBodies(tg, pos, u, [a, p]), u * .12);
     const k = .06; dShot = { p0: pos.slice(), t0: tg.slice(), p1: [pos[0] + (tg[0] - pos[0]) * k, pos[1] + (tg[1] - pos[1]) * k, pos[2] + (tg[2] - pos[2]) * k], t: 0, fov, dur: 9, r, u };
     cineOn(pos, tg, fov);
   }
@@ -115,7 +131,10 @@
   S.on('dialogue:line', l => {
     for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, l.speaker.id === id);
     UI.dialogue.prep(l);                                             // name tab at once, old words gone
-    const mine = ++lineSeq; let shown = false; const showNow = info => { if (shown || mine !== lineSeq || S.dialogue.cur == null) return; shown = true; UI.dialogue.show(l, info); };
+    const mine = ++lineSeq; let shown = false;
+    const speakFlag = on => { try { if (l.npc && S.crowd && S.crowd.setTalk) S.crowd.setTalk(l.npc, on); else { ACT.talking(l.speaker.id, on); const sa = ACT.npcs[l.speaker.id]; if (sa) sa.speakOn = on; } } catch (e) { } };
+    const showNow = info => { if (shown || mine !== lineSeq || S.dialogue.cur == null) return; shown = true; UI.dialogue.show(l, info); speakFlag(true);
+      const secs = (info && info.dur) || (String(l.text || '').length * .055 + .4); setTimeout(() => { if (mine === lineSeq) speakFlag(false); }, secs * 1000 + 350); };         // the talk gesture and nodding last only while the line is spoken; then they stand and listen
     let spoke = false; if (S.voice) { try { spoke = S.voice.speak(l.speaker.id, l.ja, l.voice, showNow); } catch (e) { } }
     if (!spoke) showNow(); else setTimeout(() => showNow(), 1200);                  // the subtitle starts with the voice; if a phone never reports the start, it still appears
     if (resumeState === 'play' && dActor) {
@@ -177,7 +196,7 @@
      adds the tired breath while running, a landing thud, and — only if the skeleton cannot be read on some device — a distance-based fallback so the feet are never silent. */
   const FT = { x: 0, z: 0, ok: false, acc: 0, air: 0, runT: 0, lastV: 0 }, STP = S.steps;
   if (STP) STP.pos = () => { const p = G.pos(); return [p.x, p.z]; };
-  if (STP) STP.onStep = (a, run) => { AU.foot(run, 1, run ? 1 : .8, 0); if (run && ++FT.runT % 8 === 0) AU.breath(Math.min(1.4, .6 + FT.runT / 50)); };
+  if (STP) STP.onStep = (a, run) => { AU.foot(run, 1, run ? 1 : .8, 0); if (run) { FT.runT++; if (FT.runT > 5) AU.breath(Math.min(1.3, .6 + FT.runT / 60)); } };
   function footTick(dt) {
     if (!G.ready() || S.dialogue.active() || root.__freeze) { FT.ok = false; if (STP) STP.playerGround = true; return; }
     const p = G.pos(), HH = (root.__actors && root.__actors.HH) || 1.6, ground = p.y - HH <= G.gh(p.x, p.z) + 0.22; if (STP) STP.playerGround = ground;
@@ -187,7 +206,7 @@
     if (d > 6) { FT.acc = 0; return; }
     if (!ground) { FT.air += dt; FT.acc = 0; return; }
     if (FT.air > .28) AU.land(Math.min(1.6, .5 + FT.air)); FT.air = 0;
-    if (FT.lastV < .5) { FT.runT = 0; return; }
+    if (FT.lastV < .5) { if (FT.runT > 14) AU.breath(.7, true); FT.runT = 0; return; }                      // you stop after a long run: one slower breath out
     const sensed = STP && STP.ok && performance.now() / 1000 - STP.lastPlayer < .9;                      // the real feet are being heard: no fallback
     if (sensed) return; const run = FT.lastV > 3.2; FT.acc += d;
     if (FT.acc >= (run ? 1.25 : .78)) { FT.acc = 0; AU.foot(run, 1, run ? 1 : .8, 0); }

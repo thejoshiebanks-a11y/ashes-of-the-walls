@@ -24,5 +24,13 @@ S.fmt=t=>t; S.audio.duck=()=>{}; const V=require(R+'/js/story/voice.js');
 const c=V.chunks('こんにちは、エレン。どこへ行くの？ 急げ！ えっと…そうだな。'); ok(c.length>=4&&c.some(x=>x.q)&&c.some(x=>x.x)&&c.some(x=>x.el),'a line is phrased: '+c.map(x=>x.t).join(' | ')); ok(c.every(x=>x.t.length<=30),'no phrase is long enough to stutter'); ok(c.at(-1).last,'last phrase flagged');
 let got=null; const spoken=[]; speechSynthesis.speak=u=>{spoken.push(u.text);setTimeout(()=>u.onstart&&u.onstart(),5);setTimeout(()=>u.onend&&u.onend(),25)};
 V.speak('eren','待て。行くぞ！','',x=>got=x); 
+
+// 0.9.46: recorded samples, quiet levels, listening idle, prop drop, camera guard (source-level checks on the shipped files)
+const srcOf=f=>fs.readFileSync(R+'/'+f,'utf8');
+ok(fs.statSync(R+'/assets/audio/sfx.mp3').size>20000&&fs.statSync(R+'/assets/audio/ari.mp3').size>5000,'recorded step/breath bank and the arigatou clip are shipped');
+ok(/\(run \? \.2 : \.11\)/.test(srcOf('js/story/audio.js'))&&/g\.gain\.value = \.07/.test(srcOf('js/story/audio.js')),'recorded steps and breath are mixed quietly');
+ok(/t\.listen \? /.test(srcOf('js/story/crowd.js'))&&/C\.setTalk/.test(srcOf('js/story/crowd.js')),'a person stands and listens while you answer');
+ok(/function putDown/.test(srcOf('js/story/crowd.js'))&&/n\.q\[0\]\.drop = 1/.test(srcOf('js/story/crowd.js'))&&/if \(t\.drop\) pickUp/.test(srcOf('js/story/crowd.js')),'carried things are put down before talking and picked up after');
+ok(/clearOfBodies/.test(srcOf('js/story/main.js'))&&/speakOn/.test(srcOf('js/game.js')),'the talk camera avoids bodies; a speaking head nods');
 (async()=>{ await new Promise(r=>setTimeout(r,400)); ok(got&&got.dur>.5&&got.dur<6,'subtitle is told when speech starts, with its length: '+(got&&got.dur)); ok(spoken.join('|')==='待て|行くぞ','phrases are spoken in order, once each: '+spoken.join('|'));
  console.log(fails?fails+' FAILED':'all passed'); process.exit(fails?1:0)})();

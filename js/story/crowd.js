@@ -86,7 +86,7 @@
     if (n.carry && !n.hh) n.hh = FX.hold(n.actor, n.carry, { scale: n.age === 'child' ? .8 : 1 });
   }
   function clearQ(n, keepCarry) {
-    n.q.length = 0; n.path = null; n.plan = null; n.stuck = 0; if (n.seat) { n.seat.taken = null; n.seat = null; } leaveGroup(n); if (!keepCarry) setCarry(n, null); n.chat = null;
+    n.q.length = 0; n.path = null; n.plan = null; n.stuck = 0; if (n.seat) { n.seat.taken = null; n.seat = null; } leaveGroup(n); if (n._gp) { FX.release(n._gp); n._gp = null; if (keepCarry && n._cname) n.carry = n._cname; n._cname = null; } if (!keepCarry) setCarry(n, null); n.chat = null;
   }
   const say = (n, text, ms) => { if (!n.actor || !FX.say) return; if (n.d > 20) return; FX.say(n, text, ms); };
 
@@ -215,12 +215,21 @@
     ux += sx; uz += sz; const l = Math.hypot(ux, uz) || 1; return [ux / l, uz / l, slow];
   }
   function faceTo(n, f, dt) { if (!f) return; const fx = f.length === 2 ? f[0] : f[0], fz = f[1]; n.yaw += Nav.angDiff(n.yaw, Math.atan2(fx - n.x, fz - n.z)) * Math.min(1, dt * 5); }
+  /* someone who is carrying something puts it down on the ground beside their feet before they talk to you, and picks it up again when you are done */
+  function putDown(n) {
+    const name = n.carry; if (!name || !n.actor || !FX.prop) return; n._cname = name; setCarry(n, null);
+    const g = FX.GRIP[name], p = FX.prop(name); if (!p || !g) { n._cname = null; return; }
+    const kw = (n.h / 1.7) * (FX.WS || 1), s = (g.s || 1) * (n.age === 'child' ? .8 : 1) * kw, sy = Math.sin(n.yaw), cy = Math.cos(n.yaw), off = (FX.size(name)[0] * s * .5 + .32 * kw), x = n.x - cy * off, z = n.z + sy * off;
+    FX.place(p, x, (root.__world && root.__world.gh ? root.__world.gh(x, z) : 0), z, n.yaw, s); n._gp = p;
+  }
+  function pickUp(n) { if (n._gp) { FX.release(n._gp); n._gp = null; } if (n._cname) { const c = n._cname; n._cname = null; setCarry(n, c); } }
   function doStep(n, t, dt) {
-    if (!t.on) { t.on = 1; t.T = 0; n.v = 0; n.path = null; if (t.get) setCarry(n, t.get); }
+    if (!t.on) { t.on = 1; t.T = 0; n.v = 0; n.path = null; if (t.get) setCarry(n, t.get); if (t.drop) putDown(n); }
     setState(n, t.s || 'working'); n.v = Math.max(0, n.v - 8 * dt); faceTo(n, t.face, dt);
-    const ci = clipInfo(t.clip); n.clip = t.clip; n.rate = t.rate || 1; n.once = !!(ci && ci.loop === 0); n.ct = t.T; n.free = !!t.social; t.T += dt;
+    const clip = t.listen ? (n.age === 'child' && clipInfo('N:kin_idle') ? 'N:kin_idle' : 'N:idle') : t.clip;      // while you are choosing your answer they stand and listen, they do not keep gesturing
+    const ci = clipInfo(clip); n.clip = clip; n.rate = t.rate || 1; n.once = !!(ci && ci.loop === 0); n.ct = t.T; n.free = !!t.social; t.T += dt;
     if (t.shout && n.actor && n.d < 16 && (n.shoutT = (n.shoutT || rr(2, 8)) - dt) < 0) { n.shoutT = rr(14, 28); const s = D.lines.stall[Math.floor(R_() * D.lines.stall.length)], gs = D.occupations[n.occ].goods || ['goods']; say(n, s.replace('{goods}', gs[Math.floor(R_() * gs.length)])); }
-    if (t.T >= t.t) { n.free = false; if (t.fn) t.fn(n); if (t.put) setCarry(n, null); n.q.shift(); }
+    if (t.T >= t.t) { n.free = false; if (t.fn) t.fn(n); if (t.put) setCarry(n, null); if (t.drop) pickUp(n); n.q.shift(); }
   }
   function sitStep(n, t, dt) {
     const s = t.seat, kid = n.age === 'child', enter = kid ? 'N:kin_sit_down' : 'N:sit_enter', exit = kid ? 'N:kin_stand_up' : 'N:sit_exit';
@@ -307,12 +316,13 @@
     const goods = D.occupations[n.occ].goods, g = pickR(goods), sv = save(); sv.bought[g] = (sv.bought[g] || 0) + 1; facePlayer(n, 4); n.q.splice(1, 0, { k: 'do', clip: 'N:interact2', t: 2, s: 'interacting', face: [px, pz] });
     say(n, 'Take a look at the ' + g + '. ' + pickR(D.lines.occupation[n.occ] || D.lines.chat.any), 4200); S.emit('crowd:trade', { id: n.id, goods: g }); if (S.addBond) S.addBond(n.id, 0); } });
   C.register({ id: 'talk', pri: 1, label: n => 'Talk to ' + n.first, when: n => n.state !== 'reacting', run: n => {
-    if (n.actor && S.chat && S.chat.open) { if (n.seat) { n.chat = { until: T + 40 }; } else facePlayer(n, 900); S.emit('crowd:talk', { id: n.id, count: 1 }); if (S.chat.open(n)) return; }          // a real conversation (js/story/chat.js); the old one-liner below is the fallback
+    if (n.actor && S.chat && S.chat.open) { if (n.seat) { n.chat = { until: T + 40 }; } else { facePlayer(n, 900); n.q[0].drop = 1; } S.emit('crowd:talk', { id: n.id, count: 1 }); if (S.chat.open(n)) return; }          // a real conversation (js/story/chat.js); the old one-liner below is the fallback
     const sv = save(), seen = sv.met[n.id] || 0, nm = nameOfPlayer(); sv.met[n.id] = seen + 1; sv.seen++;
     const text = seen > 0 && R_() < .8 ? pickR(D.lines.known).replace('{name}', nm) : (seen === 0 ? pickR(pers(n).hello) + ' I’m ' + n.first + ', ' + D.occupations[n.occ].label.toLowerCase() + '.' : lineFor(n));
     if (n.seat) { n.chat = { until: T + 6 }; } else facePlayer(n, 6); say(n, text, 4800); if (seen === 2 && S.addBond) S.addBond(n.id, 1); S.emit('crowd:talk', { id: n.id, count: seen + 1 }); } });
+  C.setTalk = (n, on) => { if (!n) return; const t = n.q && n.q[0]; if (t && t.s === 'interacting') t.listen = !on; if (n.actor) n.actor.speakOn = !!on; };      // speaking: the talk clip + nodding head; listening: idle
   C.byId = id => R.find(n => n.id === id) || null;
-  C.endTalk = n => { if (!n) return; if (n.q && n.q[0] && n.q[0].s === 'interacting') n.q[0].t = .25; if (n.chat) n.chat.until = 0; };    // the conversation is over: the person goes back to their day
+  C.endTalk = n => { if (!n) return; if (n.actor) n.actor.speakOn = false; if (n.q && n.q[0] && n.q[0].s === 'interacting') n.q[0].t = .25; if (n.chat) n.chat.until = 0; };    // the conversation is over: the person goes back to their day
   C.talkTarget = function () {
     let best = null, bd = 3.1; for (const n of R) { if (!n.actor || n.inside) continue; const d = n.d; if (d < bd) { bd = d; best = n; } } if (!best) return null;
     const it = C.interactions.find(i => i.when(best)); return it ? { n: best, label: it.label(best), run: () => it.run(best) } : null;
@@ -376,6 +386,30 @@
     for (const n of R) n.tier = n.actor ? 0 : (n.d < D.population.sim.mid ? 1 : 2);
     C.stats = { roster: R.length, actors: R.filter(n => n.actor).length, mid: R.filter(n => n.tier === 1).length, far: R.filter(n => n.tier === 2).length, inside: R.filter(n => n.inside).length, cap, tier, groups: groups.length };
   }
+  /* ---- street life: wherever you are walking there are always a couple of people about. If nobody is within sight, two unoccupied townspeople who were off elsewhere are brought in
+     from just out of view (behind you / the side / past a corner), walk up the street, meet and stop to talk, then go back to their own day. Only people who are not working, not guards, not carrying, and never anybody visible. ---- */
+  let lastLife = -9;
+  function streetLife() {
+    if (T - lastLife < 1.6 || tier === 'low' && cap < 8) return; lastLife = T;
+    let seen = 0; for (const n of R) if (!n.inside && n.d < 20 && (n.actor || n.tier === 1)) seen++; if (seen >= 2) return;
+    const free = R.filter(n => !n.inside && n.d > 22 && !n.grp && !n.carry && !n.actor && n.occ !== 'guard' && n.state !== 'reacting' && (n.act === 'stroll' || n.act === 'bench' || n.act === 'eat' || n.act === 'plaza' || n.age === 'child' || n.age === 'elder' || n.act === 'home'));
+    if (free.length < 2) return;
+    const yaw = (root.__st && root.__st.wyaw) || 0, fx = Math.sin(yaw), fz = Math.cos(yaw); let from = null, to = null;
+    for (let k = 0; k < 16 && !from; k++) {
+      const a = rr(0, TAU), r = rr(11, 19), dx = Math.sin(a), dz = Math.cos(a), dot = dx * fx + dz * fz;
+      if (dot > .5 || dot < -.6) continue;                                                           // off to the side or behind: outside the picture, so nobody pops into view
+      const q = Nav.nearest(px + dx * r, pz + dz * r, 3); if (q && Math.hypot(q[0] - px, q[1] - pz) > 9) from = q;
+    }
+    if (!from) return;
+    for (let k = 0; k < 16 && !to; k++) { const f = rr(5, 13), l = rr(-3.5, 3.5), q = Nav.nearest(px + fx * f - fz * l, pz + fz * f + fx * l, 2.5); if (q && Math.hypot(q[0] - px, q[1] - pz) > 3) to = q; }      // somewhere up the street ahead of you
+    if (!to) return;
+    const a = free[Math.floor(R_() * free.length)], b = free.filter(o => o !== a).sort((u, v) => (v.plz === a.plz) - (u.plz === a.plz) || (u.age === 'child') - (v.age === 'child'))[0]; if (!b) return;
+    for (const [n, i] of [[a, 0], [b, 1]]) {
+      n.inside = false; n.q.length = 0; n.path = null; n.plan = null; n.seat && (n.seat.taken = null, n.seat = null); n.x = from[0] + i * .8; n.z = from[1]; n.v = 0; n.cool = 0; n.act = 'stroll'; setState(n, 'following_schedule');
+      go(n, to[0] + i * .9, to[1] + (i ? .5 : 0));
+    }
+    fn(a, () => { if (!a.grp && !b.grp && near(a, b) < 5) startGroup([a, b], 'street'); }); fn(b, () => { });
+  }
   function schedCheck() {
     for (const n of R) {
       if (n.reactT && T - n.reactT < 2.5) continue;
@@ -417,7 +451,7 @@
   C.update = function (dt) {
     if (!C.on) return; dt = Math.min(dt, .1); T += dt; ema += (dt - ema) * .05; ctx.hour = hour();
     const H = root.__world && root.__world.H(); if (H) { px = H[0]; pz = H[2]; pp[0] = px; pp[1] = pz; } for (const n of R) n.d = Math.hypot(n.x - px, n.z - pz);
-    if (T - lastSlow > .5) { lastSlow = T; manage(); showPlaced(); schedCheck(); playerReactions(); if (T - lastSoc > 1) { lastSoc = T; social(); } }
+    if (T - lastSlow > .5) { lastSlow = T; manage(); showPlaced(); schedCheck(); playerReactions(); if (T - lastSoc > 1) { lastSoc = T; social(); } streetLife(); }
     if (T - (C._gov || 0) > 2.5) { C._gov = T; if (ema > .036 && cap > 6) cap -= 2; else if (ema < .02 && cap < capMax) cap += 1; }               // frame-time governor: fewer visible people when the phone struggles
     for (const n of R) {
       if (n.inside) continue; try {

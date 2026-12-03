@@ -36,6 +36,14 @@
       try { const r = await root.fetch('assets/music/' + name + '.' + ext); if (!r.ok) continue; const ab = await r.arrayBuffer(); if (ab.byteLength < 2000) continue; FILES[name] = await new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)); break; } catch (e) { }
     }
   };
+  /* recorded sounds (assets/audio): a bank of 12 running footsteps and 5 fast breaths cut from the supplied recordings, and one real Japanese "arigatou". Until they are decoded the synthesized versions play. */
+  const SMP = { step: null, breath: null, ari: null, loading: false }, SR = 22050;
+  A.loadSamples = async function () {
+    if (SMP.loading || !ctx) return; SMP.loading = true;
+    for (const [k, f] of [['step', 'sfx'], ['ari', 'ari']]) { try { const r = await root.fetch('assets/audio/' + f + '.mp3'); if (!r.ok) continue; const ab = await r.arrayBuffer(); SMP[k === 'step' ? 'bank' : k] = await new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)); } catch (e) { } }
+  };
+  A.hasSample = k => !!SMP[k === 'step' || k === 'breath' ? 'bank' : k];
+  A.arigatou = safe0 => { if (!ctx || !SMP.ari) return false; const t = now(), s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = SMP.ari; g.gain.value = .9; s.connect(g); out(g, .05, musBus && sfxBus); s.start(t); return true; };
   A.hasFile = n => !!FILES[n];
   A.playFile = function (n, loop, vol) {
     if (!ctx || !FILES[n]) return false; A.stopFile(0.05);
@@ -45,7 +53,7 @@
   A.unlock = function () {
     try { if (root.navigator && root.navigator.audioSession) root.navigator.audioSession.type = 'playback'; } catch (e) {}
     try { if (!silentEl && root.document && root.URL && root.Blob) { silentEl = root.document.createElement('audio'); silentEl.src = silentWav(); silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.preload = 'auto'; } if (silentEl) { const p = silentEl.play(); if (p && p.catch) p.catch(() => {}); } } catch (e) {}
-    A.init(); if (!ctx) return false; try { A.loadMusicFiles(); } catch (e) { }
+    A.init(); if (!ctx) return false; try { A.loadMusicFiles(); A.loadSamples(); } catch (e) { }
     try { if (ctx.state !== 'running') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } const b = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(0); } catch (e) {}
     return ctx.state === 'running';
   };
@@ -134,7 +142,7 @@
   let footAlt = 0, gritBuf = null, lastFoot = 0;
   /* a shoe on dry packed earth and cobble dust: a soft heel thud, a leather tap, and a crunch of grit that scatters a little (sparse clicks, not hiss) with a thin puff of dust behind it.
      Called once per REAL foot contact (js/story/steps.js reads the skeleton). run = harder and quicker, who = body weight (children light), vol = distance / loudness, hard = 0 cobble .. 1 dirt */
-  A.foot = safe(function (run, who, vol, soft) {
+  const footSynth = safe(function (run, who, vol, soft) {
     const t = now(); if (t - lastFoot < 0.035) return; lastFoot = t;
     const w = who || 1, v = (vol == null ? 1 : vol) * (run ? 1 : .6), side = (footAlt ^= 1) ? 1 : -1, j = 1 + (Math.random() - .5) * .22, sf = soft || 0;
     if (!gritBuf) { const L = ctx.sampleRate * 0.5 | 0; gritBuf = ctx.createBuffer(1, L, ctx.sampleRate); const d = gritBuf.getChannelData(0); let y = 0; for (let i = 0; i < L; i++) { const c = Math.random() < 0.022 ? (Math.random() * 2 - 1) : 0; y = y * .55 + c; d[i] = y * Math.exp(-i / (ctx.sampleRate * .22)) * 1.8; } }
@@ -147,9 +155,29 @@
     if (pan) { pan.pan.value = side * .1; mix.connect(pan); out(pan, 0.07); } else out(mix, 0.07);
     n.start(t); n.stop(t + 0.1); gr.start(t + .006, Math.random() * .2, .32); n2.start(t); n2.stop(t + 0.3);
   });
-  A.breath = safe(function (level) {      // a short, tired breath while running
+  const breathSynth = safe(function (level) {      // a short, tired breath while running
     const t = now(), n = noise(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = .8;
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(.05 * (level || 1), t + .18); g.gain.exponentialRampToValueAtTime(0.0001, t + .5); n.connect(bp); bp.connect(g); out(g, .1); n.start(t); n.stop(t + .55);
+  });
+
+  /* ONE recorded step per real foot contact: a different slot each time, tiny pitch and level variation, soft and dry so it sits under the music and the world, never over them */
+  let lastSlot = -1, lastBreath = 0, breathEnd = 0;
+  A.foot = safe(function (run, who, vol, soft) {
+    if (!SMP.bank) return footSynth(run, who, vol, soft);
+    const t = now(); if (t - lastFoot < 0.035) return; lastFoot = t;
+    let k; do { k = Math.floor(Math.random() * 12); } while (k === lastSlot); lastSlot = k;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), lp = ctx.createBiquadFilter(), w = who || 1, v = (vol == null ? 1 : vol);
+    s.buffer = SMP.bank; s.playbackRate.value = (run ? 1 : .86) * (1 + (Math.random() - .5) * .1) / Math.sqrt(Math.max(.6, w)); lp.type = 'lowpass'; lp.frequency.value = run ? 5200 : 3600;
+    g.gain.value = (run ? .2 : .11) * v * (.85 + Math.random() * .3); s.connect(lp); lp.connect(g);
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if (pan) { pan.pan.value = (footAlt ^= 1) ? .08 : -.08; g.connect(pan); out(pan, .05); } else out(g, .05);
+    s.start(t, k * .24, .24);
+  });
+  /* a quiet, tired breath that rides along while you run: one recorded breath at a time, never layered, barely above the room */
+  A.breath = safe(function (level, force) {
+    if (!SMP.bank) return breathSynth(level); const t = now(); if (t < breathEnd && !force) return;
+    const seg = [[2.88, 1.1], [3.98, 1.05], [5.03, 1.1], [6.13, 1.1], [7.23, 1.15]][Math.floor(Math.random() * 5)];
+    const s = ctx.createBufferSource(), g = ctx.createGain(), lp = ctx.createBiquadFilter(); s.buffer = SMP.bank; s.playbackRate.value = .97 + Math.random() * .06; lp.type = 'lowpass'; lp.frequency.value = 3800;
+    g.gain.value = .07 * Math.min(1.3, level || 1); s.connect(lp); lp.connect(g); out(g, .04); s.start(t, seg[0], seg[1]); breathEnd = t + seg[1] * .92; lastBreath = t;
   });
   A.land = safe(function (hard) {          // landing from a jump / a drop
     const t = now(), o = osc('sine', 90, t, t + .2); o.frequency.exponentialRampToValueAtTime(38, t + .16); const g = ctx.createGain(); env(g, t, .004, .16, .5 * (hard || 1)); o.connect(g); out(g, .08);

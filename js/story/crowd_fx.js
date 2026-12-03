@@ -53,8 +53,8 @@
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   /* grips: prop name -> how it sits. j = joint it follows, mode 'yaw' keeps the prop upright with the holder, 'limb' lines the prop's Y axis up with the forearm->hand direction */
   FX.GRIP = {
-    Crate_Wooden: { j: 'Spine1', mode: 'yaw', off: [0, .02, .42], s: .62 }, FarmCrate_Apple: { j: 'Spine1', mode: 'yaw', off: [0, -.12, .40], s: 1 }, FarmCrate_Carrot: { j: 'Spine1', mode: 'yaw', off: [0, -.12, .40], s: 1 }, FarmCrate_Empty: { j: 'Spine1', mode: 'yaw', off: [0, -.12, .40], s: 1 },
-    Barrel: { j: 'Spine1', mode: 'yaw', off: [0, -.2, .42], s: .55 }, Bag: { j: 'R Hand', mode: 'yaw', off: [0, -.12, .02], s: 1.6 }, Pouch_Large: { j: 'R Hand', mode: 'yaw', off: [0, -.06, .03], s: 2 },
+    Crate_Wooden: { j: 'Spine', mode: 'yaw', off: [0, -.02, .46], s: .6 }, FarmCrate_Apple: { j: 'Spine1', mode: 'yaw', off: [0, -.26, .46], s: 1 }, FarmCrate_Carrot: { j: 'Spine1', mode: 'yaw', off: [0, -.26, .46], s: 1 }, FarmCrate_Empty: { j: 'Spine1', mode: 'yaw', off: [0, -.26, .46], s: 1 },
+    Barrel: { j: 'Spine', mode: 'yaw', off: [0, -.28, .46], s: .5 }, Bag: { j: 'R Hand', mode: 'yaw', off: [0, -.12, .02], s: 1.6 }, Pouch_Large: { j: 'R Hand', mode: 'yaw', off: [0, -.06, .03], s: 2 },
     Bucket_Wooden_1: { j: 'R Hand', mode: 'yaw', off: [0, -.26, .02], s: .85 }, Bucket_Metal: { j: 'R Hand', mode: 'yaw', off: [0, -.26, .02], s: .85 }, Carrot: { j: 'R Hand', mode: 'yaw', off: [0, -.05, .06], s: .6, pitch: 1.2 },
     Mug: { j: 'R Hand', mode: 'yaw', off: [0, .02, .06], s: 1 }, Torch_Metal: { j: 'R Hand', mode: 'yaw', off: [0, .1, .08], s: 1 }, Scroll_1: { j: 'R Hand', mode: 'yaw', off: [0, 0, .08], s: 1 }, Book_5: { j: 'L Hand', mode: 'yaw', off: [0, .02, .1], s: 1 },
     Axe_Bronze: { j: 'R Hand', mode: 'limb', off: [0, -.12, 0], s: 1 }, Pickaxe_Bronze: { j: 'R Hand', mode: 'limb', off: [0, -.12, 0], s: 1 }, Bottle_1: { j: 'R Hand', mode: 'yaw', off: [0, .03, .06], s: 1 }

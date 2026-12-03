@@ -78,6 +78,9 @@
 
   /* ---------- dialogue plate ---------- */
   let typer = null;
+  /* the four answer marks, drawn like a console's face buttons: triangle, square, circle, cross — each in its own colour */
+  const PS = [['#5fbf9f', '<path d="M12 6.2 18 16.6H6z"/>'], ['#d98cb4', '<rect x="7" y="7" width="10" height="10" rx="1"/>'], ['#e2685f', '<circle cx="12" cy="12" r="5"/>'], ['#78a6e6', '<path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/>']];
+  const psKey = i => { const [c, d] = PS[i % 4], e = h('span', { class: 'sv-ck' }); e.style.setProperty('--ck', c); e.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + d + '</svg>'; return e; };
   const icon = svg => { const e = h('span', { class: 'sv-ck sv-chat-ic' }); e.innerHTML = svg; return e; };
   UI.dialogue = {
     open() { UI.dlg.hidden = false; UI.tap.hidden = false; },
@@ -100,14 +103,14 @@
       const showEnd = () => {
         more.classList.toggle('on', !line.choices);
         if (!line.choices) return; plate.classList.add('choosing');
-        line.choices.forEach((c, i) => box.appendChild(h('button', { type: 'button', class: 'sv-choice', onclick: () => S.dialogue.choose(i) }, h('span', { class: 'sv-ck' }, String(i + 1)), h('span', { text: c.text }))));
+        line.choices.forEach((c, i) => box.appendChild(h('button', { type: 'button', class: 'sv-choice', onclick: () => S.dialogue.choose(i) }, psKey(i), h('span', { class: 'sv-ct', text: c.text }))));
         if (line.free) {                                           // a chat icon: tap it to type anything in your own words
           const inp = h('input', { type: 'text', class: 'sv-say-in', maxlength: '120', placeholder: 'Say something…', enterkeyhint: 'send', autocomplete: 'off', autocapitalize: 'sentences' });
           const go = () => { const v = inp.value.trim(); if (v) { inp.blur(); S.dialogue.say(v); } };
           inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); go(); } }); inp.addEventListener('keyup', e => e.stopPropagation());
           sr.appendChild(inp); sr.appendChild(h('button', { type: 'button', class: 'sv-say-go', 'aria-label': 'Send', onclick: go, text: '➤' }));
           const chat = h('button', { type: 'button', class: 'sv-choice sv-chatbtn', 'aria-label': 'Chat: say something in your own words', onclick: () => { sr.hidden = !sr.hidden; box.classList.toggle('typing', !sr.hidden); if (!sr.hidden) inp.focus(); } },
-            icon('<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v11H10l-4 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>'), h('span', { text: 'Chat' }));
+            icon('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v11H10l-4 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>'), h('span', { class: 'sv-ct', text: 'Chat' }));
           box.appendChild(chat);
         }
       };

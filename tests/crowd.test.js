@@ -47,10 +47,12 @@ for(let i=0;i<30*70;i++)C.update(dt); ok(rosterN.filter(n=>n.inside).length>rost
 // bodies, looks and scale: nobody is a giant next to the 0.65 m teen, everybody is a different, well-formed person
 { require(R+'/js/story/teen.js'); const T=STORY.teen, ros=C.makeRoster(D,SI,1234), WSd=D.population.ws, sig=new Set(), by={}, ages={child:[],adult:[],elder:[]};
   ok(Math.abs(WSd*1.5-T.baseMeters())<.01,'the people scale is derived from the teen: '+WSd);
+  C._t.assign(ros);
   for(const n of ros){ const b=C.bodyFor(n); by[b.key]=(by[b.key]||0)+1; if(b.kind==='creator'){ const L=C.creatorLook(n,b.key), k=T.norm(L); ok(k.base===L.base&&k.face===L.face&&k.hair===L.hair&&k.outfit===L.outfit&&L.eyes<T.EYES.length&&L.skin<T.SKIN.length&&L.hairCol<T.HAIRCOL.length&&L.top<T.DYE.length,'creator look is valid and survives norm: '+n.id); if(n.g==='f')ok(T.isFemale(k)&&['Maid','Gown'].includes(T.OUTFITS[k.outfit].id),'women wear medieval dresses '+n.id); else ok(!T.isFemale(k)&&['Peasant','Dragon','Ranger'].includes(T.OUTFITS[k.outfit].id),'men wear medieval clothes '+n.id); sig.add(JSON.stringify(L)) } else sig.add(b.key+n.look);
     ages[n.age].push(n.h*WSd/T.baseMeters()); }
   ok(!by.fuse_man&&!by.fuse_woman,'no fuse civilians when the creator bodies are loaded: '+JSON.stringify(by));
   ok(sig.size===ros.length,'every one of '+ros.length+' people is a different look ('+sig.size+')');
+  ok(['npc_farmer','npc_tunic','npc_monk'].every(k=>(by[k]||0)<=1),'each donor character exists only once in the district (no identical twins): '+JSON.stringify(by));
   ok(Object.keys(by).length>=5,'at least five different bodies are in use');
   const mn=a=>Math.min(...a),mx=a=>Math.max(...a);
   ok(mn(ages.adult)>1.0&&mx(ages.adult)<1.32,'adults are 1.0-1.3 x the teen: '+mn(ages.adult).toFixed(2)+'-'+mx(ages.adult).toFixed(2)); ok(mx(ages.child)<.95&&mn(ages.child)>.6,'children are shorter than the teen: '+mn(ages.child).toFixed(2)+'-'+mx(ages.child).toFixed(2)); ok(mx(ages.elder)<1.2,'elders are not giants: '+mx(ages.elder).toFixed(2));
@@ -66,5 +68,15 @@ for(let i=0;i<30*70;i++)C.update(dt); ok(rosterN.filter(n=>n.inside).length>rost
     globalThis.__world.H=()=>[px_,0,pz_]; C.update(dt);
     if(step>30*20&&step%15===0){ samples++; const near=ro.filter(n=>!n.inside&&Math.hypot(n.x-px_,n.z-pz_)<20).length; if(near>=2)ok2++; else empty++; } }
   ok(samples>200&&ok2/samples>.85,'walking the district by day, 2+ people are within 20 of you '+Math.round(100*ok2/samples)+'% of the time ('+samples+' samples)');
+}
+// nobody lingers in the road: a stroll ends at a door, the person goes in, and comes back out later
+{
+  globalThis.ODM.hour=9; const ro=C.init(D,SI,DI.collide,4242,{tier:'mid'}); C._t.setTime(3e6); const A=ro.filter(n=>!n.inside&&n.age==='adult'); let doors=0,tot=0;
+  for(const n of A.slice(0,40)){ n.q=[]; C._t.ACTS.stroll(n); tot++; if(n.q.some(q=>q.k==='go'&&q.home)) doors++; }
+  ok(doors/tot>.55,'most strolls end at a door, not standing in the road: '+doors+'/'+tot);
+  const v=A[0]; v.q=[]; v.x=SI.homes[5].d[0]+4; v.z=SI.homes[5].d[1]; C._t.ACTS.stroll(v);
+  for(let i=0;i<30*60&&!v.inside;i++){ globalThis.__world.H=()=>[v.x+300,0,v.z]; C.update(1/30); }
+  ok(v.inside&&v.visit>0,'the person went in through the door ('+(v.inside)+')'); const until=v.visit; C._t.setTime(until+1); let out=false; for(let i=0;i<60;i++){ C.update(1/30); if(!v.inside) out=true; }
+  ok(out,'and came back out when the visit was over');
 }
 console.log(fails?'FAILED '+fails:'crowd: all passed'); process.exit(fails?1:0);

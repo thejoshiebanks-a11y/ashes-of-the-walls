@@ -51,21 +51,21 @@
   V.speaking = () => !!cur;
   /* speak(id, japaneseText, {g, age}, onStart) — returns false when nothing will be said. onStart({dur}) is called the instant the first sound leaves the speaker (dur = estimated seconds
      for the whole line), so the subtitle can start in step with the voice instead of before or after it. */
-  V.speak = (id, ja, ex, onStart) => {
+  V.speak = (id, ja, ex, onStart, onEnd) => {
     V.stop(); if (!store.on || !V.available() || !ja) return false;
     const text = V.prep(ja); if (!text) return false; const ch = V.chunks(text); if (!ch.length) return false;
-    if (/^ありがとう[。！]?$/.test(text) && (V.profile(id, ex).g !== 'f') && S.audio && S.audio.hasSample && S.audio.hasSample('ari') && S.audio.arigatou()) { tok++; const me2 = tok; setTimeout(() => { if (me2 === tok) try { onStart && onStart({ dur: 1.44 }); } catch (e) { } }, 0); return true; }       // a real recorded "arigatou"
-    const pr = V.profile(id, ex), male = pr.g !== 'f', me = tok, v = pick(pr.g);
+    if (/^ありがとう[。！]?$/.test(text) && (V.profile(id, ex).g !== 'f') && S.audio && S.audio.hasSample && S.audio.hasSample('ari') && S.audio.arigatou()) { tok++; const me2 = tok; setTimeout(() => { if (me2 === tok) try { onStart && onStart({ dur: 1.44 }); } catch (e) { } }, 0); setTimeout(() => { if (me2 === tok) try { onEnd && onEnd(); } catch (e) { } }, 1500); return true; }       // a real recorded "arigatou"
+    const pr = V.profile(id, ex), kid = !!(ex && ex.age === 'child'), male = pr.g !== 'f' && !kid, me = tok, v = pick(kid ? 'f' : pr.g);      // children (boys too) use the light voice at a high pitch: a child never sounds like a grown man
     /* men: the phone's male voice turns robotic when pushed down in pitch or varied phrase by phrase, so it is kept at its natural pitch, a touch slower, steady across the whole line, in longer unbroken phrases */
-    const base = male ? Math.max(.94, Math.min(1.04, .98 + (pr.p - .78) * .22)) : 1 + (pr.p - 1) * .55, rate0 = male ? Math.max(.84, Math.min(1.0, pr.r * .96)) : Math.max(.7, Math.min(1.25, pr.r));
+    const base = kid ? Math.min(1.48, 1.3 + (pr.p - 1.38) * .6) : male ? Math.max(.94, Math.min(1.04, .98 + (pr.p - .78) * .22)) : 1 + (pr.p - 1) * .55, rate0 = male ? Math.max(.84, Math.min(1.0, pr.r * .96)) : Math.max(.7, Math.min(1.25, kid ? pr.r + .02 : pr.r));
     if (male && ex !== 'chunked') ch.length = 0, V.chunks(text, true).forEach(c => ch.push(c));
     const est = estDur(ch, rate0); let began = false;
     const begin = () => { if (began || me !== tok) return; began = true; duck(true); try { onStart && onStart({ dur: est }); } catch (e) { } };
     const play = i => {
-      if (me !== tok) return; if (i >= ch.length) { cur = null; duck(false); return; }
+      if (me !== tok) return; if (i >= ch.length) { cur = null; duck(false); try { onEnd && onEnd(); } catch (e) { } return; }
       const c = ch[i], u = new Utter(c.t), j = () => male ? 1 : 1 + (Math.random() - .5) * .05;
       if (v) u.voice = v; u.lang = (v && v.lang) || 'ja-JP';
-      u.pitch = Math.max(.8, Math.min(1.3, base * j() * (c.q ? 1.07 : c.x ? 1.03 : c.last && !c.el ? .96 : 1))); u.rate = Math.max(.6, Math.min(1.3, rate0 * j() * (c.x ? 1.05 : c.el ? .9 : 1))); u.volume = c.x ? 1 : .94;
+      u.pitch = Math.max(.8, Math.min(kid ? 1.5 : 1.3, base * j() * (c.q ? 1.07 : c.x ? 1.03 : c.last && !c.el ? .96 : 1))); u.rate = Math.max(.6, Math.min(1.3, rate0 * j() * (c.x ? 1.05 : c.el ? .9 : 1))); u.volume = c.x ? 1 : .94;
       let fin = false; const next = () => { if (fin || me !== tok) return; fin = true; clearTimeout(V._wd); timer = setTimeout(() => play(i + 1), c.gap); };
       u.onstart = () => { if (i === 0) begin(); }; u.onend = next; u.onerror = e => { if (e && (e.error === 'interrupted' || e.error === 'canceled')) return; next(); };
       clearTimeout(V._wd); V._wd = setTimeout(() => { if (fin || me !== tok) return; try { syn.cancel(); } catch (e) { } next(); }, 1500 + c.t.length * 420 / rate0);       // a phrase that never finishes (a known phone quirk) is dropped, not allowed to stall the line

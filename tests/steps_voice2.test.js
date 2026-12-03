@@ -31,6 +31,6 @@ ok(fs.statSync(R+'/assets/audio/sfx.mp3').size>20000&&fs.statSync(R+'/assets/aud
 ok(/\(run \? \.2 : \.11\)/.test(srcOf('js/story/audio.js'))&&/g\.gain\.value = \.07/.test(srcOf('js/story/audio.js')),'recorded steps and breath are mixed quietly');
 ok(/t\.listen \? /.test(srcOf('js/story/crowd.js'))&&/C\.setTalk/.test(srcOf('js/story/crowd.js')),'a person stands and listens while you answer');
 ok(/function putDown/.test(srcOf('js/story/crowd.js'))&&/n\.q\[0\]\.drop = 1/.test(srcOf('js/story/crowd.js'))&&/if \(t\.drop\) pickUp/.test(srcOf('js/story/crowd.js')),'carried things are put down before talking and picked up after');
-ok(/clearOfBodies/.test(srcOf('js/story/main.js'))&&/speakOn/.test(srcOf('js/game.js')),'the talk camera avoids bodies; a speaking head nods');
+ok(/cleanShot/.test(srcOf('js/story/main.js'))&&/speakOn/.test(srcOf('js/game.js')),'the talk camera avoids bodies; a speaking head nods');
 (async()=>{ await new Promise(r=>setTimeout(r,400)); ok(got&&got.dur>.5&&got.dur<6,'subtitle is told when speech starts, with its length: '+(got&&got.dur)); ok(spoken.join('|')==='待て|行くぞ','phrases are spoken in order, once each: '+spoken.join('|'));
  console.log(fails?fails+' FAILED':'all passed'); process.exit(fails?1:0)})();

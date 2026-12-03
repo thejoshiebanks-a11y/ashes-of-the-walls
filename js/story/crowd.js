@@ -127,14 +127,27 @@
 
   /* ================= activities: each one appends a short script (one cycle of the routine) ================= */
   const door = n => SI.homes[n.home].d;
+  /* ---- going indoors: nobody lingers in the open road. A person with nothing to do walks to a house or shop door, goes in, and comes back out after a while to carry on with their day. ---- */
+  let doorGrid = null; const GC = 40;
+  function buildGrid() { doorGrid = new Map(); SI.homes.forEach((h, i) => { const k = Math.floor(h.d[0] / GC) + ',' + Math.floor(h.d[1] / GC); (doorGrid.get(k) || doorGrid.set(k, []).get(k)).push(i); }); }
+  function doorsNear(x, z, lo, hi) {
+    if (!doorGrid) buildGrid(); const out = [], c0 = Math.floor((x - hi) / GC), c1 = Math.floor((x + hi) / GC), r0 = Math.floor((z - hi) / GC), r1 = Math.floor((z + hi) / GC);
+    for (let i = c0; i <= c1; i++) for (let j = r0; j <= r1; j++) { const l = doorGrid.get(i + ',' + j); if (!l) continue; for (const k of l) { const h = SI.homes[k], d = Math.hypot(h.d[0] - x, h.d[1] - z); if (d >= lo && d <= hi) out.push(h); } }
+    return out;
+  }
+  function nearDoor(n, lo, hi) { const l = doorsNear(n.x, n.z, lo, hi); return l.length ? l[Math.floor(R_() * l.length)] : null; }
+  function visitDoor(n, h) { go(n, h.d[0], h.d[1], { home: true }); fn(n, () => { n.inside = true; n.v = 0; n.visit = T + rr(25, 80); n.vd = h.d; setCarry(n, null); despawn(n); }); }
   ACTS.home = n => { const d = door(n); go(n, d[0], d[1], { home: true }); fn(n, () => { n.inside = true; n.v = 0; setCarry(n, null); despawn(n); }); };
   ACTS.stall = n => { const st = SI.stalls[n.stall]; if (!st) return ACTS.plaza(n); go(n, st.m[0], st.m[1]); const face = st.c;
     doit(n, idleOf(n), rr(8, 16), { s: 'working', face, shout: 'stall', stall: n.stall }); if (R_() < .5) doit(n, 'N:interact', 2, { s: 'working', face }); if (R_() < .3) doit(n, 'N:pick_up', .9, { s: 'working', face }); };
   ACTS.eat = n => { const s = takeSeat(n, 'table') || takeSeat(n, 'bench'); if (!s) return ACTS.plaza(n); go(n, s.ax, s.az, { exact: 1 }); n.q.push({ k: 'sit', seat: s, t: rr(22, 40), eat: 1, get: 'Mug', social: 1 }); };
   ACTS.bench = n => { const s = takeSeat(n, 'bench') || takeSeat(n, 'table'); if (!s) return ACTS.stroll(n); go(n, s.ax, s.az, { exact: 1 }); n.q.push({ k: 'sit', seat: s, t: rr(35, 80), social: 1, clip: R_() < .3 ? 'N:sit2' : 'N:sit' }); };
-  ACTS.plaza = n => { const p = SI.plazas[n.plz]; for (let k = 0; k < 2; k++) { const a = rr(0, TAU), r = rr(2, p.r * .65), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; const q = Nav.nearest(x, z, 6); if (!q) continue; go(n, q[0], q[1]); doit(n, idleOf(n), rr(8, 20), { s: 'idle', social: 1, face: [p.x, p.z] }); } };
-  ACTS.stroll = n => { const L = R_() < .4 ? SI.benches : R_() < .5 ? SI.plazas : SI.shops, s = pickR(L); const a = rr(0, TAU), x = s.x + Math.cos(a) * 2.5, z = s.z + Math.sin(a) * 2.5, q = Nav.nearest(x, z, 6); if (!q) return; go(n, q[0], q[1]); doit(n, idleOf(n), rr(3, 9), { s: 'idle', social: 1 });
-    if (R_() < .3 && n.age !== 'child') doit(n, 'N:crouch', 0, { t: 0 }); };
+  ACTS.plaza = n => { const p = SI.plazas[n.plz]; for (let k = 0; k < 2; k++) { const a = rr(0, TAU), r = rr(2, p.r * .65), x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; const q = Nav.nearest(x, z, 6); if (!q) continue; go(n, q[0], q[1]); doit(n, idleOf(n), rr(6, 14), { s: 'idle', social: 1, face: [p.x, p.z] }); } if (R_() < .35) { const h = nearDoor(n, 6, 70); if (h) visitDoor(n, h); } };
+  ACTS.stroll = n => {                                           // a walk with somewhere to go: usually in through a door (and out again later), never standing about in the road
+    if (R_() < .7) { const h = nearDoor(n, 6, 70); if (h) { visitDoor(n, h); return; } }
+    const L = R_() < .4 ? SI.benches : R_() < .5 ? SI.plazas : SI.shops, s = pickR(L); const a = rr(0, TAU), x = s.x + Math.cos(a) * 2.5, z = s.z + Math.sin(a) * 2.5, q = Nav.nearest(x, z, 6); if (!q) return; go(n, q[0], q[1]); doit(n, idleOf(n), rr(1.5, 3.5), { s: 'idle', social: 1 });
+    if (R_() < .3 && n.age !== 'child') doit(n, 'N:crouch', 0, { t: 0 });
+  };
   ACTS.farm = n => {
     const f = SI.farms[n.farm]; if (!f) return ACTS.stroll(n); let best = null;
     for (const pl of f.plants) { if (pl.busy) continue; const want = pl.stage === 0 ? 1 : pl.stage === 1 ? 2 : (pl.stage === 2 && T >= pl.ready) ? 3 : 0; if (want && (!best || R_() < .5)) best = [pl, want]; }
@@ -259,7 +272,7 @@
   function leaveGroup(n) { const g = n.grp; if (!g) return; n.grp = null; const i = g.m.indexOf(n); if (i >= 0) g.m.splice(i, 1); const k = n.q.findIndex(q => q.k === 'talk' && q.g === g); if (k >= 0) n.q.splice(k, 1); if (g.m.length < 2) for (const o of g.m.slice()) endTalk(o, g); }
   function endTalk(n, g) { n.grp = null; const k = n.q.findIndex(q => q.k === 'talk' && q.g === g); if (k >= 0) n.q.splice(k, 1); n.cd = rr(35, 80); const i = g.m.indexOf(n); if (i >= 0) g.m.splice(i, 1); const gi = groups.indexOf(g); if (gi >= 0 && g.m.length < 2) groups.splice(gi, 1); if (n.q[0] && n.q[0].k === 'go') { n.q[0].on = 0; n.path = null; } }
   function startGroup(list, kind) {
-    const g = { m: list.slice(), cx: 0, cz: 0, T: 0, dur: rr(10, 24), sp: 0, spT: 0, rot: rr(0, TAU), sit: list.every(n => n.seat), kind }; for (const n of list) { g.cx += n.x / list.length; g.cz += n.z / list.length; }
+    const g = { m: list.slice(), cx: 0, cz: 0, T: 0, dur: kind === 'street' ? rr(4, 8) : rr(10, 24), sp: 0, spT: 0, rot: rr(0, TAU), sit: list.every(n => n.seat), kind }; for (const n of list) { g.cx += n.x / list.length; g.cz += n.z / list.length; }
     groups.push(g); list.forEach((n, i) => { n.grp = g; n.cd = 0; for (const o of list) if (o !== n) { n.met = n.met || {}; n.met[o.id] = T; } if (!g.sit) { const cur = n.q[0]; if (cur && cur.k === 'go') { cur.on = 0; n.path = null; } n.q.unshift({ k: 'talk', g }); } });
     if (list[0].actor && list[0].d < 22) { const a = list[0], b = list[1]; if (known(a, b)) say(a, pickR(['Good to see you, ' + b.first + '!', b.first + '! How are things?', 'Ah, ' + b.first + '. Walk with me a moment.'])); else say(a, pickR(pers(a).hello)); }
   }
@@ -286,7 +299,7 @@
     for (const a of R) if (!a.inside && a.actor && a.state === 'walking' && !(a.gcd > T)) for (const b of R) if (b !== a && b.actor && !b.inside && near(a, b) < 2.4 && b.state === 'walking') {
       if (a.met && a.met[b.id] && T - a.met[b.id] < 60) continue; a.met = a.met || {}; a.met[b.id] = T; a.gcd = T + 8; const gr = pers(a).greet * (known(a, b) ? 1.6 : 1);
       if (R_() < gr) say(a, known(a, b) ? pickR(['Hello, ' + b.first + '!', b.first + '!', 'Good day, ' + b.first + '.']) : pickR(pers(a).hello), 2400);
-      if (R_() < pers(a).chat * .3 && !a.grp && !b.grp && a.age !== 'child') startGroup([a, b], 'street'); break;
+      if (R_() < pers(a).chat * .15 && !a.grp && !b.grp && a.age !== 'child') startGroup([a, b], 'street'); break;
     }
   }
 
@@ -342,15 +355,27 @@
    * Everything is picked from the person's seeded look number, so a person is the same person on every visit. A body that is not loaded falls back to a fuse body. */
   const DONOR = { npc_farmer: { g: 'm', ages: ['adult'] }, npc_tunic: { g: 'm', ages: ['adult'] }, npc_monk: { g: 'm', ages: ['adult', 'elder'] } };
   const hashU = (v, k) => (Math.imul((v ^ k) >>> 0, 2654435761) >>> 0) / 4294967296;
+  /* the three donor characters (the farmer, the man in the green tunic, the monk) keep their own painted clothes and cannot be recoloured, so each exists ONCE in the district; everybody else wears a creator
+     face/hair/outfit/colour combination, and no two people share the same combination (C.dedupe) */
+  const DLIM = { npc_farmer: 1, npc_tunic: 1, npc_monk: 1 };
+  function donorKey(n) {
+    if (n.occ === 'guard' || n.age === 'child' || n.g === 'f') return null; const u = hashU(n.look, 0x9e37), u2 = hashU(n.look, 0x85eb);
+    if (n.age === 'elder') return u < .3 ? 'npc_monk' : null; if (u < .5) return null;
+    const field = n.occ === 'farmer' || n.occ === 'labourer'; return field ? (u2 < .65 ? 'npc_farmer' : 'npc_tunic') : (u2 < .45 ? 'npc_tunic' : u2 < .8 ? 'npc_farmer' : 'npc_monk');
+  }
+  function assignDonors(list) { const cnt = {}; for (const n of list || R) { let k = donorKey(n); if (k) { cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] > (DLIM[k] || 1)) k = null; } n._dk = k; } }
   C.bodyFor = function (n) {
     const A = root.__actors, has = k => !!(A && A.has && A.has(k)), T = S.teen, cre = k => has(k) && T && T.apply && T.hairsFor;
     const fuse = { key: n.g === 'f' ? 'fuse_woman' : 'fuse_man', kind: 'fuse' };       // only if the creator bodies could not load (the old civilians are no longer part of the town)
-    const u = hashU(n.look, 0x9e37), u2 = hashU(n.look, 0x85eb), ck = n.g === 'f' ? 'girl' : 'boy', cr = { key: ck, kind: 'creator' };
-    if (n.occ === 'guard' || n.age === 'child' || n.g === 'f' || n.age === 'elder' && n.g === 'f') return cre(ck) ? cr : fuse;
-    if (n.age === 'elder') { const k = u < .3 ? 'npc_monk' : null; if (k && has(k)) return { key: k, kind: 'donor' }; return cre(ck) ? cr : fuse; }
-    if (u < .5 || !(has('npc_farmer') || has('npc_tunic'))) return cre(ck) ? cr : fuse;                       // men: half the creator's faces, half the donor characters
-    const field = n.occ === 'farmer' || n.occ === 'labourer', k = field ? (u2 < .65 ? 'npc_farmer' : 'npc_tunic') : (u2 < .45 ? 'npc_tunic' : u2 < .8 ? 'npc_farmer' : 'npc_monk');
-    return has(k) ? { key: k, kind: 'donor' } : cre(ck) ? cr : fuse;
+    const ck = n.g === 'f' ? 'girl' : 'boy'; if (n._dk === undefined) assignDonors();
+    if (n._dk && has(n._dk)) return { key: n._dk, kind: 'donor' };
+    return cre(ck) ? { key: ck, kind: 'creator' } : fuse;
+  };
+  C.dedupe = function () {                                      // nobody looks exactly like anybody else: a repeated face+hair+colour+outfit combination is re-rolled
+    const T = S.teen; if (!T || !T.hairsFor || !R.length) return 0; if (R[0]._dk === undefined) assignDonors(); const seen = new Set(); let ch = 0;
+    for (const n of R) { if (n._dk) continue; const ck = n.g === 'f' ? 'girl' : 'boy';
+      for (let tries = 0; ; tries++) { let L; try { L = C.creatorLook(n, ck); } catch (e) { break; } const sig = [L.base, L.face, L.hair, L.hairCol, L.outfit, L.top, L.pants, L.skin, L.eyes].join('.'); if (!seen.has(sig) || tries > 30) { seen.add(sig); break; } n.look = (Math.imul(n.look, 1664525) + 1013904223) >>> 0; ch++; } }
+    return ch;
   };
   C.creatorLook = function (n, key) {
     const T = S.teen, f = n.g === 'f', rr = mul(n.look ^ 0x5bd1e995), pk = (arr, w) => { if (!w) return arr[(rr() * arr.length) | 0]; let t = rr() * w.reduce((x, y) => x + y, 0), i = 0; for (; i < w.length - 1; i++) { t -= w[i]; if (t < 0) break; } return arr[i]; };
@@ -386,34 +411,30 @@
     for (const n of R) n.tier = n.actor ? 0 : (n.d < D.population.sim.mid ? 1 : 2);
     C.stats = { roster: R.length, actors: R.filter(n => n.actor).length, mid: R.filter(n => n.tier === 1).length, far: R.filter(n => n.tier === 2).length, inside: R.filter(n => n.inside).length, cap, tier, groups: groups.length };
   }
-  /* ---- street life: wherever you are walking there are always a couple of people about. If nobody is within sight, two unoccupied townspeople who were off elsewhere are brought in
-     from just out of view (behind you / the side / past a corner), walk up the street, meet and stop to talk, then go back to their own day. Only people who are not working, not guards, not carrying, and never anybody visible. ---- */
+  /* ---- street life: on every street there are always a few people about. When fewer than three are near you, unoccupied townspeople (not working, not guards, not carrying) come OUT OF A HOUSE DOOR nearby (people
+     leaving their houses is natural, nobody pops into the open), stand and chat by the porch for a while, then go back in through a door and carry on with their day. Nobody is ever stood in the middle of the road. ---- */
   let lastLife = -9;
   function streetLife() {
-    if (T - lastLife < 1.6 || tier === 'low' && cap < 8) return; lastLife = T;
-    let seen = 0; for (const n of R) if (!n.inside && n.d < 20 && (n.actor || n.tier === 1)) seen++; if (seen >= 2) return;
-    const free = R.filter(n => !n.inside && n.d > 22 && !n.grp && !n.carry && !n.actor && n.occ !== 'guard' && n.state !== 'reacting' && (n.act === 'stroll' || n.act === 'bench' || n.act === 'eat' || n.act === 'plaza' || n.age === 'child' || n.age === 'elder' || n.act === 'home'));
+    if (T - lastLife < 1.1 || !bodiesReady || !SI.homes) return; lastLife = T;
+    const night = ctx.hour >= 21.5 || ctx.hour < 5, want = night ? 1 : 3; let seen = 0, act = 0; for (const n of R) { if (n.actor) act++; if (!n.inside && n.d < 20 && n.actor) seen++; } if (seen >= want || act >= cap) return;
+    const doors = doorsNear(px, pz, 8, 17); if (!doors.length) return;
+    const free = R.filter(n => (n.inside ? !n.visit && n.act === 'home' || n.visit : true) && n.d > 26 && !n.grp && !n.carry && !n.actor && n.occ !== 'guard' && n.state !== 'reacting' && !(n.reactT && T - n.reactT < 8) && (n.inside || n.act === 'stroll' || n.act === 'bench' || n.act === 'eat' || n.act === 'plaza' || n.age === 'child' || n.age === 'elder'));
     if (free.length < 2) return;
-    const yaw = (root.__st && root.__st.wyaw) || 0, fx = Math.sin(yaw), fz = Math.cos(yaw); let from = null, to = null;
-    for (let k = 0; k < 16 && !from; k++) {
-      const a = rr(0, TAU), r = rr(11, 19), dx = Math.sin(a), dz = Math.cos(a), dot = dx * fx + dz * fz;
-      if (dot > .5 || dot < -.6) continue;                                                           // off to the side or behind: outside the picture, so nobody pops into view
-      const q = Nav.nearest(px + dx * r, pz + dz * r, 3); if (q && Math.hypot(q[0] - px, q[1] - pz) > 9) from = q;
-    }
-    if (!from) return;
-    for (let k = 0; k < 16 && !to; k++) { const f = rr(5, 13), l = rr(-3.5, 3.5), q = Nav.nearest(px + fx * f - fz * l, pz + fz * f + fx * l, 2.5); if (q && Math.hypot(q[0] - px, q[1] - pz) > 3) to = q; }      // somewhere up the street ahead of you
-    if (!to) return;
-    const a = free[Math.floor(R_() * free.length)], b = free.filter(o => o !== a).sort((u, v) => (v.plz === a.plz) - (u.plz === a.plz) || (u.age === 'child') - (v.age === 'child'))[0]; if (!b) return;
+    const h = doors[Math.floor(R_() * doors.length)], dx = h.d[0] - h.x, dz = h.d[1] - h.z, dl = Math.hypot(dx, dz) || 1, ox = dx / dl, oz = dz / dl;
+    const a = free[Math.floor(R_() * free.length)], b = R_() < .75 ? free.filter(o => o !== a).sort((u, v) => (v.plz === a.plz) - (u.plz === a.plz) || (u.age === 'child') - (v.age === 'child'))[0] : null;
+    const spot = Nav.nearest(h.d[0] + ox * 1.9, h.d[1] + oz * 1.9, 3) || Nav.nearest(h.d[0], h.d[1], 3); if (!spot) return;
     for (const [n, i] of [[a, 0], [b, 1]]) {
-      n.inside = false; n.q.length = 0; n.path = null; n.plan = null; n.seat && (n.seat.taken = null, n.seat = null); n.x = from[0] + i * .8; n.z = from[1]; n.v = 0; n.cool = 0; n.act = 'stroll'; setState(n, 'following_schedule');
-      go(n, to[0] + i * .9, to[1] + (i ? .5 : 0));
+      if (!n) continue; n.inside = false; n.visit = 0; n.vd = null; n.q.length = 0; n.path = null; n.plan = null; n.seat && (n.seat.taken = null, n.seat = null); n.x = h.d[0] + (i ? .5 * oz : 0); n.z = h.d[1] - (i ? .5 * ox : 0); n.yaw = Math.atan2(ox, oz); n.v = 0; n.cool = i ? .6 : 0; n.act = 'stroll'; setState(n, 'following_schedule');
+      go(n, spot[0] + i * .7 * oz, spot[1] - i * .7 * ox);
     }
-    fn(a, () => { if (!a.grp && !b.grp && near(a, b) < 5) startGroup([a, b], 'street'); }); fn(b, () => { });
+    if (b) { fn(a, () => { if (!a.grp && !b.grp && near(a, b) < 6) startGroup([a, b], 'porch'); }); fn(b, () => { }); }
+    else doit(a, idleOf(a), rr(3, 6), { s: 'idle', social: 1 });
+    visitDoor(a, h); if (b) visitDoor(b, h);                                                          // and when they have said their piece they go back in (and come out again later)
   }
   function schedCheck() {
     for (const n of R) {
       if (n.reactT && T - n.reactT < 2.5) continue;
-      if (n.inside) { if (C.actNow(n) !== 'home') { n.inside = false; const d = door(n); n.x = d[0]; n.z = d[1]; n.yaw = rr(0, TAU); n.q.length = 0; n.act = null; n.cool = rr(0, 3); setState(n, 'following_schedule'); } }
+      if (n.inside) { if (n.visit ? T >= n.visit : C.actNow(n) !== 'home') { n.inside = false; const d = n.visit && n.vd ? n.vd : door(n); n.visit = 0; n.vd = null; n.x = d[0]; n.z = d[1]; n.yaw = rr(0, TAU); n.q.length = 0; n.act = null; n.cool = rr(0, 3); setState(n, 'following_schedule'); } }
       else if (n.act === 'home' && !n.q.length) { }
     }
   }
@@ -441,7 +462,7 @@
     if (C.on) return true; setTimeout(() => { bodiesReady = true; }, 25000);
     try {
       const v = '?v=' + (root.__APP_VERSION || ''), J = async u => (await fetch(u + v)).json();
-      const [d, si] = await Promise.all([J('data/story/crowd.json'), J('data/story/crowd_sites.json'), FX.loadClips(), FX.loadProps()]); FX.armTint(); bodiesReady = false; loadBodies().then(() => { bodiesReady = true; }, () => { bodiesReady = true; });   // the bodies stream in behind the story; nobody spawns until they are in, so no one appears in the wrong body
+      const [d, si] = await Promise.all([J('data/story/crowd.json'), J('data/story/crowd_sites.json'), FX.loadClips(), FX.loadProps()]); FX.armTint(); bodiesReady = false; loadBodies().then(() => { try { C.dedupe(); } catch (e) { console.warn('[crowd] dedupe', e); } bodiesReady = true; }, () => { bodiesReady = true; });   // the bodies stream in behind the story; nobody spawns until they are in, so no one appears in the wrong body
       C.init(d, si, root.__world.E().collide, ((S.state && S.state.created) | 0) || 1); ctx.hour = hour(); manage(); return true;
     } catch (e) { console.warn('[crowd] the civilian ecosystem is off:', e); C.on = false; return false; }
   };
@@ -464,7 +485,7 @@
     solidList(); if (FX.bubbles) FX.bubbles(dt);
   };
   C.debug = () => ({ stats: C.stats, T, hour: ctx.hour, alarm: T < alarmUntil });
-  C._t = { mul, ST, setState, takeSeat, stepN, plan, go, doit, get R() { return R; }, get seats() { return seats; }, get placed() { return placed; }, ACTS, set ctx(v) { ctx = v; }, setTime: v => { T = v; } };
+  C._t = { assign: assignDonors, mul, ST, setState, takeSeat, stepN, plan, go, doit, get R() { return R; }, get seats() { return seats; }, get placed() { return placed; }, ACTS, set ctx(v) { ctx = v; }, setTime: v => { T = v; } };
   if (typeof window !== 'undefined') root.__crowdClip = a => {         // the engine asks this for every civilian: activity clip, one-shots scrubbed by time
     const c = a.cr; if (!c || !c.clip) return null; const m = clipInfo(c.clip);
     if (c.once && m) { a.clipT = Math.min(c.ct || 0, (m.n - 1) / 30 - .001); a.clipBlend = 1; a.fade = .2; return [c.clip, 0]; }

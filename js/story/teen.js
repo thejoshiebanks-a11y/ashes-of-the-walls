@@ -128,6 +128,7 @@
     const rv = T.reveal ? T.reveal.st : 3;                    // creator intro: 0 clay mannequin, 1 skin + eyes, 2 hair, 3 everything
     const hood = rv > 2 && outfit === 'Ranger' && k.cloak, cloak = rv > 2 && outfit === 'Scout' && k.cloak;
     const clayOutfit = 'Under', gearOn = !!k.gear && T.gearUnlocked();
+    a.faceIdx = k.face;
     a.armOut = T.isFemale(k) ? ({ Gown: .32, Maid: .3, Adventurer: .14, FScout: .05, Tunic: .12 }[outfit] || 0) : 0;      // at rest the arms stand clear of a flared skirt, so the hands never sink into the gown
     a.skipRe = { test: m => {
       if (m === 'Skin_Neck') return false;

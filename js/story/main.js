@@ -60,6 +60,7 @@
   function applyFsm() {
     const st = S.fsm.state, b = doc.body;
     root.__freeze = st !== 'play' || mode === null;
+    root.__dlgIdle = st === 'dialogue'; if (!root.__dlgIdle) root.__dlgFace = null;
     if (root.__freeze && G.ready()) G.clearKeys();
     b.className = b.className.replace(/\bsv-s-\S+/g, '').trim() + ' sv-s-' + st;
     b.classList.toggle('sv-hidehud', HIDE_HUD.includes(st) || mode === null || (st === 'dialogue' && resumeState === 'play'));
@@ -89,37 +90,62 @@
     try { const h = W.cast(tg, [dx / L, dy / L, dz / L], L); if (h && h.t != null && h.t < L) { const k = Math.max(.3, h.t - .12) / L; c = [tg[0] + dx * k, tg[1] + dy * k, tg[2] + dz * k]; } } catch (e) { }
     const g = G.gh(c[0], c[2]); if (isFinite(g)) c[1] = Math.max(c[1], g + minY); return c;
   }
-  /* the camera is never allowed inside anybody, and nobody may stand between it and the person it is looking at: bodies are treated as upright capsules, the camera is pushed out of any it touches,
-     and if somebody blocks the view it swings around the subject to the nearest clear angle */
-  function bodiesNear(x, z, R) { const out = [], L = root.__actors && root.__actors.list || []; for (const b of L) { if (!b || b.hidden || b.static || b.kind === 'prop' || b.key === 'props') continue; const dx = b.x - x, dz = b.z - z; if (dx * dx + dz * dz < R * R) out.push(b); } return out; }
-  function clearOfBodies(tg, pos, u, keep) {
-    const Rb = .34 * u, M = .14 * u, near = bodiesNear(tg[0], tg[2], 14 * u).filter(b => keep.indexOf(b) < 0 || true);
-    const inside = (c) => { for (const b of near) { const dx = c[0] - b.x, dz = c[2] - b.z, d = Math.hypot(dx, dz); if (d < Rb + M) return b; } return null; };
-    const blocked = (c) => { const sx = tg[0] - c[0], sz = tg[2] - c[2], L2 = sx * sx + sz * sz || 1; for (const b of near) { if (keep.indexOf(b) >= 0) continue; const t = ((b.x - c[0]) * sx + (b.z - c[2]) * sz) / L2; if (t < .02 || t > .98) continue; const px = c[0] + sx * t - b.x, pz = c[2] + sz * t - b.z; if (Math.hypot(px, pz) < Rb + M * .5) return b; } return null; };
-    let c = pos.slice(); const base = Math.atan2(c[0] - tg[0], c[2] - tg[2]), rad = Math.hypot(c[0] - tg[0], c[2] - tg[2]);
-    for (let i = 0; i < 12; i++) {
-      const ang = base + (i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .3);
-      c = [tg[0] + Math.sin(ang) * rad, pos[1], tg[2] + Math.cos(ang) * rad];
-      let b = inside(c), guard = 0; while (b && guard++ < 4) { const dx = c[0] - b.x, dz = c[2] - b.z, d = Math.hypot(dx, dz) || .01, k = (Rb + M) / d; c[0] = b.x + dx * k; c[2] = b.z + dz * k; b = inside(c); }
-      if (!inside(c) && !blocked(c)) return c;
+  /* ---- the camera is never allowed inside anybody or anything. Every person is a capsule (ground to just over the head) and every set-down prop a box-ish capsule; a shot is only used when the lens keeps a safe distance
+     from all of them (more than the near plane and the head's own size), is not blocked by a bystander or a wall, and does not sit under the ground. Candidate shots are tried from the preferred angle outwards (sideways, further back, a little higher)
+     until one is clean. While the shot runs, anybody who walks into it triggers an immediate re-cut to a clean angle. ---- */
+  const PROPFX = () => S.crowd && S.crowd.fx;
+  function obstacles(x, z, R) {
+    const out = [], L = root.__actors && root.__actors.list || [], FX = PROPFX();
+    for (const b of L) {
+      if (!b || b.hidden) continue; const isProp = b.kind === 'prop' || b.key === 'props';
+      if (isProp) {
+        if (!b.pname || !b.mat || !FX || !FX.size) continue; const m = b.mat, bx = m[12], bz = m[14], dx = bx - x, dz = bz - z; if (dx * dx + dz * dz > R * R) continue;
+        const sz = FX.size(b.pname), s = Math.hypot(m[0], m[2]) || b.scale || 1, r = Math.max(sz[0], sz[2]) * .5 * s * 1.05; if (m[13] > G.gh(bx, bz) + .5) continue;       // a prop in somebody's hands is part of its holder
+        out.push({ b, prop: true, x: bx, z: bz, y0: m[13], y1: m[13] + sz[1] * s, r, need: r + .1 }); continue;
+      }
+      if (b.static) continue; const dx = b.x - x, dz = b.z - z; if (dx * dx + dz * dz > R * R) continue;
+      const N = bodyU(b); out.push({ b, x: b.x, z: b.z, y0: N.g, y1: N.hy + .12 * N.u, r: .3 * N.u, u: N.u, need: .72 * N.u });
     }
-    return pos;
+    return out;
   }
+  const segD = (c, o) => { const y = Math.max(o.y0, Math.min(o.y1, c[1])); return Math.hypot(c[0] - o.x, c[1] - y, c[2] - o.z); };
+  function shotMargin(c, tg, obs, keep) {                                     // >= 0: clean. How far inside the nearest forbidden zone the lens is, or how blocked the view is, when negative
+    let m = 1e9;
+    for (const o of obs) {
+      const sub = !o.prop && keep.indexOf(o.b) >= 0, need = sub ? o.need * .86 : o.need; m = Math.min(m, segD(c, o) - need);
+      if (!sub) { const sx = tg[0] - c[0], sz = tg[2] - c[2], L2 = sx * sx + sz * sz || 1, t = ((o.x - c[0]) * sx + (o.z - c[2]) * sz) / L2; if (t > .03 && t < .97) { const hx = c[0] + sx * t - o.x, hz = c[2] + sz * t - o.z, ry = c[1] + (tg[1] - c[1]) * t; if (ry > o.y0 - .05 && ry < o.y1 + .05) m = Math.min(m, Math.hypot(hx, hz) - (o.r + .06)); } }
+    }
+    return m;
+  }
+  function wallOk(tg, c) { try { const dx = c[0] - tg[0], dy = c[1] - tg[1], dz = c[2] - tg[2], L = Math.hypot(dx, dy, dz) || 1, h = root.__world.cast(tg, [dx / L, dy / L, dz / L], L); return !(h && h.t != null && h.t < L + .06); } catch (e) { return true; } }
+  const CANDS = (() => { const o = []; for (const a of [0, .32, -.32, .64, -.64, .96, -.96, 1.3, -1.3, 1.7, -1.7, 2.2, -2.2, Math.PI]) for (const r of [1, 1.3, 1.65, 2.1]) for (const h of [0, .16, .34]) o.push({ a, r, h, c: Math.abs(a) * .9 + (r - 1) * 1.1 + h * 2.2 }); return o.sort((p, q) => p.c - q.c); })();
+  function cleanShot(tg, pos, u, keep) {
+    const obs = obstacles(tg[0], tg[2], 12 * u + 3), base = Math.atan2(pos[0] - tg[0], pos[2] - tg[2]), rad = Math.hypot(pos[0] - tg[0], pos[2] - tg[2]) || u, minY = u * .12; let best = null, bm = -1e9;
+    for (const k of CANDS) {
+      const ang = base + k.a, r = rad * k.r; let c = [tg[0] + Math.sin(ang) * r, pos[1] + k.h * u, tg[2] + Math.cos(ang) * r];
+      const g = G.gh(c[0], c[2]); if (isFinite(g) && c[1] < g + minY) c[1] = g + minY;
+      let m = shotMargin(c, tg, obs, keep); if (m >= 0 && !wallOk(tg, c)) m = -.5 - k.c * .01;
+      if (m >= 0) return c; if (m > bm) { bm = m; best = c; }
+    }
+    return best || pos;
+  }
+  let shotArgs = null, reCut = 0;
   function setShot(kind, a) {
-    const p = ACT.player; if (!a || !p) return cineOff(); lastKind = kind;
-    const N = bodyU(a), P = bodyU(p), dx = a.x - p.x, dz = a.z - p.z, D = Math.hypot(dx, dz) || 1, d = [dx / D, dz / D], r = [d[1], -d[0]], u = N.u, gy = P.g, ga = N.g;
+    const p = ACT.player; if (!a || !p) return cineOff(); lastKind = kind; shotArgs = [kind, a];
+    const N = bodyU(a), P = bodyU(p), dx = a.x - p.x, dz = a.z - p.z, D = Math.hypot(dx, dz) || 1, d = [dx / D, dz / D], r = [d[1], -d[0]], u = Math.max(N.u, P.u * .9);
     let pos, tg, fov;
     if (kind === 1) { pos = [a.x - d[0] * u * 1.0 + r[0] * u * .2, N.hy - u * .03, a.z - d[1] * u * 1.0 + r[1] * u * .2]; tg = [a.x - r[0] * u * .02, N.hy - u * .06, a.z - r[1] * u * .02]; fov = .5; }                           // close-up on the speaker
-    else if (kind === 2) { pos = [a.x + d[0] * u * .55 - r[0] * u * .34, N.hy + u * .02, a.z + d[1] * u * .55 - r[1] * u * .34]; tg = [p.x + r[0] * u * .13, P.hy - u * .05, p.z + r[1] * u * .13]; fov = .56; }                  // reverse: from behind them, to you
-    else { pos = [p.x - d[0] * u * .5 + r[0] * u * .34, P.hy + u * .05, p.z - d[1] * u * .5 + r[1] * u * .34]; tg = [a.x - r[0] * u * .13, N.hy - u * .07, a.z - r[1] * u * .13]; fov = .6; }                                  // over your shoulder
-    pos = clampCam(tg, clearOfBodies(tg, pos, u, [a, p]), u * .12);
-    const k = .06; dShot = { p0: pos.slice(), t0: tg.slice(), p1: [pos[0] + (tg[0] - pos[0]) * k, pos[1] + (tg[1] - pos[1]) * k, pos[2] + (tg[2] - pos[2]) * k], t: 0, fov, dur: 9, r, u };
+    else if (kind === 2) { pos = [a.x + d[0] * u * .75 - r[0] * u * .38, N.hy + u * .02, a.z + d[1] * u * .75 - r[1] * u * .38]; tg = [p.x + r[0] * u * .13, P.hy - u * .05, p.z + r[1] * u * .13]; fov = .56; }                  // reverse: from behind them, to you
+    else { pos = [p.x - d[0] * u * .62 + r[0] * u * .42, P.hy + u * .05, p.z - d[1] * u * .62 + r[1] * u * .42]; tg = [a.x - r[0] * u * .13, N.hy - u * .07, a.z - r[1] * u * .13]; fov = .6; }                                  // over your shoulder
+    pos = clampCam(tg, cleanShot(tg, pos, u, [a, p]), u * .12);
+    const k = .05; dShot = { p0: pos.slice(), t0: tg.slice(), p1: [pos[0] + (tg[0] - pos[0]) * k, pos[1] + (tg[1] - pos[1]) * k, pos[2] + (tg[2] - pos[2]) * k], t: 0, fov, dur: 9, r, u, keep: [a, p] };
     cineOn(pos, tg, fov);
   }
-  function dialogueCamera(charId) { const a = typeof charId === 'string' ? speakerActor(charId) : charId; dActor = a; dN = 0; if (a) { a.onPose = a.onPose || (S.steps && S.steps.sense); } setShot(0, a); }
-  function dlgCamTick(dt) {                                       // a slow push-in and the faintest hand-held drift
-    if (!dShot || !CINE.on || !S.fsm.is('dialogue')) return; dShot.t = Math.min(dShot.dur, dShot.t + dt); const k = ease(dShot.t / dShot.dur), w = performance.now() * .001, sw = Math.sin(w * .7) * .004 * dShot.u, sh = Math.sin(w * .9 + 1) * .0025 * dShot.u;
+  function dialogueCamera(charId) { const a = typeof charId === 'string' ? speakerActor(charId) : charId; dActor = a; root.__dlgFace = a || null; dN = 0; if (a) { a.onPose = a.onPose || (S.steps && S.steps.sense); } setShot(0, a); }
+  function dlgCamTick(dt) {                                       // a slow push-in and the faintest hand-held drift; and a watch that nobody (or nothing) has walked into the lens or in front of it
+    if (!dShot || !CINE.on || !S.fsm.is('dialogue')) return; dShot.t = Math.min(dShot.dur, dShot.t + dt); const k = ease(dShot.t / dShot.dur), w = performance.now() * .001, sw = Math.sin(w * .7) * .003 * dShot.u, sh = Math.sin(w * .9 + 1) * .002 * dShot.u;
     CINE.pos = lerp3(dShot.p0, dShot.p1, k); CINE.pos = [CINE.pos[0] + dShot.r[0] * sw, CINE.pos[1] + sh, CINE.pos[2] + dShot.r[1] * sw]; CINE.target = dShot.t0; CINE.fov = dShot.fov * (1 - .04 * k);
+    if (shotArgs && (reCut -= dt) <= 0) { reCut = .12; try { const obs = obstacles(CINE.pos[0], CINE.pos[2], 7 * dShot.u + 2); if (shotMargin(CINE.pos, dShot.t0, obs, dShot.keep) < -.005) { reCut = .3; setShot(shotArgs[0], shotArgs[1]); } } catch (e) { } }
   }
   S.on('dialogue:start', e => {
     if (!S.fsm.is('dialogue')) { resumeState = S.fsm.is('cutscene') ? 'cutscene' : 'play'; S.fsm.set('dialogue'); } UI.dialogue.open();
@@ -134,8 +160,9 @@
     const mine = ++lineSeq; let shown = false;
     const speakFlag = on => { try { if (l.npc && S.crowd && S.crowd.setTalk) S.crowd.setTalk(l.npc, on); else { ACT.talking(l.speaker.id, on); const sa = ACT.npcs[l.speaker.id]; if (sa) sa.speakOn = on; } } catch (e) { } };
     const showNow = info => { if (shown || mine !== lineSeq || S.dialogue.cur == null) return; shown = true; UI.dialogue.show(l, info); speakFlag(true);
-      const secs = (info && info.dur) || (String(l.text || '').length * .055 + .4); setTimeout(() => { if (mine === lineSeq) speakFlag(false); }, secs * 1000 + 350); };         // the talk gesture and nodding last only while the line is spoken; then they stand and listen
-    let spoke = false; if (S.voice) { try { spoke = S.voice.speak(l.speaker.id, l.ja, l.voice, showNow); } catch (e) { } }
+      const secs = (info && info.dur) || (String(l.text || '').length * .055 + .4); setTimeout(() => { if (mine === lineSeq) speakFlag(false); }, secs * 1000 + 1200); };         // safety net only; the real end of the voice (below) stops the gesture at once
+    const endNow = () => { if (mine !== lineSeq) return; if (!shown) showNow(); speakFlag(false); };                    // the voice has finished: stop the talking gesture, stand and listen
+    let spoke = false; if (S.voice) { try { spoke = S.voice.speak(l.speaker.id, l.ja, l.voice, showNow, endNow); } catch (e) { } }
     if (!spoke) showNow(); else setTimeout(() => showNow(), 1200);                  // the subtitle starts with the voice; if a phone never reports the start, it still appears
     if (resumeState === 'play' && dActor) {
       dN++; const isMe = l.speaker.id === 'anchor', sa = isMe ? null : (speakerActor(l.speaker.id) || dActor), k = isMe ? 2 : (dN === 1 ? 0 : lastKind === 1 ? 0 : 1);

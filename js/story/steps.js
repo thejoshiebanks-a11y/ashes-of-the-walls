@@ -22,7 +22,6 @@
   /* the hook; install with ST.attach(actor) (or let crowd_fx call ST.sense for civilians) */
   ST.sense = function (a, M, mm) {
     if (!M || !M.W || !mm) return;
-    if (S.mouth) S.mouth.pose(a, M, mm);                                   // talking mouth (js/story/mouth.js)
     if (a._li === undefined) { a._li = M.id('Bip001 L Foot'); a._ri = M.id('Bip001 R Foot'); a._hi = M.id('Bip001 Head'); }
     if (a._li < 0 || a._ri < 0) return; ST.ok = true;
     const t = NOW(), gy = a.gy === undefined ? 0 : a.gy;

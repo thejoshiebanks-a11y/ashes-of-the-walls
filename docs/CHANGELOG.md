@@ -1,4 +1,10 @@
 # Changelog
+## 0.9.49 (on top of 0.9.48) - the talking mouth is back for everyone, relationships
+- **Mouth:** the mouth overlay was only drawn for people whose pose hook happened to be the old one, so the crowd and the new anime bodies never showed it. It is now drawn by the engine for anybody who is speaking, and only while their voice runs (street chats between people still move their mouths).
+- **Relationships (new, js/story/relations.js):** people remember you. One real conversation counts once per in-game day, consecutive days add a small bonus, and each stage also needs a minimum number of different days: acquaintance (2 days), friend (6 days), close friend (15 days). Toast on each step; the Journal lists your friends with progress and a hint. Saved with the game; also fed by the story's own bond changes.
+- **Locked on purpose:** romance, partners and a family are designed in but stay locked while your character is a child (they open only for an adult character, and never with a child). Today the story never ages the character, so they are not reachable yet.
+- **Limits:** not run on a phone; street-chat greetings do not change with friendship yet.
+
 ## 0.9.48 (on top of 0.9.47) - anime civilians only, varied repeats, silence while you choose, eyes on you, props put down and picked up
 - **No realistic civilians:** the two fuse bodies are gone from the game. Marta, Oswin, Hannes and your family anchor are now anime bodies from the character creator, and the crowd never uses a fuse body (nobody spawns until the anime bodies are loaded). Old saves keep working.
 - **Repeats look different:** the farmer, green-tunic man and monk may appear up to three times, and every repeat gets its own cloth colour, height, build and head size.

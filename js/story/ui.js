@@ -320,6 +320,10 @@
     b.append(h('h3', { text: 'Bonds' }));
     if (!bonds.length) b.append(h('p', { class: 'sv-empty', text: 'No bonds yet. They grow from what you say and do.' }));
     bonds.forEach(id => { const sp = S.speaker(id), v = S.state.bonds[id]; b.append(h('div', { class: 'sv-bond' }, h('span', { class: 'sv-seal', style: { '--who': sp.color }, text: sp.mono }), h('span', { class: 'sv-bond-n', text: sp.name }), h('span', { class: 'sv-pips', role: 'img', 'aria-label': 'Bond ' + v }, Array.from({ length: 6 }, (_, i) => h('i', { class: i < v ? 'on' : '' }))))); });
+    const rl = S.rel ? S.rel.list() : [];                                  // people of the district who know you: earned over days
+    if (rl.length) { b.append(h('h3', { text: 'Friends' })); rl.forEach(e => b.append(h('div', { class: 'sv-bond' }, h('span', { class: 'sv-seal', style: { '--who': '#c9a45c' }, text: (e.name || '?')[0] }), h('span', { class: 'sv-bond-n', text: e.name }),
+      h('span', { class: 'sv-bond-s', text: S.rel.stageLabel(e) + ' · ' + Math.round(S.rel.progress(e) * 100) + '%' }), h('small', { class: 'sv-bond-h', text: S.rel.nextHint(e) })))); }
+    else b.append(h('p', { class: 'sv-empty', text: 'Talk to the people of the district, a little each day, and some will become friends.' }));
     s.querySelector('.sv-back').onclick = onBack; UI.show('journal');
   };
   UI.saves = function (mode, slots, onPick, onBack) {      // mode: 'save' | 'load'

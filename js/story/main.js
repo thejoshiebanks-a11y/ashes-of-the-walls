@@ -186,6 +186,7 @@
   const allQuiet = () => { try { for (const id of [...Object.keys(ACT.npcs), 'anchor']) { ACT.talking(id, false); const sa = id === 'anchor' ? ACT.anchor : ACT.npcs[id]; if (sa) sa.speakOn = false; } if (S.crowd && S.crowd.setTalk && lastChatNpc) S.crowd.setTalk(lastChatNpc, false); const d = S.dialogue.cur && S.dialogue.cur.dyn; if (d && d.npc && S.crowd && S.crowd.setTalk) S.crowd.setTalk(d.npc, false); } catch (e) { } };
   UI.dialogue.onChoices = allQuiet;
   S.on('dialogue:choice', () => { AU.select(); allQuiet(); });
+  S.on('rel:stage', d => { if (mode === 'story') UI.toast(d.stage === 1 ? d.name + ' knows you now' : d.name + ' is now your ' + d.label.toLowerCase()); autosaveSoon(); });
   S.on('dialogue:end', () => {
     if (S.voice) S.voice.stop();
     const dyn = S.dialogue.cur && S.dialogue.cur.dyn;

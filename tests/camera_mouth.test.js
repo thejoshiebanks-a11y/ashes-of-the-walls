@@ -76,7 +76,7 @@ const person = (x, z, h) => ({ x, z, scale: 1, _hy: h * .93, hidden: false });
   const g = src('js/game.js');
   ok(/function computeMouth/.test(g) && /Face\(\\d\+\)_Mouth/.test(g) && /try\{computeMouth\(M,meta,bin\)\}/.test(g), 'models know where their mouth is');
   ok(/dl=window\.__dlgIdle,sp=dl\?0:/.test(g) && /__dlgFace/.test(g), 'the player stands (not walks on the spot) and turns to face the person during a conversation');
-  ok(/mouth\.js/.test(src('js/boot.js')) && /S\.mouth\.pose/.test(src('js/story/steps.js')) && /a\.faceIdx = k\.face/.test(src('js/story/teen.js')), 'mouth.js is loaded and hooked to every skinned person');
+  ok(/mouth\.js/.test(src('js/boot.js')) && /STORY\.mouth\.pose/.test(src('js/game.js')) && /a\.faceIdx = k\.face/.test(src('js/story/teen.js')), 'mouth.js is loaded and hooked to every skinned person');
   ok(/endNow/.test(main) && /S\.voice\.speak\(l\.speaker\.id, l\.ja, l\.voice, showNow, endNow\)/.test(main), 'the talking gesture ends when the voice ends');
 }
 function finish() { console.log(fails ? 'camera_mouth: ' + fails + ' FAILED' : 'camera_mouth: all passed'); process.exit(fails ? 1 : 0); }

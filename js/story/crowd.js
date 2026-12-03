@@ -237,12 +237,20 @@
   }
   function pickUp(n) { if (n._gp) { FX.release(n._gp); n._gp = null; } if (n._cname) { const c = n._cname; n._cname = null; setCarry(n, c); } }
   function doStep(n, t, dt) {
-    if (!t.on) { t.on = 1; t.T = 0; n.v = 0; n.path = null; if (t.get) setCarry(n, t.get); if (t.drop) putDown(n); }
+    if (!t.on) { t.on = 1; t.T = 0; n.v = 0; n.path = null; if (t.get) setCarry(n, t.get); t.ph = (t.drop && n.carry && n.actor && !n._gp) ? 'down' : 0; t.pT = 0; }
     setState(n, t.s || 'working'); n.v = Math.max(0, n.v - 8 * dt); faceTo(n, t.face, dt);
+    /* putting a thing down / picking it up is played, not teleported: they bend with the real pick-up clip and the load leaves (or joins) the hand at the bottom of the bend */
+    if (t.ph === 'down' || t.ph === 'up') {
+      const pc = n.age === 'child' && clipInfo('N:kin_pickup') ? 'N:kin_pickup' : 'N:pick_up', L = Math.max(.5, clipLen(pc)), mid = L * .5;
+      n.clip = pc; n.once = true; n.rate = 1; n.ct = Math.min(t.pT, L); n.free = false; const was = t.pT; t.pT += dt;
+      if (was < mid && t.pT >= mid) { if (t.ph === 'down') putDown(n); else pickUp(n); }
+      if (t.pT >= L + .12) { if (t.ph === 'down') { t.ph = 0; t.T = 0; } else { t.ph = 0; t.drop = 0; n.free = false; if (t.fn) t.fn(n); if (t.put) setCarry(n, null); n.q.shift(); } }
+      return;
+    }
     const clip = t.listen ? (n.age === 'child' && clipInfo('N:kin_idle') ? 'N:kin_idle' : 'N:idle') : t.clip;      // while you are choosing your answer they stand and listen, they do not keep gesturing
     const ci = clipInfo(clip); n.clip = clip; n.rate = t.rate || 1; n.once = !!(ci && ci.loop === 0); n.ct = t.T; n.free = !!t.social; t.T += dt;
     if (t.shout && n.actor && n.d < 16 && (n.shoutT = (n.shoutT || rr(2, 8)) - dt) < 0) { n.shoutT = rr(14, 28); const s = D.lines.stall[Math.floor(R_() * D.lines.stall.length)], gs = D.occupations[n.occ].goods || ['goods']; say(n, s.replace('{goods}', gs[Math.floor(R_() * gs.length)])); }
-    if (t.T >= t.t) { n.free = false; if (t.fn) t.fn(n); if (t.put) setCarry(n, null); if (t.drop) pickUp(n); n.q.shift(); }
+    if (t.T >= t.t) { n.free = false; if (t.drop && (n._gp || n._cname)) { t.ph = 'up'; t.pT = 0; return; } if (t.fn) t.fn(n); if (t.put) setCarry(n, null); n.q.shift(); }
   }
   function sitStep(n, t, dt) {
     const s = t.seat, kid = n.age === 'child', enter = kid ? 'N:kin_sit_down' : 'N:sit_enter', exit = kid ? 'N:kin_stand_up' : 'N:sit_exit';
@@ -333,6 +341,7 @@
     const sv = save(), seen = sv.met[n.id] || 0, nm = nameOfPlayer(); sv.met[n.id] = seen + 1; sv.seen++;
     const text = seen > 0 && R_() < .8 ? pickR(D.lines.known).replace('{name}', nm) : (seen === 0 ? pickR(pers(n).hello) + ' I’m ' + n.first + ', ' + D.occupations[n.occ].label.toLowerCase() + '.' : lineFor(n));
     if (n.seat) { n.chat = { until: T + 6 }; } else facePlayer(n, 6); say(n, text, 4800); if (seen === 2 && S.addBond) S.addBond(n.id, 1); S.emit('crowd:talk', { id: n.id, count: seen + 1 }); } });
+  C.busy = n => !!(n && n.q && n.q[0] && n.q[0].ph === 'down');       // still bending to put their load down: they do not speak yet
   C.setTalk = (n, on) => { if (!n) return; const t = n.q && n.q[0]; if (t && t.s === 'interacting') t.listen = !on; if (n.actor) n.actor.speakOn = !!on; };      // speaking: the talk clip + nodding head; listening: idle
   C.byId = id => R.find(n => n.id === id) || null;
   C.endTalk = n => { if (!n) return; if (n.actor) n.actor.speakOn = false; if (n.q && n.q[0] && n.q[0].s === 'interacting') n.q[0].t = .25; if (n.chat) n.chat.until = 0; };    // the conversation is over: the person goes back to their day
@@ -355,21 +364,23 @@
    * Everything is picked from the person's seeded look number, so a person is the same person on every visit. A body that is not loaded falls back to a fuse body. */
   const DONOR = { npc_farmer: { g: 'm', ages: ['adult'] }, npc_tunic: { g: 'm', ages: ['adult'] }, npc_monk: { g: 'm', ages: ['adult', 'elder'] } };
   const hashU = (v, k) => (Math.imul((v ^ k) >>> 0, 2654435761) >>> 0) / 4294967296;
-  /* the three donor characters (the farmer, the man in the green tunic, the monk) keep their own painted clothes and cannot be recoloured, so each exists ONCE in the district; everybody else wears a creator
+  /* the three donor characters (the farmer, the man in the green tunic, the monk) keep their own painted clothes and cannot be recoloured, so each exists at most three times in the district and every repeat gets a different colour, height and build (DTINT/DVAR); everybody else wears a creator
      face/hair/outfit/colour combination, and no two people share the same combination (C.dedupe) */
-  const DLIM = { npc_farmer: 1, npc_tunic: 1, npc_monk: 1 };
+  const DLIM = { npc_farmer: 3, npc_tunic: 3, npc_monk: 3 };
+  /* every repeat of a donor gets its own variant: a different cloth colour (multiply tint), height, build and head size, so two farmers never look alike */
+  const DTINT = [[1, 1, 1], [.72, .8, 1.02], [1.05, .78, .7], [.78, .98, .76], [1.02, .92, .66], [.86, .74, .98], [.66, .66, .72], [1.04, .84, .84]];
+  const DVAR = [{ s: 1, w: 1, h: 1 }, { s: 1.06, w: .94, h: .97 }, { s: .94, w: 1.1, h: 1.04 }, { s: 1.03, w: 1.16, h: 1 }, { s: .97, w: .9, h: 1.05 }];
   function donorKey(n) {
     if (n.occ === 'guard' || n.age === 'child' || n.g === 'f') return null; const u = hashU(n.look, 0x9e37), u2 = hashU(n.look, 0x85eb);
     if (n.age === 'elder') return u < .3 ? 'npc_monk' : null; if (u < .5) return null;
     const field = n.occ === 'farmer' || n.occ === 'labourer'; return field ? (u2 < .65 ? 'npc_farmer' : 'npc_tunic') : (u2 < .45 ? 'npc_tunic' : u2 < .8 ? 'npc_farmer' : 'npc_monk');
   }
-  function assignDonors(list) { const cnt = {}; for (const n of list || R) { let k = donorKey(n); if (k) { cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] > (DLIM[k] || 1)) k = null; } n._dk = k; } }
+  function assignDonors(list) { const cnt = {}; for (const n of list || R) { let k = donorKey(n); if (k) { cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] > (DLIM[k] || 1)) k = null; else n._dv = cnt[k] - 1; } n._dk = k; } }
   C.bodyFor = function (n) {
     const A = root.__actors, has = k => !!(A && A.has && A.has(k)), T = S.teen, cre = k => has(k) && T && T.apply && T.hairsFor;
-    const fuse = { key: n.g === 'f' ? 'fuse_woman' : 'fuse_man', kind: 'fuse' };       // only if the creator bodies could not load (the old civilians are no longer part of the town)
     const ck = n.g === 'f' ? 'girl' : 'boy'; if (n._dk === undefined) assignDonors();
     if (n._dk && has(n._dk)) return { key: n._dk, kind: 'donor' };
-    return cre(ck) ? { key: ck, kind: 'creator' } : fuse;
+    return cre(ck) ? { key: ck, kind: 'creator' } : null;       // the realistic fuse civilians are gone: until the anime bodies are loaded nobody is spawned
   };
   C.dedupe = function () {                                      // nobody looks exactly like anybody else: a repeated face+hair+colour+outfit combination is re-rolled
     const T = S.teen; if (!T || !T.hairsFor || !R.length) return 0; if (R[0]._dk === undefined) assignDonors(); const seen = new Set(); let ch = 0;
@@ -389,13 +400,13 @@
   };
   const AGE = { child: { w: .93, h: 1.05 }, adult: { w: 1.04, h: .95 }, elder: { w: .98, h: .95 } };
   function spawn(n) {
-    if (n.actor || n.inside || !bodiesReady) return; const B = C.bodyFor(n), key = B.key; if (!root.__actors.has(key)) return; const ACT = S.actors, Ds = S.destiny, ag = AGE[n.age] || AGE.adult, child = n.age === 'child';
+    if (n.actor || n.inside || !bodiesReady) return; const B = C.bodyFor(n); if (!B) return; const key = B.key; if (!root.__actors.has(key)) return; const ACT = S.actors, Ds = S.destiny, ag = AGE[n.age] || AGE.adult, child = n.age === 'child';
     const L = Ds.look(n.look); let top = L.top, bottom = L.bottom; if (n.occ === 'guard') { top = [.2, .27, .22]; bottom = [.26, .22, .17]; }
     const a = acquire(key, B.kind === 'creator' ? 'rig' : 'fuse');
     if (B.kind === 'fuse') { a.look = { skin: L.skin, hair: L.hair, top, bottom, shoes: L.shoes }; a.skipRe = BEARD; a.headScale = child ? 1.12 : 1; a.wide = child ? .94 : L.width; a.tintFn = null; }
-    else if (B.kind === 'donor') { a.look = null; a.skipRe = null; a.headScale = 1; a.wide = .96 + (L.width - 1) * .5; a.tintFn = null; }
+    else if (B.kind === 'donor') { const v = ((n._dv || 0) + (hashU(n.look, 0x51ed) * 8 | 0) * 0) % DVAR.length, dv = DVAR[(n._dv || 0) % DVAR.length], tc = DTINT[(n._dv || 0) === 0 ? 0 : (((n._dv || 0) * 3 + (hashU(n.look, 0x51ed) * 8 | 0)) % (DTINT.length - 1)) + 1]; a.look = null; a.skipRe = null; a.headScale = dv.h; a.wide = (.96 + (L.width - 1) * .5) * dv.w; a.tintFn = tc[0] === 1 && tc[1] === 1 ? null : (() => [tc[0], tc[1], tc[2], 0]); a._dvs = dv.s; }
     else { try { S.teen.apply(a, C.creatorLook(n, key), 0); } catch (e) { return acquireFail(a, key); } a.live = tier === 'high'; a.headScale = (a.headScale || 1) * ag.h; a.wide = (a.wide || 1) * ag.w; }
-    a.scale = ACT.scaleFor(ACT.bodyH(key), n.h * WS); n.body = key;
+    a.scale = ACT.scaleFor(ACT.bodyH(key), n.h * WS * (B.kind === 'donor' ? (a._dvs || 1) : 1)); n.body = key;
     a.an = null; a.hidden = false; a.x = n.x; a.z = n.z; a.yaw = n.yaw; a.gy = undefined; a.clipT = null; a.clipBlend = 0; a.fade = undefined; a.cr = n; a.cn = n; a.onPose = FX.onPose; a.forceClip = null; a.speed = 0; a.npcId = n.id; a.held = []; a.late = false; a.mat = null;
     n.actor = a; n.hh = null; syncHold(n);
   }

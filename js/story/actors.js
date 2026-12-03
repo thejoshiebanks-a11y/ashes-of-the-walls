@@ -45,21 +45,29 @@
   /* ---- spawning ---- */
   A.clearNpcs = () => { for (const id in A.npcs) root.__actors.remove(A.npcs[id].id); A.npcs = {}; if (A.anchor) { root.__actors.remove(A.anchor.id); A.anchor = null; } };
   A.clearAll = () => { if (S.crowd && S.crowd.stop) S.crowd.stop(); root.__actors.clear(false); A.npcs = {}; A.player = null; A.anchor = null; A.colossal = null; };
+  /* a townsperson built from the character creator's anime bodies (the old realistic civilians are gone): g 'f'|'m', age 'child'|'adult'|'elder', seed picks face/hair/outfit, meters = their height in town units */
+  const AGE = { child: { w: .93, h: 1.05 }, adult: { w: 1.04, h: .95 }, elder: { w: .98, h: .95 } };
+  A.creatorBody = function (o) {
+    const key = o.g === 'f' ? 'girl' : 'boy', C = S.crowd, T = S.teen, ag = AGE[o.age] || AGE.adult;
+    const a = root.__actors.add({ key, kind: 'rig', x: o.x || 0, z: o.z || 0, yaw: o.yaw || 0, scale: 1, npcId: o.id, walk: o.walk });
+    try { if (T && T.apply && C && C.creatorLook && root.__actors.has(key)) { T.apply(a, C.creatorLook({ g: o.g, age: o.age || 'adult', look: (o.seed | 0) >>> 0, occ: o.occ || '', h: o.meters }, key), 0); a.headScale = (a.headScale || 1) * ag.h; a.wide = (a.wide || 1) * ag.w; a.live = true; } } catch (e) { console.warn('[story] look failed', e); }
+    a.scale = A.scaleFor(bodyH(key), o.meters); return a;
+  };
   A.spawnNpc = function (id, x, z, yaw) {
-    const d = S.data.npcs[id]; if (!d || !root.__actors.has(d.model)) return null;
+    const d = S.data.npcs[id]; if (!d) return null;
+    if (d.kind === 'creator') { const a = A.creatorBody({ id, g: d.g, age: d.age, seed: d.seed, meters: d.height, x, z, yaw, walk: Math.min(1.1, 1.35 * 0.42 * d.height) }); if (a) A.npcs[id] = a; return a; }
+    if (!root.__actors.has(d.model)) return null;
     const a = root.__actors.add({ key: d.model, kind: d.kind, x, z, yaw: yaw || 0, scale: A.scaleFor(bodyH(d.model), d.height), look: d.look, headScale: d.head || 1, wide: d.width || 1, idle: d.idle, npcId: id, walk: d.walk || Math.min(1.1, 1.35 * 0.42 * d.height),
       skipRe: d.kind === 'fuse' ? null : undefined });
     A.npcs[id] = a; return a;
   };
   A.anchorParams = function (pl) {
-    const D = S.destiny, an = pl.anchor, adult = an.rel === 'parent', key = an.gender === 'm' ? 'fuse_man' : an.gender === 'f' ? 'fuse_woman' : (an.look % 2 ? 'fuse_man' : 'fuse_woman');
+    const D = S.destiny, an = pl.anchor, adult = an.rel === 'parent', key = an.gender === 'm' ? 'boy' : an.gender === 'f' ? 'girl' : (an.look % 2 ? 'boy' : 'girl');
     const look = D.look(an.look || 1), h = adult ? 1.66 + (look.height - 1) * 0.5 : 1.28 + (look.height - 1) * 0.6;
     return { key, meters: h * 0.4333, look, adult };   // real-world height shrunk to the town's people scale: the teen is 0.65 m and stands for a 1.5 m teenager
   };
   A.spawnAnchor = function (pl, x, z, yaw) {
-    const P = A.anchorParams(pl); if (!root.__actors.has(P.key)) return null;
-    const a = root.__actors.add({ key: P.key, kind: 'fuse', x, z, yaw: yaw || 0, scale: A.scaleFor(bodyH(P.key), P.meters), look: { skin: P.look.skin, hair: P.look.hair, top: P.look.top, bottom: P.look.bottom, shoes: P.look.shoes },
-      headScale: P.adult ? 1 : 1.1, wide: P.look.width, skipRe: P.adult && pl.anchor.gender === 'm' && (pl.anchor.look % 3 === 0) ? null : BEARD, npcId: 'anchor' });
+    const P = A.anchorParams(pl), an = pl.anchor; const a = A.creatorBody({ id: 'anchor', g: P.key === 'girl' ? 'f' : 'm', age: P.adult ? 'adult' : 'child', seed: (an.look || 1) * 2654435761, meters: P.meters, x, z, yaw }); if (!a) return null;
     A.anchor = a; return a;
   };
   A.spawnPlayer = function (pl, x, z, yaw, isPlayer) {

@@ -102,7 +102,7 @@
       const full = line.text || '';
       const showEnd = () => {
         more.classList.toggle('on', !line.choices);
-        if (!line.choices) return; plate.classList.add('choosing');
+        if (!line.choices) return; try { if (UI.dialogue.onChoices) UI.dialogue.onChoices(); } catch (e) { } plate.classList.add('choosing');
         line.choices.forEach((c, i) => box.appendChild(h('button', { type: 'button', class: 'sv-choice', onclick: () => S.dialogue.choose(i) }, psKey(i), h('span', { class: 'sv-ct', text: c.text }))));
         if (line.free) {                                           // a chat icon: tap it to type anything in your own words
           const inp = h('input', { type: 'text', class: 'sv-say-in', maxlength: '120', placeholder: 'Say something…', enterkeyhint: 'send', autocomplete: 'off', autocapitalize: 'sentences' });

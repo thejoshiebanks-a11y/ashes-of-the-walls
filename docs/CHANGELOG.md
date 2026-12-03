@@ -1,4 +1,13 @@
 # Changelog
+## 0.9.48 (on top of 0.9.47) - anime civilians only, varied repeats, silence while you choose, eyes on you, props put down and picked up
+- **No realistic civilians:** the two fuse bodies are gone from the game. Marta, Oswin, Hannes and your family anchor are now anime bodies from the character creator, and the crowd never uses a fuse body (nobody spawns until the anime bodies are loaded). Old saves keep working.
+- **Repeats look different:** the farmer, green-tunic man and monk may appear up to three times, and every repeat gets its own cloth colour, height, build and head size.
+- **Idle and silent while you answer:** nobody starts the talking gesture until their voice actually starts, and the moment your answers appear the person goes idle and their mouth shuts. In a conversation only the real voice moves the mouth.
+- **Eyes on you:** the person you talk to keeps turning body and head to you, even if you shift.
+- **Props:** a person carrying something now bends with the pick-up animation, the load leaves their hand at the bottom of the bend and is set on the ground, and the first words wait until they are done. When the talk ends they bend again and pick it up.
+- **Not done:** your own character does not speak. Your choices are English text with no Japanese lines, and the phone voice would cut the other person's reply, so it would slow the game. I left it out on purpose.
+- **Limits:** not run on a phone; the mouth is a flat overlay; voices are the phone's own.
+
 ## 0.9.47 (on top of 0.9.46) - talking mouths, a camera that can never enter a body, listening idle, child voices, no twins, door-to-door street life
 - **No gesturing after the line:** the talking gesture and head nod now stop at the real end of the voice (not an estimate), so the person stands and listens while you choose your answer.
 - **You stand still in a conversation:** the world is frozen during a talk, but your last speed was still stored, so your character kept walking on the spot. In a conversation his speed is now zero, he plays the idle pose, and he turns to face the person.

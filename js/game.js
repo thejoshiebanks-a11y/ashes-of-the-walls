@@ -256,6 +256,7 @@ function liveHead(a,M,dt){const ni=M.nkI===undefined?(M.nkI=M.id('Bip001 Neck'))
  h.tf=h.tf===undefined?(h.tilt||0):h.tf+((h.tilt||0)-h.tf)*Math.min(1,dt*14);tp-=.9*_clamp(h.tf-(h.phi||0),-1.2,1.2);   /* the stride's head bob is filtered out of the measurement: the head rides smoothly instead of chasing every step */
  if(a.lookCam&&E.camPos){const q=_wrap(Math.atan2(E.camPos[0]-a.x,E.camPos[2]-a.z)-a.yaw);if(Math.abs(q)<2.0){ty+=_clamp(q,-.8,.8)*.75*(1-Math.abs(q)/2.4);const dy_=E.camPos[1]-(a.gy||0)-(a.fly||0)-.3*(a.scale||.3);tp+=_clamp(-Math.atan2(dy_,Math.hypot(E.camPos[0]-a.x,E.camPos[2]-a.z)),-.2,.2)*.5}}
  if(a.lookYaw!==undefined)ty+=a.lookYaw;if(a.lookPitch!==undefined)tp+=a.lookPitch;
+ if(a.lookPt){const lx=a.lookPt[0]-a.x,lz=a.lookPt[2]-a.z,q=_wrap(Math.atan2(lx,lz)-a.yaw);ty+=_clamp(q,-1.05,1.05)*.95;tp+=_clamp(-Math.atan2(a.lookPt[1]-((a.gy||0)+(a.fly||0)+.88*(a.scale||.3)),Math.hypot(lx,lz)),-.35,.35)*.8}
  ty=_clamp(ty,-1.1,1.1);tp=_clamp(tp,-1.15,.55);tr=_clamp(tr,-.3,.3);
  const s=h.s;if(h.tilt!==undefined&&!h.sn){h.sn=1;s[2]=s[8]=tp}   /* first measured frame: pitch starts at its target (no nod up from zero) */
  _spr(s,0,ty,6.5,1,dt);_spr(s,2,tp,6.5,1,dt);_spr(s,4,tr,6.5,1,dt);   /* neck chain */

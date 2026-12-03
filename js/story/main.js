@@ -142,7 +142,16 @@
     cineOn(pos, tg, fov);
   }
   function dialogueCamera(charId) { const a = typeof charId === 'string' ? speakerActor(charId) : charId; dActor = a; root.__dlgFace = a || null; dN = 0; if (a) { a.onPose = a.onPose || (S.steps && S.steps.sense); } setShot(0, a); }
+  /* the person you are talking to turns body and head to you, and keeps doing so if you shift; the head looks at your head */
+  function gazeTick() {
+    try {
+      const pa = dActor, P = ACT.player; if (!pa || !P) return; pa._dlg = true; pa.lookPt = [P.x, (P.gy || 0) + (P._hy || .6 * (P.scale || 1)), P.z];
+      const n = lastChatNpc; if (n && n.actor === pa && n.q && n.q[0] && n.q[0].s === 'interacting') n.q[0].face = [P.x, P.z]; else if (!n || n.actor !== pa) pa.lookAt = [P.x, P.z];
+    } catch (e) { }
+  }
+  function gazeOff() { try { if (dActor) { dActor.lookPt = null; dActor._dlg = false; } } catch (e) { } }
   function dlgCamTick(dt) {                                       // a slow push-in and the faintest hand-held drift; and a watch that nobody (or nothing) has walked into the lens or in front of it
+    gazeTick();
     if (!dShot || !CINE.on || !S.fsm.is('dialogue')) return; dShot.t = Math.min(dShot.dur, dShot.t + dt); const k = ease(dShot.t / dShot.dur), w = performance.now() * .001, sw = Math.sin(w * .7) * .003 * dShot.u, sh = Math.sin(w * .9 + 1) * .002 * dShot.u;
     CINE.pos = lerp3(dShot.p0, dShot.p1, k); CINE.pos = [CINE.pos[0] + dShot.r[0] * sw, CINE.pos[1] + sh, CINE.pos[2] + dShot.r[1] * sw]; CINE.target = dShot.t0; CINE.fov = dShot.fov * (1 - .04 * k);
     if (shotArgs && (reCut -= dt) <= 0) { reCut = .12; try { const obs = obstacles(CINE.pos[0], CINE.pos[2], 7 * dShot.u + 2); if (shotMargin(CINE.pos, dShot.t0, obs, dShot.keep) < -.005) { reCut = .3; setShot(shotArgs[0], shotArgs[1]); } } catch (e) { } }
@@ -154,8 +163,12 @@
     if (resumeState === 'play' && dyn && dyn.npc && dyn.npc.actor) tryA(() => dialogueCamera(dyn.npc.actor), 'camera');
     else if (resumeState === 'play' && mode === 'story' && dlgNpc) tryA(() => dialogueCamera(dlgNpc), 'camera');
   });
-  S.on('dialogue:line', l => {
-    for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, l.speaker.id === id);
+  S.on('dialogue:line', l => {                                       // a person who is carrying something first puts it down; only then do they speak
+    const waitFor = l.npc || lastChatNpc, t0 = performance.now(), seq = lineSeq + 1; if (!(waitFor && S.crowd && S.crowd.busy && S.crowd.busy(waitFor))) return runLine(l);
+    UI.dialogue.prep(l); const w = () => { if (S.dialogue.cur == null || lineSeq + 1 !== seq) return; if (S.crowd.busy(waitFor) && performance.now() - t0 < 2500) return setTimeout(w, 60); runLine(l); }; setTimeout(w, 60);
+  });
+  function runLine(l) {
+    for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, false);      // nobody gestures until their voice actually starts (speakFlag)
     UI.dialogue.prep(l);                                             // name tab at once, old words gone
     const mine = ++lineSeq; let shown = false;
     const speakFlag = on => { try { if (l.npc && S.crowd && S.crowd.setTalk) S.crowd.setTalk(l.npc, on); else { ACT.talking(l.speaker.id, on); const sa = ACT.npcs[l.speaker.id]; if (sa) sa.speakOn = on; } } catch (e) { } };
@@ -168,12 +181,15 @@
       dN++; const isMe = l.speaker.id === 'anchor', sa = isMe ? null : (speakerActor(l.speaker.id) || dActor), k = isMe ? 2 : (dN === 1 ? 0 : lastKind === 1 ? 0 : 1);
       tryA(() => setShot(k, k === 2 ? dActor : (sa || dActor)), 'camera');
     }
-  });
-  S.on('dialogue:choice', () => AU.select());
+  }
+  /* the moment your answers are on screen the other person stops talking: body idle, mouth shut, until they speak again */
+  const allQuiet = () => { try { for (const id of [...Object.keys(ACT.npcs), 'anchor']) { ACT.talking(id, false); const sa = id === 'anchor' ? ACT.anchor : ACT.npcs[id]; if (sa) sa.speakOn = false; } if (S.crowd && S.crowd.setTalk && lastChatNpc) S.crowd.setTalk(lastChatNpc, false); const d = S.dialogue.cur && S.dialogue.cur.dyn; if (d && d.npc && S.crowd && S.crowd.setTalk) S.crowd.setTalk(d.npc, false); } catch (e) { } };
+  UI.dialogue.onChoices = allQuiet;
+  S.on('dialogue:choice', () => { AU.select(); allQuiet(); });
   S.on('dialogue:end', () => {
     if (S.voice) S.voice.stop();
     const dyn = S.dialogue.cur && S.dialogue.cur.dyn;
-    UI.dialogue.close(); for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, false); if (resumeState === 'play') { cineOff(); UI.letterbox(false); doc.body.classList.remove('sv-letterbox'); } dShot = null; dActor = null; dlgNpc = null;
+    gazeOff(); UI.dialogue.close(); for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, false); if (resumeState === 'play') { cineOff(); UI.letterbox(false); doc.body.classList.remove('sv-letterbox'); } dShot = null; dActor = null; dlgNpc = null;
     if (S.crowd && S.crowd.endTalk && lastChatNpc) { S.crowd.endTalk(lastChatNpc); lastChatNpc = null; }
     if (S.fsm.is('dialogue')) S.fsm.set(resumeState);
   });
@@ -203,7 +219,7 @@
   async function ensureModels(keys) { try { await ACT.ensure(keys); } catch (e) { console.warn('[story] models unavailable, using markers only', e); } }
   async function spawnCast() {
     const pl = S.state.player; ACT.clearAll(); root.__hudPortrait = pl && pl.body === 'teen' && pl.look ? (pl.portrait || 'assets/teen/ui/base_' + ((pl.look.base | 0) % 11) + '.webp') : null;   // the HUD face is a snapshot of the character the player made (old saves fall back to the base thumbnail)
-    const need = new Set(['fuse_man', 'fuse_woman', 'eren', 'armin', 'mikasa']); if (pl && pl.body === 'teen') { need.add('teen'); S.teen.want = [S.teen.keyFor(pl.look)]; } await ensureModels([...need]);
+    const need = new Set(['eren', 'armin', 'mikasa']); if (pl && pl.body === 'teen') { need.add('teen'); S.teen.want = [S.teen.keyFor(pl.look)]; } else if (pl && pl.body) need.add(pl.body);   /* an old save's own legacy body still loads, nobody else uses it */ await ensureModels([...need]); try { await S.teen.load(['boy', 'girl']); } catch (e) { console.warn('[story] anime bodies unavailable', e); }
     tryA(() => {
       const me = G.pos(); ACT.spawnPlayer(pl, me.x, me.z, root.__st.wyaw, true);
       const at = id => { const q = S.world.pos(pointById(id)); return q; }, face = (q, ref) => yawTo(q.x, q.z, ref.x, ref.z);
@@ -342,7 +358,7 @@
     cineOn, gh: (x, z) => G.gh(x, z),
     project: (x, y, z) => { const E = root.__E, m = E && E.vp; if (!m) return null; return { cx: m[0] * x + m[4] * y + m[8] * z + m[12], cy: m[1] * x + m[5] * y + m[9] * z + m[13], cw: m[3] * x + m[7] * y + m[11] * z + m[15] }; },
     ensure: () => ensureModels(['colossal2', 'colossal']),
-    ensureMenu: () => ensureModels(['jean', 'fuse_man', 'fuse_woman']),
+    ensureMenu: () => ensureModels(['jean']),
     gh2: (x, z) => G.gh(x, z),
     info: () => titleInfo,
     geo() {                                                 // the main gate: its passage has no collision, so rays can't measure it; these are its real measured bounds (front/back faces, roof)
@@ -507,7 +523,7 @@
     for (let i = 0; i < 400 && !G.ready(); i++) await sleep(150);
     if (!G.ready()) throw new Error('The game did not finish loading.');
     S.fsm.set('intro'); applyFsm();
-    ensureModels(['fuse_man', 'fuse_woman', 'colossal', 'teen']);   // warm the model cache in the background
+    ensureModels(['colossal', 'teen']);   // warm the model cache in the background
     await placeTitleShot(); document.documentElement.classList.remove('aow-boot'); await opening();          // the gate stays black until the first tap; the opening handles every fade after that
   }
   S.flow = { newGame: openCreator, openSaves: () => openSaves('load', true), latestKey: () => SV.latest(), readSave: k => SV.read(k), exportSaves, importSaves };

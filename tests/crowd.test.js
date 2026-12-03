@@ -52,7 +52,7 @@ for(let i=0;i<30*70;i++)C.update(dt); ok(rosterN.filter(n=>n.inside).length>rost
     ages[n.age].push(n.h*WSd/T.baseMeters()); }
   ok(!by.fuse_man&&!by.fuse_woman,'no fuse civilians when the creator bodies are loaded: '+JSON.stringify(by));
   ok(sig.size===ros.length,'every one of '+ros.length+' people is a different look ('+sig.size+')');
-  ok(['npc_farmer','npc_tunic','npc_monk'].every(k=>(by[k]||0)<=1),'each donor character exists only once in the district (no identical twins): '+JSON.stringify(by));
+  ok(['npc_farmer','npc_tunic','npc_monk'].every(k=>(by[k]||0)<=3),'each donor character appears at most three times: '+JSON.stringify(by));
   ok(Object.keys(by).length>=5,'at least five different bodies are in use');
   const mn=a=>Math.min(...a),mx=a=>Math.max(...a);
   ok(mn(ages.adult)>1.0&&mx(ages.adult)<1.32,'adults are 1.0-1.3 x the teen: '+mn(ages.adult).toFixed(2)+'-'+mx(ages.adult).toFixed(2)); ok(mx(ages.child)<.95&&mn(ages.child)>.6,'children are shorter than the teen: '+mn(ages.child).toFixed(2)+'-'+mx(ages.child).toFixed(2)); ok(mx(ages.elder)<1.2,'elders are not giants: '+mx(ages.elder).toFixed(2));

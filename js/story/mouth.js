@@ -21,7 +21,7 @@
   }
   const fromPool = () => { const l = ensure(); if (!l) return null; for (const o of live) if (!o.a) return o; if (live.length >= MO.max) return null; const o = { el: makeEl(), a: null, t: 0 }; l.appendChild(o.el); live.push(o); return o; };
   /* is this person talking right now? (the line being spoken to you, or a chat in the street / at a table) */
-  MO.speaking = a => !!(a.speakOn || (a.cr && a.cr.clip && /talk/.test(a.cr.clip) && a.cr.state !== 'sleeping'));
+  MO.speaking = a => !!(a.speakOn || (!a._dlg && a.cr && a.cr.clip && /talk/.test(a.cr.clip) && a.cr.state !== 'sleeping'));   // in a conversation with you only the real voice moves the mouth
   /* syllables: ~5 per second grouped into words and phrases, with breaths; each speaker has their own phase */
   MO.open = (a, t) => {
     const ph = a._mph === undefined ? (a._mph = Math.random() * 20) : a._mph, u = t + ph, TAU = 6.2832;

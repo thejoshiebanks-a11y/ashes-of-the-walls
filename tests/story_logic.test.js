@@ -62,7 +62,7 @@ for(const [qid,q] of Object.entries(S.data.quests)){ for(const o of q.objectives
 for(const p of S.data.world.points){ if(p.show) try{S.expr(p.show)}catch(e){ok(false,'show '+p.show)} for(const t of p.talk||[]){ ok(S.data.dialogue[t.conv],`point ${p.id} conv ${t.conv}`); try{S.expr(t.if)}catch(e){ok(false,'expr '+t.if)} } if(p.char!=='anchor') ok(S.data.characters[p.char],'point char '+p.char) }
 for(const z of S.data.world.zones) for(const fx of z.fx){ ok(ops.has(fx.op),'zone op'); if(fx.if) try{S.expr(fx.if)}catch(e){ok(false,'zone expr')} }
 for(const [id,n] of Object.entries(S.data.npcs)){ ok(S.data.characters[id],'npc has character '+id); ok(n.height>.5&&n.height<2,'npc height '+id) }
-const npcModels=J('../npc_models'); for(const [id,n] of Object.entries(S.data.npcs)) ok(npcModels[n.model],`npc ${id} model ${n.model} is packed`);
+const npcModels=J('../npc_models'); for(const [id,n] of Object.entries(S.data.npcs)) ok(n.kind==='creator'||npcModels[n.model],`npc ${id} model ${n.model} is packed`);
 
 /* ---- destiny ---- */
 let c={common:0,scholar:0,ackerman:0},N=100000; for(let i=1;i<=N;i++){c[D.roll(D.mulberry(i*7919)()*4294967296>>>0).bloodline]++}
@@ -76,7 +76,7 @@ const p1=D.pending(),p2=D.pending(); ok(p1.seed===p2.seed&&p1.bloodline===p2.blo
 const A=require(R+'/js/story/actors.js'); ok(Math.abs(A.scaleFor(1.8,1.3)-0.7222)<1e-3,'scaleFor'); ok(A.wearMul(2)<A.wearMul(0),'wear darkens');
 const pp=A.playerParams({look:{height:0,build:0,headW:0,headH:0,skin:1,hair:2,top:0,bottom:0,shoes:0},wear:1}), pq=A.playerParams({look:{height:1,build:1,headW:1,headH:1,skin:1,hair:2,top:0,bottom:0,shoes:0},wear:1});
 ok(pq.meters>pp.meters&&pq.width>pp.width&&pq.head>pp.head,'sliders change the body'); ok(pp.meters>1.1&&pq.meters<1.5,'child heights stay childlike: '+pp.meters.toFixed(2)+'-'+pq.meters.toFixed(2));
-const ap=(()=>{global.__actors={has:()=>true};return A.anchorParams({anchor:{gender:'f',rel:'parent',look:12,name:'Anja'}})})(); ok(ap.adult&&ap.meters>.6&&ap.meters<.8&&ap.key==='fuse_woman','adult anchor');
+const ap=(()=>{global.__actors={has:()=>true};return A.anchorParams({anchor:{gender:'f',rel:'parent',look:12,name:'Anja'}})})(); ok(ap.adult&&ap.meters>.6&&ap.meters<.8&&ap.key==='girl','adult anchor');
 
 /* ---- audio: every sound runs against a mock AudioContext without throwing ---- */
 const node=()=>new Proxy(function(){},{get:(t,k)=>k==='connect'?(x=>x):k==='gain'||k==='frequency'||k==='Q'||k==='detune'?{value:0,setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){},cancelScheduledValues(){}}:k==='buffer'?null:(()=>{}),set:()=>true,apply:()=>undefined});

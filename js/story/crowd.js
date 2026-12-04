@@ -247,7 +247,7 @@
       if (t.pT >= L + .12) { if (t.ph === 'down') { t.ph = 0; t.T = 0; } else { t.ph = 0; t.drop = 0; n.free = false; if (t.fn) t.fn(n); if (t.put) setCarry(n, null); n.q.shift(); } }
       return;
     }
-    const clip = t.listen ? (n.age === 'child' && clipInfo('N:kin_idle') ? 'N:kin_idle' : 'N:idle') : t.clip;      // while you are choosing your answer they stand and listen, they do not keep gesturing
+    const clip = t.over ? t.over : t.listen ? (n.age === 'child' && clipInfo('N:kin_idle') ? 'N:kin_idle' : 'N:idle') : t.clip;      // while you are choosing your answer they stand and listen, they do not keep gesturing
     const ci = clipInfo(clip); n.clip = clip; n.rate = t.rate || 1; n.once = !!(ci && ci.loop === 0); n.ct = t.T; n.free = !!t.social; t.T += dt;
     if (t.shout && n.actor && n.d < 16 && (n.shoutT = (n.shoutT || rr(2, 8)) - dt) < 0) { n.shoutT = rr(14, 28); const s = D.lines.stall[Math.floor(R_() * D.lines.stall.length)], gs = D.occupations[n.occ].goods || ['goods']; say(n, s.replace('{goods}', gs[Math.floor(R_() * gs.length)])); }
     if (t.T >= t.t) { n.free = false; if (t.drop && (n._gp || n._cname)) { t.ph = 'up'; t.pT = 0; return; } if (t.fn) t.fn(n); if (t.put) setCarry(n, null); n.q.shift(); }
@@ -336,13 +336,14 @@
   C.register({ id: 'trade', pri: 5, label: n => 'Browse ' + n.first + '’s wares', when: n => n.stall >= 0 && n.act === 'stall' && n.state !== 'reacting', run: n => {
     const goods = D.occupations[n.occ].goods, g = pickR(goods), sv = save(); sv.bought[g] = (sv.bought[g] || 0) + 1; facePlayer(n, 4); n.q.splice(1, 0, { k: 'do', clip: 'N:interact2', t: 2, s: 'interacting', face: [px, pz] });
     say(n, 'Take a look at the ' + g + '. ' + pickR(D.lines.occupation[n.occ] || D.lines.chat.any), 4200); S.emit('crowd:trade', { id: n.id, goods: g }); if (S.addBond) S.addBond(n.id, 0); } });
-  C.register({ id: 'talk', pri: 1, label: n => 'Talk to ' + n.first, when: n => n.state !== 'reacting', run: n => {
+  C.register({ id: 'talk', pri: 1, label: n => 'Talk to ' + n.first + (S.life && S.life.tag(n.id) ? ' · ' + S.life.tag(n.id) : ''), when: n => n.state !== 'reacting', run: n => {
     if (n.actor && S.chat && S.chat.open) { if (n.seat) { n.chat = { until: T + 40 }; } else { facePlayer(n, 900); n.q[0].drop = 1; } S.emit('crowd:talk', { id: n.id, count: 1 }); if (S.chat.open(n)) return; }          // a real conversation (js/story/chat.js); the old one-liner below is the fallback
     const sv = save(), seen = sv.met[n.id] || 0, nm = nameOfPlayer(); sv.met[n.id] = seen + 1; sv.seen++;
     const text = seen > 0 && R_() < .8 ? pickR(D.lines.known).replace('{name}', nm) : (seen === 0 ? pickR(pers(n).hello) + ' I’m ' + n.first + ', ' + D.occupations[n.occ].label.toLowerCase() + '.' : lineFor(n));
     if (n.seat) { n.chat = { until: T + 6 }; } else facePlayer(n, 6); say(n, text, 4800); if (seen === 2 && S.addBond) S.addBond(n.id, 1); S.emit('crowd:talk', { id: n.id, count: seen + 1 }); } });
   C.busy = n => !!(n && n.q && n.q[0] && n.q[0].ph === 'down');       // still bending to put their load down: they do not speak yet
-  C.setTalk = (n, on) => { if (!n) return; const t = n.q && n.q[0]; if (t && t.s === 'interacting') t.listen = !on; if (n.actor) n.actor.speakOn = !!on; };      // speaking: the talk clip + nodding head; listening: idle
+  C.act = (n, clip) => { const t = n && n.q && n.q[0]; if (t && t.s === 'interacting') t.over = (clip && clipInfo(clip)) ? clip : null; };      // a shared activity (sparring, a meal, a walk) plays its own clip until they speak again
+  C.setTalk = (n, on) => { if (!n) return; const t = n.q && n.q[0]; if (t && t.s === 'interacting') { t.listen = !on; if (on) t.over = null; } if (n.actor) n.actor.speakOn = !!on; };      // speaking: the talk clip + nodding head; listening: idle
   C.byId = id => R.find(n => n.id === id) || null;
   C.endTalk = n => { if (!n) return; if (n.actor) n.actor.speakOn = false; if (n.q && n.q[0] && n.q[0].s === 'interacting') n.q[0].t = .25; if (n.chat) n.chat.until = 0; };    // the conversation is over: the person goes back to their day
   C.talkTarget = function () {

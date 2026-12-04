@@ -27,7 +27,7 @@
       if (!node) return D.end();
       c.node = node; c.nodeId = 'dyn'; c.dyn.cur = node; c.visible = node.choices ? node.choices.map((ch, i) => ({ i, ch })) : null;
       S.emit('dialogue:line', { speaker: node.speaker, text: node.t, ja: node.ja || null, voice: node.voice || null, mood: node.mood || null, free: !!node.free,
-        choices: node.choices ? node.choices.map(x => ({ text: x.t })) : null, conv: c.id, dyn: true });
+        choices: node.choices ? node.choices.map(x => ({ text: x.t })) : null, conv: c.id, dyn: true, act: node.act || null, npc: node.npc || null });
     },
     say(text) { const c = D.cur; if (!c || !c.dyn || !c.dyn.say || !String(text || '').trim()) return; S.emit('dialogue:choice', { conv: c.id, node: 'dyn', text }); D._dyn(c.dyn.say(String(text).slice(0, 120))); },
     _resolve(next) {                       // "node" | "conv:other" | "conv:other.node"

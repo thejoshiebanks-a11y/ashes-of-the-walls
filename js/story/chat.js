@@ -51,17 +51,38 @@
     sv.met[n.id] = seen + 1; sv.seen++; m.talked++;
     const pers = D.greet[n.pers] ? n.pers : 'kind', sp = speakerOf(n), vo = voiceOf(n);
     const day = (S.state && S.state.day) || 1, bond = S.bond ? S.bond(n.id) : 0, ctx = { pers, day, bond, hour: hourNow() };
-    let mood = null, lastTopic = null, ended = false;
+    const LF = S.life, memG = LF ? LF.greeting(n) : null; if (LF) LF.talk(n);                      // what they remember of you; today's talk is counted
+    let mood = null, lastTopic = null, ended = false, queue = [], inMenu = false;
 
     const choicesFor = () => {                                          // three things you could ask now: unused topics, weighted by this person's character, plus a way out
       const used = m.topics, pool = Object.keys(D.topics).filter(t => !(DEEP[t] > (m.talked + bond + Math.min(2, seen)) && !used[t])).filter(t => !(t === 'where' && false));
       const pref = WEIGHT[pers] || [], score = t => (used[t] ? 3 : 0) + (pref.indexOf(t) >= 0 ? pref.indexOf(t) * .6 : 2.4) + Math.random() * 1.6 + (t === 'rumour' && day >= 2 ? -.8 : 0) + (t === 'where' ? .9 : 0);
-      const picks = pool.sort((a, b) => score(a) - score(b)).slice(0, 3);
+      const picks = pool.sort((a, b) => score(a) - score(b)).slice(0, LF ? 2 : 3);
       const out = picks.map(t => { const q = rnd(D.topics[t].ask); return { t: q[0], ja: q[1], topic: t }; });
+      if (LF) out.push({ t: 'Do something together…', social: true });
       out.push({ t: rnd(D.bye_player)[0], bye: true }); return out;
     };
     const node = (p, md, end) => ({ speaker: sp, t: p.en, ja: p.ja, mood: md || null, voice: vo, end: !!end, choices: end ? null : choicesFor(), free: !end, npc: n });
 
+    /* ---- life layer: things to do together (js/story/relations.js decides what is possible and what it does) ---- */
+    const NARR = S.speaker('narr'), nar = (txt, act) => ({ speaker: NARR, t: txt, ja: null, act: act || null, npc: n, choices: null, free: false, end: false });
+    const socialMenu = () => {
+      const e = LF.ensure(n), items = LF.menu(e), ch = items.map(x => ({ t: x.label + (x.ok ? '' : ' — ' + (x.why || 'Not yet')), act: x.kind, off: !x.ok }));
+      ch.push({ t: 'Never mind', back: true }); inMenu = true;
+      return { speaker: sp, t: e.status === 'married' ? 'Yes, love?' : LF.stageOf(e) >= 2 ? 'What shall we do?' : 'Oh? What did you have in mind?', ja: style(e.status === 'married' ? 'なあに？' : LF.stageOf(e) >= 2 ? 'どうしましょうか？' : 'あら、何かしら？', n), voice: vo, end: false, choices: ch, free: false, npc: n };
+    };
+    const giftMenu = () => {
+      const pk = LF.pack(), ch = Object.keys(pk).filter(k => pk[k] > 0).map(k => ({ t: LF.ITEMS[k].name + ' ×' + pk[k], gift: k })); ch.push({ t: 'Never mind', back: true });
+      return { speaker: sp, t: 'Oh?', ja: style('おや？', n), voice: vo, end: false, choices: ch, free: false, npc: n };
+    };
+    function doAct(kind, arg) {
+      const r = LF.perform(n, kind, arg); if (!r.ok) return node(pair([r.why || 'Not now.', 'また今度ね。'], n));
+      const seq = []; if (r.narr) seq.push(nar(r.narr, r.act));
+      if (kind === 'life') { const rp = reply(r.topic); rp.t = r.lead[0] + rp.t; rp.ja = style(r.lead[1], n) + rp.ja; rp.choices = null; rp.free = false; seq.push(rp); }
+      else if (r.say) seq.push({ speaker: sp, t: r.say.en, ja: style(r.say.ja, n), mood: r.mood, voice: vo, end: false, choices: null, free: false, npc: n });
+      if (r.cost >= 1) seq.push(nar(r.cost >= 2 ? 'Hours pass.' : 'Some time passes.', null));
+      inMenu = false; const first = seq.shift(); queue = seq; queue.push('menu'); return first;
+    }
     function reply(topic, sub) {
       const T = D.topics[topic]; if (!T) return deflect();
       const first = !m.topics[topic]; m.topics[topic] = (m.topics[topic] || 0) + 1; lastTopic = topic; m.turns++;
@@ -91,7 +112,7 @@
       if (id === 'farewell') return bye();
       if (['thanks', 'name', 'greet', 'love', 'insult'].includes(id)) {
         m.turns++; const p = rnd([a, b].filter(Boolean)); let en = p[0].replace('{me}', n.first), ja = p[1].replace('{me}', n.first);
-        if (id === 'insult' && S.addBond) S.addBond(n.id, -1);
+        if (id === 'insult') { if (S.addBond) S.addBond(n.id, -1); if (LF) LF.insult(n); }
         return node(pair([en, ja], n), id === 'insult' ? 'fear' : null);
       }
       if (id === 'where') { const t = String(text).toLowerCase(); return reply('where', /well/.test(t) ? 'well' : /shop|store/.test(t) ? 'shop' : 'market'); }
@@ -105,12 +126,21 @@
         const g = pair(rnd(D.greet[pers]), n); let out = g;
         if (seen > 0 && Math.random() < .7) out = join(g, { en: ' ', ja: '' }, pair(rnd(D.known), n));
         else if (Math.random() < .35) out = join(g, { en: ' ', ja: '' }, pair(rnd(D.tod[tod(ctx.hour)]), n));
+        if (memG) out = join(g, { en: ' ', ja: '' }, pair([memG.en, memG.ja], n));
         return node(out);
       },
       next(i) {
-        if (ended) return null; const c = this.cur; if (i == null) { return c && c.end ? null : node(pair(rnd(D.more), n)); }
+        if (ended) return null; const c = this.cur;
+        if (i == null && queue.length) { const q = queue.shift(); if (q === 'menu') return inMenu ? socialMenu() : node(pair(rnd(D.more), n)); return q; }
+        if (i == null) { return c && c.end ? null : node(pair(rnd(D.more), n)); }
         const ch = c && c.choices && c.choices[i]; if (!ch) return null;
         if (ch.bye) return bye();
+        if (ch.social) return socialMenu();
+        if (ch.back) { inMenu = false; return node(pair(rnd(D.more), n)); }
+        if (ch.off) return socialMenu();
+        if (ch.act === 'gift') return giftMenu();
+        if (ch.gift) return doAct('gift', ch.gift);
+        if (ch.act) return doAct(ch.act);
         if (ch.topic === 'where') return reply('where', ['market', 'well', 'shop'][(m.turns + i) % 3]);
         return reply(ch.topic);
       },

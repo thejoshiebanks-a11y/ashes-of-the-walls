@@ -50,6 +50,7 @@
     UI.btns = h('div', { class: 'sv-hudbtns', hidden: true },
       btn(h('span', { class: 'sv-ico sv-ico-pause' }), () => UI._cb('pause'), { 'aria-label': 'Menu', class: 'sv-hb sv-hb-pause' }),
       btn(h('span', { class: 'sv-ico sv-ico-book' }), () => UI._cb('journal'), { 'aria-label': 'Journal', class: 'sv-hb sv-hb-book' }),
+      btn(h('span', { class: 'sv-ico sv-ico-life' }), () => UI._cb('life'), { 'aria-label': 'Life and relationships (L)', class: 'sv-hb sv-hb-life' }),
       btn(h('span', { class: 'sv-ico sv-ico-map' }), () => UI._cb('map'), { 'aria-label': 'Map', class: 'sv-hb sv-hb-map' }));
     R.appendChild(UI.btns);
     UI.toastBox = h('div', { class: 'sv-toasts', 'aria-live': 'polite' }); R.appendChild(UI.toastBox);
@@ -320,9 +321,9 @@
     b.append(h('h3', { text: 'Bonds' }));
     if (!bonds.length) b.append(h('p', { class: 'sv-empty', text: 'No bonds yet. They grow from what you say and do.' }));
     bonds.forEach(id => { const sp = S.speaker(id), v = S.state.bonds[id]; b.append(h('div', { class: 'sv-bond' }, h('span', { class: 'sv-seal', style: { '--who': sp.color }, text: sp.mono }), h('span', { class: 'sv-bond-n', text: sp.name }), h('span', { class: 'sv-pips', role: 'img', 'aria-label': 'Bond ' + v }, Array.from({ length: 6 }, (_, i) => h('i', { class: i < v ? 'on' : '' }))))); });
-    const rl = S.rel ? S.rel.list() : [];                                  // people of the district who know you: earned over days
+    const rl = S.life ? S.life.list() : [];                                  // people of the district who know you: earned over days
     if (rl.length) { b.append(h('h3', { text: 'Friends' })); rl.forEach(e => b.append(h('div', { class: 'sv-bond' }, h('span', { class: 'sv-seal', style: { '--who': '#c9a45c' }, text: (e.name || '?')[0] }), h('span', { class: 'sv-bond-n', text: e.name }),
-      h('span', { class: 'sv-bond-s', text: S.rel.stageLabel(e) + ' · ' + Math.round(S.rel.progress(e) * 100) + '%' }), h('small', { class: 'sv-bond-h', text: S.rel.nextHint(e) })))); }
+      h('span', { class: 'sv-bond-s', text: S.life.stageLabel(e) + ' · ' + Math.round(S.life.progress(e) * 100) + '%' }), h('small', { class: 'sv-bond-h', text: S.life.nextHint(e) })))); }
     else b.append(h('p', { class: 'sv-empty', text: 'Talk to the people of the district, a little each day, and some will become friends.' }));
     s.querySelector('.sv-back').onclick = onBack; UI.show('journal');
   };

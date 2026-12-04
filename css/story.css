@@ -328,3 +328,8 @@ body.sv-letterbox .sv-choices { bottom: calc(var(--sv-safe-b) + 22vh); }
 .sv-sayrow[hidden] { display: none; }
 .sv-say-in { flex: 1; min-width: 0; min-height: 30px; padding: 3px 10px; font: 500 16px var(--sv-sans); color: #fff; background: rgba(8, 10, 14, .66); border: 0; border-bottom: 1px solid rgba(255, 255, 255, .7); border-radius: 0; outline: none; }
 .sv-say-go { min-width: 36px; min-height: 30px; color: #fff; background: rgba(8, 10, 14, .66); border: 0; border-left: 2px solid var(--who, #8c969e); font-size: 14px; }
+
+.sv-ico-life{position:relative;width:46%;height:42%;display:block}
+.sv-ico-life::before,.sv-ico-life::after{content:'';position:absolute;top:0;width:52%;height:78%;background:#fff;border-radius:50% 50% 0 0}
+.sv-ico-life::before{left:50%;transform:rotate(45deg);transform-origin:0 100%}
+.sv-ico-life::after{left:0;transform:rotate(-45deg);transform-origin:100% 100%}

@@ -171,7 +171,8 @@
     for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, false);      // nobody gestures until their voice actually starts (speakFlag)
     UI.dialogue.prep(l);                                             // name tab at once, old words gone
     const mine = ++lineSeq; let shown = false;
-    const speakFlag = on => { try { if (l.npc && S.crowd && S.crowd.setTalk) S.crowd.setTalk(l.npc, on); else { ACT.talking(l.speaker.id, on); const sa = ACT.npcs[l.speaker.id]; if (sa) sa.speakOn = on; } } catch (e) { } };
+    if (l.act && l.npc && S.crowd && S.crowd.act) { try { S.crowd.act(l.npc, l.act); } catch (e) { } } else if (l.npc && S.crowd && S.crowd.act && l.speaker.id === 'narr') { try { S.crowd.act(l.npc, null); } catch (e) { } }
+    const speakFlag = on => { try { if (l.speaker.id === 'narr') return; if (l.npc && S.crowd && S.crowd.setTalk) S.crowd.setTalk(l.npc, on); else { ACT.talking(l.speaker.id, on); const sa = ACT.npcs[l.speaker.id]; if (sa) sa.speakOn = on; } } catch (e) { } };
     const showNow = info => { if (shown || mine !== lineSeq || S.dialogue.cur == null) return; shown = true; UI.dialogue.show(l, info); speakFlag(true);
       const secs = (info && info.dur) || (String(l.text || '').length * .055 + .4); setTimeout(() => { if (mine === lineSeq) speakFlag(false); }, secs * 1000 + 1200); };         // safety net only; the real end of the voice (below) stops the gesture at once
     const endNow = () => { if (mine !== lineSeq) return; if (!shown) showNow(); speakFlag(false); };                    // the voice has finished: stop the talking gesture, stand and listen
@@ -186,6 +187,7 @@
   const allQuiet = () => { try { for (const id of [...Object.keys(ACT.npcs), 'anchor']) { ACT.talking(id, false); const sa = id === 'anchor' ? ACT.anchor : ACT.npcs[id]; if (sa) sa.speakOn = false; } if (S.crowd && S.crowd.setTalk && lastChatNpc) S.crowd.setTalk(lastChatNpc, false); const d = S.dialogue.cur && S.dialogue.cur.dyn; if (d && d.npc && S.crowd && S.crowd.setTalk) S.crowd.setTalk(d.npc, false); } catch (e) { } };
   UI.dialogue.onChoices = allQuiet;
   S.on('dialogue:choice', () => { AU.select(); allQuiet(); });
+  S.on('rel:status', d => { if (mode === 'story') UI.toast(d.status === 'dating' ? 'You and ' + d.name + ' are together' : d.status === 'engaged' ? 'You and ' + d.name + ' are engaged' : 'You married ' + d.name); });
   S.on('rel:stage', d => { if (mode === 'story') UI.toast(d.stage === 1 ? d.name + ' knows you now' : d.name + ' is now your ' + d.label.toLowerCase()); autosaveSoon(); });
   S.on('dialogue:end', () => {
     if (S.voice) S.voice.stop();
@@ -455,7 +457,7 @@
   function closeOverlay() { UI.hideAll(); S.map.close(); S.fsm.pop('play'); }
   function showPauseMenu() {
     const items = [{ text: 'Resume', run: closeOverlay }];
-    if (mode === 'story') items.push({ text: 'Map', run: openMapFromPause }, { text: 'Journal', run: () => UI.journal(showPauseMenu) }, { text: 'Save game', run: () => openSaves('save') }, { text: 'Load game', run: () => openSaves('load') });
+    if (mode === 'story') items.push({ text: 'Map', run: openMapFromPause }, { text: 'Journal', run: () => UI.journal(showPauseMenu) }, { text: 'Life & Relationships', hint: 'Friends, memories, bonds', run: () => { UI.hideAll(); S.lifeUI.open(showPauseMenu); } }, { text: 'Save game', run: () => openSaves('save') }, { text: 'Load game', run: () => openSaves('load') });
     items.push({ text: 'Options', run: () => UI.optionsPanel(showPauseMenu) }, { text: 'Credits', run: () => UI.credits(S.data.credits, showPauseMenu) });
     if (mode === 'story') items.push({ text: 'I\u2019m stuck', hint: 'Moves you next to your current objective', run: fastTravel });
     items.push({ text: 'Return to title', hint: mode === 'story' ? 'Your progress is autosaved' : '', run: async () => { await doSave('auto').catch(() => {}); S.fsm.stack.length = 0; showTitle(); } });
@@ -475,6 +477,7 @@
   }
   async function exportSaves() { try { const a = doc.createElement('a'); a.href = URL.createObjectURL(new Blob([await SV.exportAll()], { type: 'application/json' })); a.download = 'ashes-of-the-walls-saves.json'; a.click(); UI.toast('Backup downloaded'); } catch (e) { UI.toast('Export failed: ' + e.message); } }
   function importSaves() { const i = doc.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { const f = i.files[0]; if (!f) return; try { await SV.importAll(await f.text()); UI.toast('Saves imported'); } catch (e) { UI.toast('Import failed: ' + e.message); } }; i.click(); }
+  function openLife() { if (!S.fsm.is('play') || !S.lifeUI) return; S.fsm.push('journal'); UI.hideAll(); S.lifeUI.open(closeOverlay); }
   function openJournal() { if (!S.fsm.is('play')) return; S.fsm.push('journal'); UI.journal(closeOverlay); }
   S.map.source({ player: () => { const p = G.pos(); return { x: p.x, z: p.z }; }, data: () => {
     const me = G.pos(), t = S.quests.tracked(), pt = t && t.marker && pointById(t.marker), objs = [];
@@ -487,7 +490,7 @@
   function openMapFromPause() { mapFrom = 'menu'; UI.show('map'); S.map.open(); }
 
   UI.handlers = {
-    pause: openPause, journal: openJournal, map: openMap,
+    pause: openPause, journal: openJournal, life: openLife, map: openMap,
     closeMap: () => { S.map.close(); if (mapFrom === 'menu') showPauseMenu(); else closeOverlay(); },
     hover: () => AU.hover(), hoverBegin: () => AU.heartbeat(), locked: () => UI.toast('The training grounds open in Act 2.'),
     continue: () => { AU.select(); openSaves('load', true); },
@@ -509,6 +512,7 @@
       if ((e.code === 'KeyG' || e.code === 'Enter') && mode === 'story' && UI._near) startTalk(UI._near);
       else if (e.code === 'Escape' || e.code === 'KeyP') openPause();
       else if (e.code === 'KeyJ' && mode === 'story') openJournal();
+      else if (e.code === 'KeyL' && mode === 'story') openLife();
       else if (e.code === 'KeyM' && mode === 'story') openMap();
     } else if (st === 'paused' && e.code === 'Escape') { if (UI.current() === 'pause') closeOverlay(); else if (UI.current() === 'map') UI._cb('closeMap'); else showPauseMenu(); }
     else if (st === 'journal' && e.code === 'Escape') closeOverlay();

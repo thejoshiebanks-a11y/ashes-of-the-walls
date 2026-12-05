@@ -333,3 +333,18 @@ body.sv-letterbox .sv-choices { bottom: calc(var(--sv-safe-b) + 22vh); }
 .sv-ico-life::before,.sv-ico-life::after{content:'';position:absolute;top:0;width:52%;height:78%;background:#fff;border-radius:50% 50% 0 0}
 .sv-ico-life::before{left:50%;transform:rotate(45deg);transform-origin:0 100%}
 .sv-ico-life::after{left:0;transform:rotate(-45deg);transform-origin:100% 100%}
+
+/* ---- 0.9.51: the conversation box — a dark glass panel with a gold edge, the speaker's portrait, a gold name, a progress cue ---- */
+.sv-plate { width: min(760px, 74vw); padding: 1.2vh 2vh 1.4vh 1.6vh; background: linear-gradient(180deg, rgba(14, 20, 27, .88), rgba(8, 12, 17, .94)); border: 1px solid rgba(201, 164, 92, .75); border-radius: 10px; box-shadow: 0 10px 36px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .05);
+  display: grid; grid-template-columns: auto 1fr; column-gap: 1.6vh; align-items: start; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.sv-plate .sv-who { grid-column: 2; background: none; border: 0; padding: 0; margin: 0 0 .4vh; }
+.sv-plate .sv-seal { display: grid; grid-column: 1; grid-row: 1 / span 3; width: 9.4vh; height: 9.4vh; border: .35vh solid #c9a45c; color: #f6e7bf; background: radial-gradient(circle at 35% 30%, #2b3643, #10161c) center / cover no-repeat; font: 700 4.4vh var(--sv-serif); box-shadow: 0 .4vh 1.2vh #000b; }
+.sv-plate .sv-name { color: #e8c96f; font: 700 clamp(12px, 2.7vh, 16px) var(--sv-serif); letter-spacing: .14em; text-shadow: 0 1px 2px #000; }
+.sv-plate .sv-line, .sv-plate .sv-choices, .sv-plate .sv-sayrow { grid-column: 2; }
+.sv-plate .sv-line { font: 500 clamp(13px, 3.1vh, 18px)/1.4 var(--sv-serif); color: #f3ead2; }
+.sv-plate.narr, .sv-plate.prompt { display: block; padding: 1.2vh 2vh; }
+.sv-plate.narr .sv-line { text-align: center; }
+.sv-plate .sv-more { grid-column: 2; justify-self: end; color: #e8c96f; }
+.sv-plate .sv-choice { background: rgba(201, 164, 92, .08); border: 1px solid rgba(201, 164, 92, .55); border-left: 3px solid #c9a45c; border-radius: 6px; color: #f3ead2; }
+.sv-plate .sv-choice:hover, .sv-plate .sv-choice:focus-visible { background: rgba(201, 164, 92, .25); }
+@media (max-height: 430px) { .sv-plate .sv-seal { width: 8vh; height: 8vh; } }

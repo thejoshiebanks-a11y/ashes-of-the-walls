@@ -453,9 +453,18 @@
   }
 
   /* ================= pause / options / journal / saves / map ================= */
-  function openPause() { if (!S.fsm.is('play')) return; S.fsm.push('paused'); showPauseMenu(); }
-  function closeOverlay() { UI.hideAll(); S.map.close(); S.fsm.pop('play'); }
-  function showPauseMenu() {
+  function openPause() { openMenu(); }
+  function closeOverlay() { UI.hideAll(); S.map.close(); if (S.gmenu) S.gmenu.close(); S.fsm.pop('play'); }
+  /* the unified menu (js/story/gmenu.js): the world is frozen by the 'paused' state while it is open and resumes where it was */
+  function openMenu(tab) {
+    if (mode !== 'story' || !S.gmenu) { if (!S.fsm.is('play')) return; S.fsm.push('paused'); return legacyPauseMenu(); }
+    if (S.gmenu.isOpen()) { S.gmenu.go(tab || S.gmenu.tab()); return; }
+    if (!S.fsm.is('play')) return; S.fsm.push('paused'); UI.hideAll(); S.gmenu.open(tab);
+  }
+  S.sys = { resume: closeOverlay, save: () => { S.gmenu.hide(); openSaves('save'); }, load: () => { S.gmenu.hide(); openSaves('load'); }, stuck: fastTravel, credits: () => { S.gmenu.hide(); UI.credits(S.data.credits, showPauseMenu); },
+    title: async () => { await doSave('auto').catch(() => {}); S.gmenu.close(); S.fsm.stack.length = 0; showTitle(); } };
+  function showPauseMenu() { if (mode === 'story' && S.gmenu) { UI.hideAll(); S.gmenu.open('system'); return; } legacyPauseMenu(); }
+  function legacyPauseMenu() {
     const items = [{ text: 'Resume', run: closeOverlay }];
     if (mode === 'story') items.push({ text: 'Map', run: openMapFromPause }, { text: 'Journal', run: () => UI.journal(showPauseMenu) }, { text: 'Life & Relationships', hint: 'Friends, memories, bonds', run: () => { UI.hideAll(); S.lifeUI.open(showPauseMenu); } }, { text: 'Save game', run: () => openSaves('save') }, { text: 'Load game', run: () => openSaves('load') });
     items.push({ text: 'Options', run: () => UI.optionsPanel(showPauseMenu) }, { text: 'Credits', run: () => UI.credits(S.data.credits, showPauseMenu) });
@@ -468,7 +477,7 @@
     UI.saves(m, slots, async slot => {
       if (m === 'save') { try { await doSave(slot); UI.toast('Game saved'); } catch (e) { UI.toast('Save failed: ' + e.message); } openSaves('save'); }
       else { UI.hideAll(); S.fsm.stack.length = 0; if (!fromTitle) S.fsm.set('play'); else { await S.menu.leave(true); ACT.clearAll(); } await loadSlot(slot); }
-    }, fromTitle ? () => showTitle(true) : showPauseMenu);
+    }, fromTitle ? () => showTitle(true) : showPauseMenu);   // back from the saves list returns to the menu's System page
   }
   function fastTravel() {
     const t = S.quests.tracked(); if (!t || !t.marker) { UI.toast('Nothing to travel to yet.'); return; }
@@ -477,16 +486,16 @@
   }
   async function exportSaves() { try { const a = doc.createElement('a'); a.href = URL.createObjectURL(new Blob([await SV.exportAll()], { type: 'application/json' })); a.download = 'ashes-of-the-walls-saves.json'; a.click(); UI.toast('Backup downloaded'); } catch (e) { UI.toast('Export failed: ' + e.message); } }
   function importSaves() { const i = doc.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { const f = i.files[0]; if (!f) return; try { await SV.importAll(await f.text()); UI.toast('Saves imported'); } catch (e) { UI.toast('Import failed: ' + e.message); } }; i.click(); }
-  function openLife() { if (!S.fsm.is('play') || !S.lifeUI) return; S.fsm.push('journal'); UI.hideAll(); S.lifeUI.open(closeOverlay); }
-  function openJournal() { if (!S.fsm.is('play')) return; S.fsm.push('journal'); UI.journal(closeOverlay); }
+  function openLife() { openMenu('relationships'); }
+  function openJournal() { if (mode === 'story' && S.gmenu) return openMenu('missions'); if (!S.fsm.is('play')) return; S.fsm.push('journal'); UI.journal(closeOverlay); }
   S.map.source({ player: () => { const p = G.pos(); return { x: p.x, z: p.z }; }, data: () => {
     const me = G.pos(), t = S.quests.tracked(), pt = t && t.marker && pointById(t.marker), objs = [];
-    if (pt) { const q = S.world.pos(pt); objs.push({ x: q.x, z: q.z, name: nameOf(pt) }); }
+    for (const id of S.quests.active()) { const o = S.quests.current(id), p2 = o && o.marker && pointById(o.marker); if (p2) { const q = S.world.pos(p2); objs.push({ x: q.x, z: q.z, name: nameOf(p2), main: S.quests.def(id).kind === 'main' }); } }
     const npcs = []; for (const id in ACT.npcs) npcs.push({ x: ACT.npcs[id].x, z: ACT.npcs[id].z, name: (S.data.characters[id] || {}).name || id }); if (ACT.anchor) npcs.push({ x: ACT.anchor.x, z: ACT.anchor.z, name: S.speaker('anchor').name });
     return { player: { x: me.x, z: me.z, yaw: ACT.player ? ACT.player.yaw : root.__st.wyaw }, npcs, objectives: objs, objective: t ? S.fmt(t.text) : '' };
   } });
   let mapFrom = 'hud';
-  function openMap() { if (!S.fsm.is('play')) return; mapFrom = 'hud'; S.fsm.push('paused'); UI.show('map'); S.map.open(); }
+  function openMap() { if (mode === 'story' && S.gmenu) return openMenu('map'); if (!S.fsm.is('play')) return; mapFrom = 'hud'; S.fsm.push('paused'); UI.show('map'); S.map.open(); }
   function openMapFromPause() { mapFrom = 'menu'; UI.show('map'); S.map.open(); }
 
   UI.handlers = {
@@ -514,13 +523,15 @@
       else if (e.code === 'KeyJ' && mode === 'story') openJournal();
       else if (e.code === 'KeyL' && mode === 'story') openLife();
       else if (e.code === 'KeyM' && mode === 'story') openMap();
+      else if (e.code === 'KeyI' && mode === 'story') openMenu('inventory');
+      else if (e.code === 'KeyC' && mode === 'story') openMenu('character');
     } else if (st === 'paused' && e.code === 'Escape') { if (UI.current() === 'pause') closeOverlay(); else if (UI.current() === 'map') UI._cb('closeMap'); else showPauseMenu(); }
     else if (st === 'journal' && e.code === 'Escape') closeOverlay();
   });
 
   /* ================= boot ================= */
   async function boot() {
-    UI.mount(); S.map.build(UI); UI.fade.classList.add('on');
+    UI.mount(); S.map.build(UI); if (S.hud) S.hud.init(); if (UI.settings.hud === false) doc.body.classList.add('sv-hud-off'); root.__camSens = UI.settings.camSens || 1; UI.fade.classList.add('on');
     const names = ['config', 'characters', 'quests', 'dialogue', 'world', 'credits', 'npcs', 'dialogue_ja', 'chat'];
     const [config, characters, quests, dialogue, world, credits, npcs, dialogue_ja, chat] = await Promise.all(names.map(n => getJSON('data/story/' + n + '.json').catch(() => ({}))));
     S.data = { config, characters, quests, dialogue, world, credits, npcs, dialogue_ja, chat };

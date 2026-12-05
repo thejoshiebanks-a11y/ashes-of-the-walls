@@ -39,7 +39,7 @@ canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)re
  if(ptrs.size===1){
   if(st.mode==='orbit'&&(p.b===2||p.shift||e.shiftKey))pan(dx,dy);
   else if(st.mode==='orbit'){st.yaw-=dx*.0055;st.pitch=Math.min(1.5,Math.max(.03,st.pitch+dy*.0055))}
-  else{st.wyaw-=dx*.0042*(touch?1.3:1);st.wpitch=Math.min(1.4,Math.max(-1.4,st.wpitch-dy*.0042*(touch?1.3:1)))}
+  else{const cs=window.__camSens||1;st.wyaw-=dx*.0042*(touch?1.3:1)*cs;st.wpitch=Math.min(1.4,Math.max(-1.4,st.wpitch-dy*.0042*(touch?1.3:1)*cs))}
  }else if(ptrs.size===2&&st.mode==='orbit'){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const mid=[(a.x+b.x)/2,(a.y+b.y)/2];
   if(lastPinch)st.dist=Math.min(1500,Math.max(6,st.dist*lastPinch/d));lastPinch=d;if(lastMid)pan(mid[0]-lastMid[0],mid[1]-lastMid[1]);lastMid=mid}});
 function up(e){ptrs.delete(e.pointerId);lastPinch=0;lastMid=null}

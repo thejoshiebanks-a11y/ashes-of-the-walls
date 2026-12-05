@@ -21,7 +21,7 @@
   const fmtDate = t => { try { return new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return ''; } };
 
   /* ---------- settings ---------- */
-  UI.settings = { textSpeed: 'normal', shake: true };
+  UI.settings = { textSpeed: 'normal', shake: true, camSens: 1, hud: true };
   const SPEED = { slow: 24, normal: 48, fast: 110, instant: 0 };
   try { Object.assign(UI.settings, JSON.parse(root.localStorage.getItem('ashes_settings') || '{}')); } catch (e) {}
   UI.saveSettings = () => { try { root.localStorage.setItem('ashes_settings', JSON.stringify(UI.settings)); } catch (e) {} };
@@ -91,7 +91,8 @@
       const plate = UI.dlg.querySelector('.sv-plate'), sp = line.speaker, narr = sp.id === 'narr';
       plate.classList.toggle('narr', narr); plate.classList.toggle('prompt', !line.text); plate.classList.remove('choosing');
       plate.style.setProperty('--who', sp.color); plate.dataset.mood = line.mood || '';
-      UI.dlg.querySelector('.sv-seal').textContent = sp.mono || ''; UI.dlg.querySelector('.sv-name').textContent = sp.name;
+      const seal = UI.dlg.querySelector('.sv-seal'); let pic = ''; try { const pn = S.state.player && S.state.player.name; if (!narr) pic = (pn && sp.name === pn) ? (root.__hudPortrait || '') : ((S.life && S.life.all().find(e => e.pic && (e.name === sp.name || e.first === sp.name)) || {}).pic || ''); } catch (x) { }
+      seal.style.backgroundImage = pic ? 'url("' + pic + '")' : ''; seal.textContent = pic ? '' : (sp.mono || ''); plate.classList.toggle('pic', !!pic); UI.dlg.querySelector('.sv-name').textContent = sp.name;
       UI.dlg.querySelector('.sv-vis').textContent = ''; UI.dlg.querySelector('.sv-hid').textContent = line.text || '';
       UI.dlg.querySelector('.sv-choices').textContent = ''; const sr = UI.dlg.querySelector('.sv-sayrow'); sr.textContent = ''; sr.hidden = true;
       UI.dlg.querySelector('.sv-more').classList.remove('on'); if (typer) typer.finish(true); typer = null;

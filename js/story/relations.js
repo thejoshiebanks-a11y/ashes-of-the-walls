@@ -42,18 +42,20 @@
   };
   const DIM = ['fam', 'trust', 'resp', 'fr', 'aff'];
   L.DIMS = [['fam', 'Familiarity'], ['trust', 'Trust'], ['resp', 'Respect'], ['fr', 'Friendship'], ['aff', 'Affection']];
-  const STAGES = L.STAGES = [
-    { id: 'stranger', label: 'Stranger' },
-    { id: 'acquaintance', label: 'Acquaintance', fam: 15 },
-    { id: 'friend', label: 'Friend', fam: 30, trust: 25, fr: 35, days: 4 },
-    { id: 'close', label: 'Close friend', fam: 60, trust: 55, fr: 70, days: 10 }];
+  const STAGES = L.STAGES = [                       // score = familiarity + trust + respect + friendship (0..400)
+    { id: 'stranger', label: 'Stranger', score: 0 },
+    { id: 'acquaintance', label: 'Acquaintance', score: 25, fam: 15 },
+    { id: 'friend', label: 'Friend', score: 110, days: 4, trust: 25 },
+    { id: 'close', label: 'Close Friend', score: 220, days: 10, trust: 55 },
+    { id: 'best', label: 'Best Friend', score: 320, days: 20, trust: 75, fr: 75 }];
+  const ROM = L.ROM = ['Mutual Interest', 'Romantic Connection', 'Relationship', 'Marriage'];
   const STATUS = { none: '', dating: 'Dating', engaged: 'Engaged', married: 'Married' };
 
   /* ---------- state ---------- */
-  const st = () => { const s = S.state; return s.life = s.life || { day: 1, h: null, pack: { bread: 2, flower: 1, tea: 1 }, ppl: {}, log: [], fam: { kids: [], home: null } }; };
+  const st = () => { const s = S.state; return s.life = s.life || { day: 1, h: null, ppl: {}, log: [], fam: { kids: [], home: null } }; };
   L.day = () => st().day;
   L.adult = () => { const p = S.state && S.state.player; return !!(p && (p.age | 0) >= 18); };           // the story's characters start as children: this stays false until the story ages them
-  L.pack = () => st().pack;
+  L.pack = () => { const o = {}; (S.items ? S.items.gifts() : []).forEach(x => { o[x.id] = x.n; }); return o; };   // the bag is the real inventory (items.js); there is no daily pouch
   L.family = { ready: false, kids: () => st().fam.kids, household: () => st().fam.home };              // reserved for a future update; nothing reads or grows it yet
   L.get = id => st().ppl[id] || null;
   L.all = () => Object.keys(st().ppl).map(id => st().ppl[id]);
@@ -71,19 +73,24 @@
   };
   L.compatible = e => { const pl = S.state && S.state.player, g = pl && pl.gender, o = L.profile(e).orient; return o === 'any' || !g || g === 'x' || o === g; };
   L.romanceOpen = e => L.adult() && !!e && e.age === 'adult' && L.compatible(e);
-  L.stageOf = e => { let k = 0; if (!e) return 0; STAGES.forEach((s, i) => { if ((s.fam || 0) <= e.fam && (s.trust || 0) <= e.trust && (s.fr || 0) <= e.fr && (s.days || 0) <= e.days) k = i; }); return k; };
+  L.score = e => e ? Math.round(e.fam + e.trust + e.resp + e.fr) : 0;
+  L.stageOf = e => { let k = 0; if (!e) return 0; const sc = L.score(e); STAGES.forEach((s, i) => { if ((s.score || 0) <= sc && (s.fam || 0) <= e.fam && (s.trust || 0) <= e.trust && (s.fr || 0) <= e.fr && (s.days || 0) <= e.days) k = i; }); return k; };
+  /* the romance track is separate from friendship: -1 none yet, 0 Mutual Interest ... 3 Marriage. Only exists for an adult player and an adult, compatible person. */
+  L.romStage = e => { if (!e || !L.romanceOpen(e)) return -1; if (e.status === 'married') return 3; if (e.status === 'dating' || e.status === 'engaged') return 2; if (e.aff >= 45 && e.fr >= 55) return 1; if (e.aff >= 20) return 0; return -1; };
+  L.romLabel = e => { const k = L.romStage(e); return k < 0 ? '' : e.status === 'engaged' ? 'Relationship · Engaged' : ROM[k]; };
   L.stageLabel = e => (STATUS[e.status] ? STATUS[e.status] + ' · ' : '') + STAGES[L.stageOf(e)].label;
+  L.nextLevel = e => STAGES[L.stageOf(e) + 1] || null;
   L.tag = id => { const e = L.get(id); if (!e) return ''; const k = L.stageOf(e); return STATUS[e.status] || (k >= 2 ? STAGES[k].label : ''); };
-  L.progress = e => { const k = L.stageOf(e), nx = STAGES[k + 1]; if (!nx) return 1; let m = 1; for (const d of ['fam', 'trust', 'fr', 'days']) if (nx[d]) m = Math.min(m, (e[d] || 0) / nx[d]); return clamp(m, 0, 1); };
+  L.progress = e => { const k = L.stageOf(e), nx = STAGES[k + 1]; if (!nx) return 1; const lo = STAGES[k].score || 0; let m = clamp((L.score(e) - lo) / (nx.score - lo), 0, 1); for (const d of ['fam', 'trust', 'fr', 'days']) if (nx[d]) m = Math.min(m, (e[d] || 0) / nx[d]); return clamp(m, 0, 1); };
   L.nextHint = e => {
     const k = L.stageOf(e), nx = STAGES[k + 1]; if (!nx) return L.romanceOpen(e) ? 'Your bond is deep.' : (e.age === 'adult' && !L.adult() ? 'Deeper ties come later in life.' : '');
-    const need = []; if (nx.days && e.days < nx.days) need.push((nx.days - e.days) + ' more day' + (nx.days - e.days > 1 ? 's' : '') + ' together'); if (nx.fr && e.fr < nx.fr) need.push('more shared moments'); if (nx.trust && e.trust < nx.trust) need.push('more trust');
+    const need = []; if (L.score(e) < nx.score) need.push('more time together'); if (nx.days && e.days < nx.days) need.push((nx.days - e.days) + ' more day' + (nx.days - e.days > 1 ? 's' : '') + ' together'); if (nx.fr && e.fr < nx.fr) need.push('more shared moments'); if (nx.trust && e.trust < nx.trust) need.push('more trust');
     return need.length ? 'Needs ' + need.join(', ') + '.' : 'Spend time together again.';
   };
   L.list = () => L.all().filter(e => e.fam > 0 || e.days > 0).sort((a, c) => ((c.status !== 'none') - (a.status !== 'none')) || (L.stageOf(c) - L.stageOf(a)) || (c.fam - a.fam));
 
   /* ---------- memory & mood ---------- */
-  const remember = (e, k, t) => { e.mem.push({ d: L.day(), k, t }); if (e.mem.length > 14) e.mem.shift(); };
+  const remember = (e, k, t) => { const m = { d: L.day(), k, t }; e.mem.push(m); if (e.mem.length > 14) e.mem.shift(); if (L.snap) try { L.snap(m); } catch (x) { } };   // L.snap (set by the menu layer) may attach a thumbnail of the moment
   const major = (e, t) => { const l = st().log; l.push({ d: L.day(), id: e.id, name: e.name, t }); if (l.length > 40) l.shift(); };
   const setMood = (e, m, days) => { e.mood = m; e.until = L.day() + (days || 1); };
   L.moodNow = e => (e.until && L.day() > e.until ? 'calm' : e.mood);
@@ -91,11 +98,11 @@
 
   /* ---------- calendar ---------- */
   const rollDay = () => {
-    const s = st(); s.day++; const keys = Object.keys(ITEMS); const k = keys[(hash('d' + s.day) % keys.length)]; s.pack[k] = Math.min(4, (s.pack[k] || 0) + 1);   // something small gathered each day
+    const s = st(); s.day++;
     for (const e of L.all()) {
       if (e.until && s.day > e.until) { e.mood = 'calm'; e.until = 0; }
       const gone = s.day - (e.last || s.day), k2 = L.stageOf(e);
-      if (gone >= 5 && k2 >= 1) { e.fr = Math.max([0, 0, 29, 60][k2] || 0, e.fr - 1); if (k2 >= 2 && e.mood === 'calm') setMood(e, 'sad', 2); }
+      if (gone >= 5 && k2 >= 1) { e.fr = Math.max([0, 0, 29, 60, 70][k2] || 0, e.fr - 1); if (k2 >= 2 && e.mood === 'calm') setMood(e, 'sad', 2); }
       if (gone >= 4 && e.status === 'dating') e.aff = Math.max(40, e.aff - .5);
     }
     S.emit('life:day', s.day);
@@ -120,7 +127,7 @@
     if ((kind === 'date') && e.status === 'none') return { ok: false, hide: true };
     if (kind === 'propose' && e.status !== 'dating') return { ok: false, hide: true };
     if (kind === 'marry' && e.status !== 'engaged') return { ok: false, hide: true };
-    if (kind === 'gift') return Object.keys(st().pack).some(k => st().pack[k] > 0) ? { ok: true } : { ok: false, why: 'You have nothing to give today.' };
+    if (kind === 'gift') return L.pack() && Object.keys(L.pack()).length ? { ok: true } : { ok: false, why: 'You have nothing to give. Earn or be given something first.' };
     if (e.acts[kind] === L.day() && kind !== 'talk') return { ok: false, hide: true, done: true };
     for (const d of Object.keys(A.need || {})) if (e[d] < A.need[d]) return { ok: false, hide: !A.romance, why: 'Not yet.' };
     if (A.hours && (hourNow() < A.hours[0] || hourNow() >= A.hours[1])) return { ok: false, why: 'Not at this hour.' };
@@ -185,7 +192,7 @@
     const narr = k => (NARR[k] || '').replace('{n}', nm).replace('{place}', placeName());
     e.acts[kind] = d; e.n[kind] = (e.n[kind] || 0) + 1; touch(e);
     if (kind === 'gift') {
-      const p = st().pack; if (!p[arg]) return { ok: false, why: 'You don’t have that.' }; p[arg]--; const it = ITEMS[arg];
+      if (!S.items || !S.items.has(arg)) return { ok: false, why: 'You don’t have that.' }; S.items.remove(arg, 1); const it = ITEMS[arg];
       const lvl = P.likes.indexOf(arg) >= 0 ? 'love' : P.bad.indexOf(arg) >= 0 ? 'bad' : 'fine'; const key = (e.gifts = e.gifts || {}); key[arg] = (key[arg] || 0) + 1; const dim = Math.max(.35, 1 - (key[arg] - 1) * .3);
       const f = lvl === 'love' ? 1.6 : lvl === 'bad' ? -.8 : .6; e.fam = clamp(e.fam + 2 * dim, 0, 100); e.trust = clamp(e.trust + 2.5 * f * dim, 0, 100); e.fr = clamp(e.fr + 3 * f * dim, 0, 100);
       if (L.romanceOpen(e) && e.fr >= 55) e.aff = clamp(e.aff + (arg === 'flower' ? 4 : 2) * f * dim * (e.status !== 'none' ? 1.4 : 1), 0, 100);
@@ -216,6 +223,20 @@
     }
     res.say = say ? { en: say[0], ja: say[1] } : null; res.cost = A.cost; if (A.cost) L.advance(A.cost); stageCheck(e, was);
     return res;
+  };
+  /* ---------- people only hand over what they really have: goods of their own trade ---------- */
+  const GOODS = L.GOODS = { merchant: ['bread', 'tea', 'trinket'], shopkeeper: ['trinket', 'whetstone', 'book'], farmer: ['flower'], craftsman: ['whetstone', 'trinket'], housekeeper: ['bread', 'tea'], child: ['flower'], elder: ['book', 'tea'], guard: ['whetstone'] };
+  const GIVE_SAY = { bread: ['I baked too many. Take a loaf.', '焼きすぎちゃった。一つ持っていって。'], tea: ['Here, a few leaves. For a quiet evening.', 'はい、お茶っ葉。静かな夜にどうぞ。'], flower: ['I picked these. They made me think of you.', '摘んできたの。あなたを思い出して。'], trinket: ['Something I made. It’s yours.', '自分で作ったんだ。あなたにあげる。'], book: ['I’ve read it twice. You should have it.', '二度読んだよ。君に持っていてほしい。'], whetstone: ['Keep your edge sharp. Take this.', '刃は研いでおけ。これを持っていけ。'] };
+  /* a person can offer something only if (1) their trade really supplies it, (2) they are at least a Friend, (3) they are not upset, (4) a few days passed since their last gift. Returns the offer without changing anything. */
+  L.canGive = n => {
+    const e = L.get(n.id); if (!e || !e.occ || !GOODS[e.occ] || L.stageOf(e) < 2 || L.moodNow(e) === 'irritated') return null;
+    if (e.gaveAt && L.day() - e.gaveAt < 4) return null; const g = GOODS[e.occ], likes = L.profile(e).likes;
+    return g.find(x => likes.indexOf(x) >= 0) || g[hash(e.id + L.day()) % g.length];
+  };
+  L.give = n => {                                                                                         // hand the item over for real (into the bag)
+    const id = L.canGive(n); if (!id || !S.items) return null; const e = L.get(n.id);
+    e.gaveAt = L.day(); S.items.add(id, 1, 'gift:' + e.id); remember(e, 'given', e.first + ' gave you ' + ITEMS[id].name.toLowerCase());
+    S.emit('item:got', { items: { [id]: 1 }, from: e.name }); return { id, item: ITEMS[id], say: { en: GIVE_SAY[id][0], ja: GIVE_SAY[id][1] } };
   };
   /* what they say when you walk up again — built from what they remember. returns { en, ja } or null */
   L.greeting = n => {

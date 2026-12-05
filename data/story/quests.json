@@ -16,13 +16,19 @@
     "id": "bread",
     "text": "Get the bread from Marta in the Old Square",
     "marker": "marta",
-    "on": "talk:marta_bread"
+    "on": "talk:marta_bread",
+    "give": {
+     "bread": 1
+    }
    },
    {
     "id": "home",
     "text": "Bring the bread home to {anchor}",
     "marker": "anchor_home",
-    "on": "talk:anchor_dinner"
+    "on": "talk:anchor_dinner",
+    "take": {
+     "bread": 1
+    }
    }
   ],
   "onComplete": [
@@ -30,7 +36,11 @@
     "op": "day",
     "value": 2
    }
-  ]
+  ],
+  "reward": {
+   "coins": 10,
+   "xp": 40
+  }
  },
  "d2_gate": {
   "title": "Day 2: What the gate sees",
@@ -75,7 +85,14 @@
     "op": "day",
     "value": 3
    }
-  ]
+  ],
+  "reward": {
+   "coins": 15,
+   "xp": 50,
+   "items": {
+    "tea": 1
+   }
+  }
  },
  "d3_last": {
   "title": "Day 3: The last good day",
@@ -114,7 +131,11 @@
     "op": "scene",
     "id": "breach"
    }
-  ]
+  ],
+  "reward": {
+   "coins": 20,
+   "xp": 60
+  }
  },
  "dreamers": {
   "title": "Three dreamers",
@@ -134,7 +155,14 @@
     "op": "toast",
     "text": "Journal updated: Three dreamers"
    }
-  ]
+  ],
+  "reward": {
+   "coins": 4,
+   "xp": 25,
+   "items": {
+    "flower": 1
+   }
+  }
  },
  "duty": {
   "title": "Duty, technically",
@@ -154,7 +182,14 @@
     "op": "toast",
     "text": "Journal updated: Duty, technically"
    }
-  ]
+  ],
+  "reward": {
+   "coins": 6,
+   "xp": 25,
+   "items": {
+    "whetstone": 1
+   }
+  }
  },
  "whispers": {
   "title": "What the old man heard",
@@ -186,6 +221,13 @@
     "op": "toast",
     "text": "Journal updated: What the old man heard"
    }
-  ]
+  ],
+  "reward": {
+   "coins": 6,
+   "xp": 30,
+   "items": {
+    "tea": 1
+   }
+  }
  }
 }

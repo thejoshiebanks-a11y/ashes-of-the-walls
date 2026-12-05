@@ -1,6 +1,6 @@
 // Conversation engine, Japanese lines and the voice layer (no engine, no GL, no speech device).
 const fs=require('fs'),path=require('path'),R=path.resolve(__dirname,'..');
-global.window=undefined; globalThis.STORY={}; const S=STORY;
+global.window=undefined; globalThis.STORY={}; const S=STORY; S.speaker=id=>({id,name:id,mono:'',color:'#fff'});
 let fails=0; const ok=(c,m)=>{ if(!c){fails++;console.error('FAIL',m)} else console.log('ok  ',m)};
 const J=f=>JSON.parse(fs.readFileSync(R+'/data/story/'+f+'.json'));
 const DLG=J('dialogue'),JA=J('dialogue_ja'),CH=J('chat');

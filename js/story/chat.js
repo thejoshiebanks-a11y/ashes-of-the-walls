@@ -120,6 +120,7 @@
     }
     function bye() { ended = true; const b = pair(rnd(D.bye[pers] || D.bye.kind), n); const nd = node(b, null, true); nd.end = true; return nd; }
 
+    const nm0 = x => x.first || x.name || 'They';
     const gen = {
       id: 'chat:' + n.id, npc: n,
       first() {
@@ -127,6 +128,8 @@
         if (seen > 0 && Math.random() < .7) out = join(g, { en: ' ', ja: '' }, pair(rnd(D.known), n));
         else if (Math.random() < .35) out = join(g, { en: ' ', ja: '' }, pair(rnd(D.tod[tod(ctx.hour)]), n));
         if (memG) out = join(g, { en: ' ', ja: '' }, pair([memG.en, memG.ja], n));
+        const gv = LF && LF.give ? LF.give(n) : null;                                          // a friend may hand over something of their trade — real, and only now
+        if (gv) { const f = node(join(out, { en: ' ', ja: '' }, pair([gv.say.en, gv.say.ja], n))); f.choices = null; f.free = false; queue = [nar(nm0(n) + ' hands you ' + gv.item.name.toLowerCase() + '.', 'N:interact2'), 'menu']; return f; }
         return node(out);
       },
       next(i) {

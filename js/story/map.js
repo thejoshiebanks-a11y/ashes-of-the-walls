@@ -3,7 +3,7 @@
   'use strict';
   const S = root.STORY, M = S.map = {};
   const doc = root.document;
-  let screenEl, cv, ctx, layer = null, view = { x: -60, z: -150, zoom: 1 }, ptrs = new Map(), pinch = null, src = null, raf = 0, drag = null, size = { w: 800, h: 400 };
+  let screenEl, cv, ctx, layer = null, view = { x: -60, z: -150, zoom: 1 }, ptrs = new Map(), pinch = null, src = null, raf = 0, drag = null, host = null, size = { w: 800, h: 400 };
   const BOUNDS = { x0: -385, x1: 385, z0: -510, z1: 245, ppm: 1.25 };
 
   M.build = function (UI) {
@@ -46,7 +46,7 @@
     return c;
   }
   function frame() {
-    if (!screenEl || screenEl.hidden || !ctx) return;
+    if (!ctx || (!host && (!screenEl || screenEl.hidden))) return;
     const r = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { width: 800, height: 400 }, dpr = Math.min(2, root.devicePixelRatio || 1);
     if (r.width && (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr))) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
     size = { w: r.width || 800, h: r.height || 400 }; const s = scale();
@@ -61,13 +61,16 @@
     if (d) {
       for (const n of d.npcs) { ctx.fillStyle = 'rgba(143,178,204,.9)'; ctx.beginPath(); ctx.arc(X(n.x), Z(n.z), 3.4, 0, 6.3); ctx.fill(); if (view.zoom > 1.6) lab(n.name, n.x, n.z, '#b8cfe0', -8); }
       const t = performance.now() / 600;
-      for (const o of d.objectives) { const x = X(o.x), y = Z(o.z), pr = 8 + 3 * Math.sin(t); ctx.strokeStyle = 'rgba(224,178,85,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, pr, 0, 6.3); ctx.stroke(); ctx.fillStyle = '#e0b255'; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-4.5, -4.5, 9, 9); ctx.restore(); lab(o.name, o.x, o.z, '#f0cf86', -16); }
+      for (const o of d.objectives) { const x = X(o.x), y = Z(o.z), pr = 8 + 3 * Math.sin(t); const col = o.main === false ? '#8ec97a' : '#e0b255'; ctx.strokeStyle = col + 'b3'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, pr, 0, 6.3); ctx.stroke(); ctx.fillStyle = col; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-4.5, -4.5, 9, 9); ctx.restore(); lab(o.name, o.x, o.z, o.main === false ? '#b6e2a6' : '#f0cf86', -16); }
       const p = d.player; if (p) { ctx.save(); ctx.translate(X(p.x), Z(p.z)); ctx.fillStyle = 'rgba(122,165,108,.3)'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, 6.3); ctx.fill(); ctx.rotate(p.yaw); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(6.5, 8); ctx.lineTo(0, 4); ctx.lineTo(-6.5, 8); ctx.closePath(); ctx.fill(); ctx.restore(); }
-      const ob = screenEl.querySelector('.sv-map-obj'); if (ob) ob.textContent = d.objective ? 'Objective: ' + d.objective : 'No current objective.';
+      const ob = !host && screenEl.querySelector('.sv-map-obj'); if (ob) ob.textContent = d.objective ? 'Objective: ' + d.objective : 'No current objective.';
     }
     raf = requestAnimationFrame(frame);
   }
   M.open = function () { if (!layer) layer = buildLayer(); M.center(); view.zoom = 1.6; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); };
   M.close = function () { cancelAnimationFrame(raf); };
+  /* the unified menu hosts the same live map inside its Map tab */
+  M.embed = function (el) { host = el; el.appendChild(cv); if (!layer) layer = buildLayer(); M.center(); view.zoom = 1.6; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); };
+  M.release = function () { cancelAnimationFrame(raf); host = null; if (screenEl && cv && cv.parentNode !== screenEl) screenEl.insertBefore(cv, screenEl.firstChild); };
   if (typeof module !== 'undefined' && module.exports) module.exports = M;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -45,8 +45,8 @@
 #sv-gm{--u:clamp(3.6px,1.55vh,9px);--g:#c9a45c;--g2:#e8c46a;--iv:#efe3c6;--dim:#a8987a;--pn:linear-gradient(rgba(38,27,17,.9),rgba(22,15,9,.93));position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;color:var(--iv);font-family:'Spectral',Georgia,serif;font-size:calc(2*var(--u));background:#120c07;-webkit-user-select:none;user-select:none;overflow:hidden;animation:gmIn .26s ease-out}
 @keyframes gmIn{from{opacity:0;transform:scale(1.015)}to{opacity:1;transform:none}}@keyframes gmTab{from{opacity:0;transform:translateY(calc(1.2*var(--u)))}to{opacity:1;transform:none}}
 #sv-gm[hidden]{display:none}#sv-gm *{box-sizing:border-box}#sv-gm button{font-family:inherit;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-#sv-gm .gm-bg{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 20%,#3a2a1a,#120c07 75%) center/cover no-repeat;filter:blur(calc(.12*var(--u))) saturate(.92) sepia(.22) contrast(1.05);transform:scale(1.02);z-index:0}
-#sv-gm .gm-bgs{position:absolute;inset:0;z-index:0;background:linear-gradient(rgba(18,11,5,.5),rgba(18,11,5,.3) 45%,rgba(10,6,3,.72)),radial-gradient(95% 95% at 50% 50%,transparent 45%,rgba(0,0,0,.55));pointer-events:none}
+@keyframes gm-envin{from{opacity:.0;transform:scale(1.07)}to{opacity:1;transform:scale(1.02)}}#sv-gm .gm-bg.env{animation:gm-envin .6s ease-out}#sv-gm .gm-bg{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 20%,#3a2a1a,#120c07 75%) center/cover no-repeat;filter:blur(calc(.07*var(--u))) saturate(.9) sepia(.14) contrast(1.08) brightness(1.08);transform:scale(1.02);z-index:0}
+#sv-gm .gm-bgs{position:absolute;inset:0;z-index:0;background:linear-gradient(rgba(18,11,5,.34),rgba(18,11,5,.12) 45%,rgba(10,6,3,.62)),radial-gradient(95% 95% at 50% 50%,transparent 50%,rgba(0,0,0,.42));pointer-events:none}
 #sv-gm .gm-gr{position:absolute;inset:0;z-index:0;background:var(--grain);opacity:.5;mix-blend-mode:overlay;pointer-events:none}
 #sv-gm .gm-hd{position:relative;z-index:3;flex:0 0 auto;height:calc(10.4*var(--u));display:flex;align-items:stretch;padding:0 max(env(safe-area-inset-right),calc(1.6*var(--u))) 0 max(env(safe-area-inset-left),calc(1.6*var(--u)));background:linear-gradient(rgba(18,12,7,.94),rgba(24,16,9,.8));border-bottom:calc(.22*var(--u)) solid rgba(201,164,92,.7);box-shadow:0 calc(.4*var(--u)) calc(1.4*var(--u)) #000a}
 #sv-gm .gm-hd::after{content:"";position:absolute;left:0;right:0;bottom:calc(-.8*var(--u));height:calc(.12*var(--u));background:linear-gradient(90deg,transparent,rgba(201,164,92,.5),transparent)}
@@ -326,7 +326,14 @@
 
   /* ---------------------------------------------------------------- shell ---------------------------------------------------------------- */
   const HINT = { map: 'View the world map and your current location.', missions: 'Select a mission to view details.', inventory: 'View and manage your items.', character: 'View your character details.', relationships: 'Select a person and an option.', system: 'Adjust game settings to your preference.' };
-  function render() {
+  /* each section sits in its own real place in the town: stills rendered by the game's own engine (assets/ui/env_*.jpg) */
+  function setEnv() {
+    if (!bgEl) return; const u = 'assets/ui/env_' + tab + '.jpg'; if (bgEl.dataset.u === u) return; bgEl.dataset.u = u; const im = new Image();
+    im.onload = () => { if (bgEl.dataset.u !== u) return; bgEl.style.backgroundImage = 'url("' + u + '")'; bgEl.classList.remove('env'); void bgEl.offsetWidth; bgEl.classList.add('env'); };
+    im.onerror = () => { if (bgUrl) bgEl.style.backgroundImage = 'url("' + bgUrl + '")'; else backdrop(); };
+    im.src = u;
+  }
+  function render() { setEnv();
     if (!el) return; const keep = []; body.querySelectorAll('.gm-col,.gm-rc,.gm-info').forEach(x => keep.push(x.scrollTop));
     if (tab !== 'map') S.map.release(); body.textContent = ''; primary = null;
     el.querySelectorAll('.gm-tab').forEach(b => b.classList.toggle('on', b.dataset.t === tab)); el.querySelector('.gm-coins b').textContent = Number(S.items.coins()).toLocaleString('en-US');
@@ -363,7 +370,7 @@
   /* the blurred backdrop: a still from the game's camera, taken as the menu opens */
   function backdrop() { CAP.scene(url => { bgUrl = url; if (bgEl) bgEl.style.backgroundImage = 'url("' + url + '")'; }, 960, 540); CAP.scene(url => { sceneUrl = url; }, 360, 203); }
   GM.go = t => { if (!el || tab === t && !el.hidden) return; tab = last = t; panelX = null; render(); };
-  GM.open = t => { build(); hookSnap(); if (bgUrl) bgEl.style.backgroundImage = 'url("' + bgUrl + '")'; tab = last = (t && TABS.some(x => x[0] === t)) ? t : last; panelX = null; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; render(); backdrop(); };
+  GM.open = t => { build(); hookSnap(); tab = last = (t && TABS.some(x => x[0] === t)) ? t : last; panelX = null; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; render(); CAP.scene(url => { sceneUrl = url; }, 360, 203); };
   GM.tab = () => tab;
   GM.isOpen = () => !!(el && !el.hidden);
   GM.hide = () => { if (el) { S.map.release(); el.hidden = true; } };

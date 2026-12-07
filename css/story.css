@@ -393,3 +393,22 @@ body.sv-letterbox .sv-dlg .sv-choices { top: calc(var(--sv-safe-t) + 12*var(--u)
 .sv-dlg .sv-plate.narr ~ .sv-dfoot { display: flex; }
 @media (prefers-reduced-motion: reduce) { .sv-dlg .sv-plate, .sv-dlg .sv-choices, .sv-dlg .sv-choice { animation: none; } }
 .sv-dlg .sv-choice:nth-child(2) { animation-delay: .04s; } .sv-dlg .sv-choice:nth-child(3) { animation-delay: .08s; } .sv-dlg .sv-choice:nth-child(4) { animation-delay: .12s; }
+
+/* ===== 0.9.53 conversation, second pass: transparent and compact, in the console style - no frame, a hairline under the name, the speaker's face in a small ring beside it, answers as plain rows with button marks ===== */
+.sv-dlg::before { height: 30vh; background: linear-gradient(0deg, rgba(5, 3, 1, .62), rgba(5, 3, 1, .26) 55%, rgba(5, 3, 1, 0)); }
+.sv-dlg .sv-plate { grid-template-columns: calc(8.4*var(--u)) minmax(0, 1fr); column-gap: calc(1.7*var(--u)); align-items: center; bottom: calc(var(--sv-safe-b) + 5.2vh); width: min(calc(100vw - 2*max(18px, var(--sv-safe-l)) - 6vw), calc(118*var(--u))); padding: 0 calc(1*var(--u)); background: none; border: 0; border-radius: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.sv-letterbox .sv-dlg .sv-plate { bottom: calc(var(--sv-safe-b) + 10vh); }
+.sv-dlg .sv-plate::before, .sv-dlg .sv-plate::after { content: none; display: none; }
+.sv-dlg .sv-plate .sv-seal { grid-column: 1; grid-row: 1 / span 2; align-self: center; width: calc(8.4*var(--u)); height: calc(8.4*var(--u)); margin-top: 0; border: calc(.28*var(--u)) solid rgba(246, 236, 210, .92); font-size: calc(3.6*var(--u)); box-shadow: 0 0 0 calc(.22*var(--u)) rgba(0, 0, 0, .5), 0 calc(.5*var(--u)) calc(1.4*var(--u)) rgba(0, 0, 0, .65); background-position: center 22%; }
+.sv-dlg .sv-plate .sv-name { grid-column: 2; grid-row: 1; justify-self: stretch; margin: 0; padding: 0 0 calc(.45*var(--u)); font: 500 calc(2.25*var(--u)) 'Spectral', Georgia, serif; letter-spacing: .02em; text-transform: none; color: #fbf6ea; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); background: none; border: 0; border-bottom: 1px solid rgba(251, 246, 234, .62); clip-path: none; align-self: end; }
+.sv-dlg .sv-plate .sv-line { grid-column: 2; grid-row: 2; align-self: start; font: 500 calc(2.7*var(--u))/1.34 'Spectral', Georgia, serif; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .95), 0 0 calc(1.4*var(--u)) rgba(0, 0, 0, .5); padding-top: calc(.5*var(--u)); min-height: 2.68em; }
+.sv-dlg .sv-plate .sv-more { right: calc(1*var(--u)); bottom: calc(.4*var(--u)); border-top-color: #fff; }
+.sv-dlg .sv-plate.narr { text-align: center; padding: calc(.6*var(--u)) calc(3*var(--u)); } .sv-dlg .sv-plate.narr .sv-line { text-shadow: 0 1px 4px #000, 0 0 calc(2*var(--u)) rgba(0, 0, 0, .7); }
+.sv-dlg .sv-choices { top: auto; bottom: calc(var(--sv-safe-b) + 24vh); right: max(var(--sv-safe-r), 3.4vw); width: min(calc(50*var(--u)), 44vw); padding: 0; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.sv-letterbox .sv-dlg .sv-choices { top: auto; bottom: calc(var(--sv-safe-b) + 29vh); }
+.sv-dlg .sv-choice { min-height: calc(5.9*var(--u)); gap: calc(1.4*var(--u)); padding: calc(.5*var(--u)) calc(1*var(--u)); font-size: calc(2.45*var(--u)); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .95), 0 0 calc(1.2*var(--u)) rgba(0, 0, 0, .55); border-bottom: 1px solid rgba(255, 255, 255, .16); background: none; }
+.sv-dlg .sv-choice.sel, .sv-dlg .sv-choice:hover, .sv-dlg .sv-choice:focus-visible, .sv-dlg .sv-choice:active { background: linear-gradient(90deg, rgba(0, 0, 0, .46), rgba(0, 0, 0, 0)); box-shadow: none; border-bottom-color: rgba(255, 255, 255, .7); }
+.sv-dlg .sv-ck.uk-ps { width: calc(4.2*var(--u)); height: calc(4.2*var(--u)); background: rgba(12, 10, 8, .72); border: calc(.18*var(--u)) solid rgba(255, 255, 255, .55); }
+.sv-dlg .sv-chatbtn { border-top: 0; min-height: calc(5.4*var(--u)); }
+.sv-dlg .sv-dp { font-size: calc(2*var(--u)); }
+.sv-dtop { background: linear-gradient(180deg, rgba(5, 3, 1, .5), rgba(5, 3, 1, 0)); }

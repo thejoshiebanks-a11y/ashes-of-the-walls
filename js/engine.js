@@ -196,6 +196,13 @@ void main(){
   al.rgb*=v_col.rgb;
   if(u_stone>.5&&u_kind==0)stoneFx(al.rgb,N,u_stone);
   if(u_hasNorm>.5){vec3 t=texture(u_norm,v_uv*u_uvs).xyz*2.-1.;t.xy*=.8;N=normalize(cotan(N,v_p,v_uv)*t);}
+  // v0.9.53 weathering + micro relief for buildings and props (world-space, distance faded): rain streaks under ledges, soot, sun-bleach on the high faces, fine grain
+  if(u_kind==0&&u_cut<=0.){float dd=length(u_cam-v_p);float nf=1.-smoothstep(40.,190.,dd);float wallK=1.-smoothstep(.25,.75,abs(N.y));
+    float grn=vnoise(v_p.xz*6.2+v_p.y*7.3)*.55+vnoise(v_p.xz*21.+v_p.y*17.)*.45;al.rgb*=1.+(grn-.5)*.34*nf;
+    float rs=vnoise(vec2((v_p.x+v_p.z)*2.3,v_p.y*.16))*.6+vnoise(vec2((v_p.x-v_p.z)*7.,v_p.y*.55))*.4;float streak=smoothstep(.52,.86,rs)*wallK;
+    al.rgb*=1.-.26*streak*(.55+.45*smoothstep(1.,9.,v_p.y));
+    float soot=smoothstep(.55,.9,vnoise(v_p.xz*.45+v_p.y*.2))*wallK*(1.-smoothstep(0.,5.,v_p.y));al.rgb*=1.-.20*soot;
+    float lm=dot(al.rgb,vec3(.299,.587,.114));al.rgb=mix(vec3(lm),al.rgb,1.06);}
   float sh=u_shadow>.5?shadowAt():1.;
   float ndl=dot(N,u_sun);
   float diff=clamp((ndl+.18)/1.18,0.,1.);
@@ -209,6 +216,11 @@ void main(){
   // warm bounce in shadow side
   lit+=al.rgb*vec3(.10,.07,.04)*(1.-diff)*ao;
   vec3 V=u_cam-v_p;float dist=length(V);V/=dist;
+  // v0.9.53 specular sheen + sky fresnel: wood/metal/leather/cloth pick up a soft highlight, wet cobbles glint
+  if(u_kind!=2){float lu=dot(al.rgb,vec3(.299,.587,.114));vec3 Hh=normalize(u_sun+V);float ndh=clamp(dot(N,Hh),0.,1.);
+    float spc=pow(ndh,mix(22.,70.,smoothstep(.15,.6,lu)))*(.045+.10*smoothstep(.0,.25,.55-lu));
+    lit+=sunC*spc*sh*diff*mix(vec3(1.),al.rgb*2.,.5);
+    float fr_=pow(1.-clamp(dot(N,V),0.,1.),4.);lit+=u_ambS*fr_*.10*ao;}
   float fog=1.-exp(-dist*u_fogK*(1.+clamp((34.-v_p.y)/34.,0.,1.)*.9));fog=max(fog,smoothstep(1700.,3100.,dist));
   vec3 fogc=skyFog(normalize(vec3(-V.x,max(-V.y,.0),-V.z)),u_sun);
   fogc=mix(u_fogC,fogc,.35);fogc+=u_halo*pow(max(dot(-V,u_sun),0.),5.)*(.08+.26*(1.-smoothstep(.2,.55,u_sun.y)));

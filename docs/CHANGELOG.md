@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.53
+- Menu: every section now sits in its own real place in the town (stone pillar and Wall base, canal street, half-timbered lanes), rendered by the game's own engine (assets/ui/env_*.jpg); brighter, lightly graded.
+- Item art rebuilt with material shading: baked crust bread, burlap pouch, polished gold coin and pendant, leather-bound book, stone whetstone, leather jacket.
+- Conversation: transparent and compact - no frame, a hairline under the speaker's name, a small ring portrait of the speaker's face beside it, answers as plain rows with PlayStation button marks.
+- Engine: building and prop weathering (rain streaks, soot, grain), soft specular sheen and sky fresnel; characters get a softer cloth sheen and warmer skin falloff. Physics, rig, animations and collision untouched.
+- Not changed: house/NPC meshes and the baked texture packs.
+
 ## 0.9.52 — the art pass: menu, HUD and conversation
 
 - **New `js/story/uikit.js`**: an original emblem (shield, wings, the Wall), ~60 hand-drawn line icons, illustrated pictures for every item in the bag, painted mission scenes, engraved gold frames with corner marks, paper grain and the four PlayStation button glyphs. All drawn in code, nothing downloaded, nothing to credit.

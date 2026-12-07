@@ -289,13 +289,13 @@ void main(){if(umode==1&&vmk>.5)discard;if(umode==2&&vmk<.5)discard;vec4 c=hasT>
  vec3 N=normalize(vn);if(!gl_FrontFacing)N=-N;vec3 S=normalize(sun);vec3 V=normalize(cam-vw);float d=dot(N,S);float wr=clamp(d*.5+.5,0.,1.);float b=.42+.62*wr*wr;vec3 amb=mix(ambG,ambS,N.y*.5+.5);
  vec3 lit=c.rgb*(b*sunC*.36+amb*.7+.05);
  // fine muscle / skin detail from the albedo itself: local contrast boost reads as layered fibres without a normal map
- float lc=dot(c.rgb,vec3(.299,.587,.114));lit*=1.+ts*.35*(lc-.5);
+ float lc=dot(c.rgb,vec3(.299,.587,.114));lit*=1.+(.14+ts*.35)*(lc-.5);
  // SSS-like warm bleed: light wraps around the terminator and tints it the colour of flesh
- float wrap=clamp((d+.55)/1.55,0.,1.);float term=wrap*(1.-clamp(d,0.,1.));lit+=c.rgb*vec3(1.2,.38,.22)*sunC*.20*term*ts;
+ float wrap=clamp((d+.55)/1.55,0.,1.);float term=wrap*(1.-clamp(d,0.,1.));lit+=c.rgb*vec3(1.2,.38,.22)*sunC*.20*term*(.30+.70*ts);
  // fresnel rim from the sun side and from the sky (this is the bright edge the benchmark has on the Colossal)
  float fr=pow(1.-clamp(dot(N,V),0.,1.),3.);float sunSide=clamp(dot(N,S)*.6+.5,0.,1.);lit+=(sunC*.30*sunSide+ambS*.25)*fr*(.35+.65*ts);
  // wet/steaming skin specular
- vec3 Hh=normalize(S+V);float sp=pow(clamp(dot(N,Hh),0.,1.),28.);lit+=sunC*sp*.10*ts*(.4+.6*lc);
+ vec3 Hh=normalize(S+V);float sp=pow(clamp(dot(N,Hh),0.,1.),28.);lit+=sunC*sp*(.035+.10*ts)*(.4+.6*lc);
  o=vec4(lit,1.);}`));
  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))console.error(gl.getProgramInfoLog(p));
  gp={p,a:{},u:{}};for(const k of['p','n','uv','jj','ww'])gp.a[k]=gl.getAttribLocation(p,k);for(const k of['vp','model','bones','tex','sun','col','hasT','sunC','ambS','ambG','umode','mk','tint','tmode','cam','ts','wnd','wk','wt','hsw','hk'])gp.u[k]=gl.getUniformLocation(p,k);gl.useProgram(p);gl.uniform4f(gp.u.wnd,0,0,0,-9);gl.uniform4f(gp.u.hsw,0,0,0,-9);gl.uniform2f(gp.u.hk,.2,.3);gl.uniform2f(gp.u.wk,.3,.5);gl.uniform1f(gp.u.wt,0);gl.uniform3f(gp.u.tint,1,1,1);gl.uniform1f(gp.u.tmode,0);

@@ -1,4 +1,21 @@
 # Changelog
+
+## 0.9.52 — the art pass: menu, HUD and conversation
+
+- **New `js/story/uikit.js`**: an original emblem (shield, wings, the Wall), ~60 hand-drawn line icons, illustrated pictures for every item in the bag, painted mission scenes, engraved gold frames with corner marks, paper grain and the four PlayStation button glyphs. All drawn in code, nothing downloaded, nothing to credit.
+- **Menu rebuilt** (Map, Missions, Inventory, Character, Relationships, System): dark-brown translucent panels with gold frames, header with L1/R1, six icon tabs and coins, footer prompt bar (Back and the main action are real buttons), smooth open and tab transitions. Every panel scrolls inside the phone's short screen.
+  - Backdrop is a real still of the game's own camera, taken as the menu opens.
+  - Map: aged parchment map drawn from the real district data (houses, canal, forests, hills, the Wall ring, the gate, the keep), compass, zoom buttons, label plates, a ringed selected place, an information panel with objective, active missions, legend and Centre on me.
+  - Missions: Main / Side / Completed, mission cards, detail with objectives, rewards, people, destination; Set waypoint (changes the tracked mission) and Show on map. A "???" card appears only while real missions are still locked.
+  - Inventory: category chips with counts, slot grid with illustrated items, detail panel with real effects and Use; no invented stats.
+  - Character: portrait, level and XP bar, profile, health and stamina, journey figures.
+  - Relationships: portrait roster, profile, stats, about, romance track, memories, interaction options enabled by real conditions (Talk needs the person to be near), Show on map when they are in the world.
+  - System: left list and framed panels with only real settings (graphics tier, volumes, mute, Japanese voices, camera sensitivity, HUD, text speed, shake, save, load, credits, title).
+- **HUD**: the corner emblem opens the menu (pointer, touch and click, once per tap); the minimap opens only the Map. District and nearest place pill, coins, contextual gas and blade row that appears only while gas or blades are in use. Left column stacks health and objective so they never overlap.
+- **Conversation**: slim dark plate with gold frame, circular portrait beside the speaker's name, answers as a framed list on the right with Triangle/Square/Circle/Cross buttons and a highlighted selected row, top bar with district and coins, footer prompts.
+- `core.js`: the tracked mission can be chosen from the menu. `game.js`: `__hudData` also reports blades and durability.
+- Not changed: the environment and character meshes, animations, collision, ODM, Titans, the dialogue camera.
+
 ## 0.9.51 - new HUD, one unified menu, real possession (nobody gives what they do not have)
 - **Possession rule (the bug you reported):** the daily "pouch" is gone. Everything in your bag is real: it comes from missions (the bread errand hands you the loaf and takes it again when you deliver it; side missions pay a tea, a flower bunch, a whetstone) or from a friend. A gift you give is taken out of your bag, and you cannot give what you do not own. People hand things over only if it is their trade (merchant: bread, tea, trinket; shopkeeper: trinket, whetstone, book; farmer and child: flowers; craftsman: whetstone, trinket; housekeeper: bread, tea; elder: book, tea; guard: whetstone), only from Friend upward, never while upset, and not again for four days. A labourer or a stranger gives nothing. (js/story/items.js, relations.js, chat.js, data/story/quests.json)
 - **Gameplay HUD (js/story/hud.js):** top-left your portrait, name, level, health and stamina (real values); under it the tracked quest (Main / Side), its text and the distance in metres, and a gold waypoint over the place while it is in view; top-right coins, the clock (from the game's own time of day), one menu button and the district minimap with an N badge. The old health/gas/pause/journal/heart/bag/compass pieces are hidden in the story only; the joystick and the JUMP button are restyled. Camera, controls and movement are untouched.

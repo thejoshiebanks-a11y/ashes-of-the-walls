@@ -187,6 +187,7 @@
     },
     // main quest first, then side quests, in definition order
     tracked() {
+      const pin = S.state.trackId; if (pin && Q.status(pin) === 'active') return Q.current(pin);       // the mission chosen in the menu (Set waypoint)
       const ids = Q.active().sort((a, b) => ((Q.def(a).kind === 'main') ? 0 : 1) - ((Q.def(b).kind === 'main') ? 0 : 1));
       return ids.length ? Q.current(ids[0]) : null;
     },

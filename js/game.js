@@ -737,7 +737,7 @@ function drawFx(dt){dtFx=dt;try{drawBoatDetails()}catch(e){window.__boatErr=e.me
  if(vfx.length){const f=new Float32Array(vfx.length>MAXF?vfx.slice(0,MAXF):vfx);gl.bufferSubData(gl.ARRAY_BUFFER,0,f);gl.uniform1f(fxu,1);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.drawArrays(gl.TRIANGLES,0,f.length/9);gl.depthMask(true);gl.disable(gl.BLEND)}
  gl.bindVertexArray(null);vbuf=[];vfx=[]}
 // ---------- HUD
-window.__hudData=()=>({hp,hpMax,gas});window.__heal=(h,g)=>{hp=Math.min(hpMax,hp+(h||0));gas=Math.min(100,gas+(g||0))};
+window.__hudData=()=>({hp,hpMax,gas,blades:(typeof blades==='number'?blades:null),dur:(typeof dur==='number'?dur:null)});window.__heal=(h,g)=>{hp=Math.min(hpMax,hp+(h||0));gas=Math.min(100,gas+(g||0))};
 let hp=320,hpMax=320,lockOn=false,dodgeCD=0,supplyCD=0,mini=null,miniCtx=null;
 function dodge(){if(window.__noOdm||dodgeCD>0||grab)return;dodgeCD=1.1;const cy=st.wyaw,fw=[Math.sin(cy),0,Math.cos(cy)],rt=[-Math.cos(cy),0,Math.sin(cy)];let mf=(K.KeyW?1:0)-(K.KeyS?1:0)-sv[1],ms=(K.KeyD?1:0)-(K.KeyA?1:0)+sv[0];if(Math.hypot(mf,ms)<.2){mf=-1;ms=0}const l=Math.hypot(mf,ms),d=[(fw[0]*mf+rt[0]*ms)/l,0,(fw[2]*mf+rt[2]*ms)/l];
  const sgn=ms>.2?1:ms<-.2?-1:(dodgeSide=-dodgeSide);d[0]=rt[0]*sgn;d[2]=rt[2]*sgn;if(grounded){const fwd=true;v[0]=d[0]*5;v[2]=d[2]*5;v[1]=fwd?0:2.2;if(!fwd)grounded=false;dodgeT=.5;face[0]=d[0];face[2]=d[2];pend=['L:Sprinting Forward Roll',1.45];slow=.7;slowT=.18;fov+=.12}else{v[0]+=d[0]*5.5;v[2]+=d[2]*5.5;pend=['L:Sprinting Forward Roll',1.45];rollT=.5;slow=.7;slowT=.18}burst([H[0],H[1]-.3,H[2]],[-d[0],.2,-d[2]],[.8,.76,.7],3,1.4,.15,.5,-.3,.3)}

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.54
+- Inventory: optional rendered item pictures. A file at assets/ui/items/<id>.webp replaces the drawn icon automatically (grid and detail panel); no file = the drawn icon. See docs/ITEM_ICONS.md.
+
 ## 0.9.53
 - Menu: every section now sits in its own real place in the town (stone pillar and Wall base, canal street, half-timbered lanes), rendered by the game's own engine (assets/ui/env_*.jpg); brighter, lightly graded.
 - Item art rebuilt with material shading: baked crust bread, burlap pouch, polished gold coin and pendant, leather-bound book, stone whetstone, leather jacket.

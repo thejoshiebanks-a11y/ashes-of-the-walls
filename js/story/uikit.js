@@ -124,7 +124,9 @@
       '<g filter="url(#ukM)"><circle cx="32" cy="32" r="21" fill="url(#cn1)"/></g><circle cx="32" cy="32" r="21" fill="none" stroke="#4a3006" stroke-width="1.500"/><circle cx="32" cy="32" r="17.500" fill="url(#cn2)" stroke="#6a470f" stroke-width="1"/><circle cx="32" cy="32" r="17.500" fill="none" stroke="#fff3c0" stroke-width=".8" opacity=".7" transform="translate(-.7 -.7)"/><g stroke="#8a6414" stroke-width=".8" opacity=".6"><path d="M32 12v3M32 49v3M12 32h3M49 32h3M18 18l2 2M44 44l2 2M46 18l-2 2M18 46l2-2"/></g>' +
       '<g fill="#fff0b0" stroke="#6a470f" stroke-width=".8" stroke-linejoin="round"><path d="M32 40 21 31l3 10-4 2 8-1 4-1z"/><path d="M32 40 43 31l-3 10 4 2-8-1-4-1z"/><path d="M32 40 22 24l10 8 10-8z"/></g><path d="M16 26c2-6 8-10 15-10" stroke="#fffdf0" stroke-width="2" stroke-linecap="round" fill="none" opacity=".7"/>'
   };
-  UK.item = (id, fallback) => '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' + (ITEM[id] || ITEM.trinket) + '</svg>';
+  /* a rendered picture at assets/ui/items/<id>.webp (or .png) replaces the drawn icon when the file exists; otherwise the drawn icon stays */
+  UK.item = (id, fallback) => '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' + (ITEM[id] || ITEM.trinket) + '</svg>' +
+    '<img class="uk-ph" alt="" decoding="async" style="display:none" src="assets/ui/items/' + String(id).replace(/[^a-z0-9_-]/gi, '') + '.webp" onload="this.style.display=\'block\';var p=this.previousSibling;if(p&&p.style)p.style.display=\'none\'" onerror="this.remove()">';
   UK.itemArt = ITEM;
 
 

@@ -13,7 +13,20 @@
     flower: { name: 'Wild flowers', cat: 'Special', ja: '花', gift: true, desc: 'A small bunch picked by the canal. Pretty, and a gentle gift.' },
     trinket: { name: 'Little trinket', cat: 'Special', ja: '小物', gift: true, desc: 'A small curiosity that someone might treasure.' },
     book: { name: 'Old book', cat: 'Special', ja: '本', gift: true, desc: 'A worn book of stories. Readers like to be given these.' },
-    whetstone: { name: 'Whetstone', cat: 'Materials', ja: '砥石', gift: true, desc: 'A stone for sharpening blades. Soldiers and smiths value it.' }
+    whetstone: { name: 'Whetstone', cat: 'Materials', ja: '砥石', gift: true, desc: 'A stone for sharpening blades. Soldiers and smiths value it.' },
+    meat: { name: 'Smoked meat', cat: 'Consumables', ja: '燻製肉', gift: true, desc: 'A thick cut of smoked meat, hard-won in a walled town. Eating it restores health and stamina.', use: { hp: 22, sp: 12 } },
+    bandage: { name: 'Linen bandage', cat: 'Consumables', ja: '包帯', gift: true, desc: 'Clean rolled linen for binding a wound. Using it restores a little health.', use: { hp: 14 } },
+    tonic_red: { name: 'Red tonic', cat: 'Consumables', ja: '赤い薬', desc: 'A bitter red tonic from an apothecary. Restores a good deal of health.', use: { hp: 40 } },
+    tonic_green: { name: 'Green tonic', cat: 'Consumables', ja: '緑の薬', desc: 'A sharp green tonic. Restores stamina.', use: { sp: 60 } },
+    tonic_blue: { name: 'Blue tonic', cat: 'Consumables', ja: '青い薬', desc: 'A cool blue tonic, said to clear the head. Restores a little of both.', use: { hp: 10, sp: 30 } },
+    cloak: { name: 'Survey Corps cloak', cat: 'Equipment', ja: 'マント', desc: 'The green cloak of the Survey Corps. It carries the Wings of Freedom. Issued to members; no stat bonus.' },
+    jacket: { name: 'Scout jacket', cat: 'Equipment', ja: 'ジャケット', desc: 'A brown leather jacket with the Wings stitched on the chest. Issued once you are a Scout.' },
+    shirt: { name: 'Harness shirt', cat: 'Equipment', ja: 'シャツ', desc: 'A white shirt with leather straps for the manoeuvre gear. Issued once you are a Scout.' },
+    odmgear: { name: 'Manoeuvre gear', cat: 'Equipment', ja: '立体機動装置', desc: 'The gas-and-wire gear soldiers use to move through the air. Issued in training.' },
+    blade: { name: 'Steel blade', cat: 'Equipment', ja: 'ブレード', desc: 'A thin, hard steel blade for the gear. Issued in training.' },
+    key: { name: 'Brass key', cat: 'Special', ja: '鍵', desc: 'An old brass key. It opens something, somewhere in the district.' },
+    map: { name: 'District map', cat: 'Special', ja: '地図', desc: 'A worn paper map of the town streets.' },
+    badge: { name: 'Wings badge', cat: 'Special', ja: '紋章', desc: 'A badge bearing the Wings of Freedom.' }
   };
   const st = () => { const s = S.state; if (!s.inv) s.inv = {}; if (s.coins == null) s.coins = 0; if (s.xp == null) s.xp = 0; return s; };
   I.count = id => (st().inv[id] | 0);

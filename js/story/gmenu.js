@@ -146,6 +146,18 @@
 #sv-gm .gm-set input[type=range]::-moz-range-track{height:calc(1.3*var(--u));border-radius:calc(1*var(--u));background:rgba(0,0,0,.6)}#sv-gm .gm-set input[type=range]::-moz-range-progress{height:calc(1.3*var(--u));border-radius:calc(1*var(--u));background:#d8b050}#sv-gm .gm-set input[type=range]::-moz-range-thumb{width:calc(2.8*var(--u));height:calc(2.8*var(--u));border-radius:50%;background:#e8c870;border:calc(.2*var(--u)) solid #5e4716}
 #sv-gm .gm-set .v{flex:0 0 calc(5*var(--u));text-align:right;font:600 calc(2.1*var(--u)) 'Cinzel',serif}
 #sv-gm .gm-3{display:flex;flex-wrap:wrap;gap:calc(1*var(--u))}
+/* 0.9.55 supplied art: framed panels, ornamented slots, tilt view */
+#sv-gm .gm-pn.uk-fr{border:solid transparent;border-width:calc(1.9*var(--u));border-image:url(assets/ui/kit/frame.webp) 46 fill/calc(2.9*var(--u)) stretch;border-radius:0;background:linear-gradient(rgba(12,8,5,.72),rgba(8,5,3,.82)),url(assets/ui/kit/leather.jpg) center/cover;background-clip:padding-box;box-shadow:0 .5em 1.6em rgba(0,0,0,.6);padding:calc(.9*var(--u)) calc(1.1*var(--u))}
+#sv-gm .gm-pn.uk-fr::before,#sv-gm .gm-pn.uk-fr::after,#sv-gm .gm-pn>.uk-c1,#sv-gm .gm-pn>.uk-c2{display:none}
+#sv-gm .gm-slot{border:solid transparent;border-width:calc(.7*var(--u));border-image:url(assets/ui/kit/slot.webp) 36 fill/calc(2.3*var(--u)) stretch;background:none;padding:calc(.9*var(--u))}
+#sv-gm .gm-slot.on{filter:brightness(1.22) saturate(1.1);box-shadow:0 0 calc(2*var(--u)) rgba(255,190,80,.6);transform:scale(1.04);border-color:transparent}
+#sv-gm .gm-slot.emp{opacity:.55}
+#sv-gm .gm-slot img.uk-ph{width:88%;height:88%}
+#sv-gm .gm-itm .art{padding-top:calc(2.4*var(--u));perspective:calc(90*var(--u));position:relative;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#sv-gm .gm-itm .art.drag{cursor:grabbing}
+#sv-gm .gm-itm .art .spin{width:100%;display:grid;place-items:center;transform-style:preserve-3d;will-change:transform}
+#sv-gm .gm-itm .art .spin>img,#sv-gm .gm-itm .art .spin>svg{backface-visibility:visible;-webkit-backface-visibility:visible}
+#sv-gm .gm-itm .art .shd{position:absolute;left:18%;right:18%;bottom:calc(-.6*var(--u));height:calc(2.4*var(--u));border-radius:50%;background:radial-gradient(rgba(0,0,0,.6),transparent 70%);pointer-events:none}
+#sv-gm .gm-itm .art .tip{position:absolute;left:0;right:0;top:0;text-align:center;font:italic 400 calc(1.6*var(--u)) 'Spectral',serif;color:rgba(235,222,190,.7);pointer-events:none}
 @media (orientation:portrait){#sv-gm .gm-bd{flex-direction:column;overflow-y:auto}#sv-gm .gm-info,#sv-gm .gm-ml,#sv-gm .gm-rl,#sv-gm .gm-ro,#sv-gm .gm-sn,#sv-gm .gm-cl{flex:0 0 auto}#sv-gm .gm-map{min-height:55vh}#sv-gm .gm-sy{grid-template-columns:1fr}#sv-gm .gm-logo b{display:none}#sv-gm .gm-tab span.t{display:none}}`;
 
   /* ---------------------------------------------------------------- helpers over the real story data ---------------------------------------------------------------- */
@@ -236,10 +248,23 @@
         it.gift ? h('p', { class: 'dim it', style: 'font-size:calc(1.8*var(--u))', text: 'A gift: give it from the Relationships page.' }) : null,
         h('div', { class: 'gm-rule' }), h('div', { class: 'gm-fx' }, ic('coin'), h('b', { text: I.coins() + ' coins' }), h('span', { class: 'dim', text: '  in your purse' })),
         it.use ? h('button', { type: 'button', class: 'gm-btn pri', style: 'margin-top:calc(.6*var(--u))', onclick: () => useItem(it.id) }, ic('flask'), 'Use') : null),
-        h('div', { class: 'art', html: UK.item(it.id) }));
+        tiltArt(it.id));
       primary = it.use ? { label: 'Use', ps: 'cross', run: () => useItem(it.id) } : null;
     }
     c.append(left, right);
+  }
+
+  /* the item view: drag to turn it, it sways gently when left alone, and leans toward your finger. A flat picture seen in perspective, not a 3D model. */
+  function tiltArt(id) {
+    const art = h('div', { class: 'art' }), spin = h('div', { class: 'spin', html: UK.item(id) }); art.append(h('div', { class: 'tip', text: 'Drag to turn' }), spin, h('div', { class: 'shd' }));
+    let yaw = 0, vel = 0, drag = false, lx = 0, ty = 0, ly = 0, t0 = performance.now();
+    const apply = (t) => { const sway = drag ? 0 : Math.sin(t / 1300) * 9, back = Math.abs(((yaw % 360) + 540) % 360 - 180) < 90 ? 1 : 0;
+      spin.style.transform = 'rotateX(' + (ty * -14) + 'deg) rotateY(' + (yaw + sway) + 'deg)'; spin.style.filter = back ? 'brightness(.62)' : ''; };
+    const loop = (t) => { if (!art.isConnected) return; if (!drag) { yaw += vel; vel *= .93; if (Math.abs(vel) < .05) { vel = 0; yaw += (Math.round(yaw / 360) * 360 - yaw) * .06; } } ty += (0 - ty) * (drag ? 0 : .08); apply(t); root.requestAnimationFrame(loop); };
+    art.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; ly = e.clientY; vel = 0; art.classList.add('drag'); try { art.setPointerCapture(e.pointerId); } catch (x) { } });
+    art.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - lx; lx = e.clientX; yaw += dx * .8; vel = dx * .5; ty = Math.max(-1, Math.min(1, ty + (e.clientY - ly) / 120)); ly = e.clientY; });
+    const up = () => { drag = false; art.classList.remove('drag'); }; art.addEventListener('pointerup', up); art.addEventListener('pointercancel', up);
+    root.requestAnimationFrame(loop); return art;
   }
   function useItem(id) { const r = S.items.use(id); if (S.ui && r.text) S.ui.toast(r.text); else if (S.ui && r.why) S.ui.toast(r.why); render(); }
 

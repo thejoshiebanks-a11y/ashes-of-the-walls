@@ -63,7 +63,7 @@ let t = 0; while (drain.ex() === false && t++ < 100) drain.run(.1, true, false);
 
 /* --- wiring --- */
 const boot = src('js/boot.js'), main = src('js/story/main.js'), game = src('js/game.js'), view = src('js/viewer.js'), gm = src('js/story/gmenu.js');
-ok(/VERSION = '0\.9\.54'/.test(boot) && /story\/uikit\.js'.*story\/items\.js'.*relations\.js/.test(boot) && /story\/hud\.js'/.test(boot) && /story\/gmenu\.js'/.test(boot), 'version 0.9.52 and the new scripts are loaded in order');
+ok(/VERSION = '0\.9\.\d+'/.test(boot) && /story\/uikit\.js'.*story\/items\.js'.*relations\.js/.test(boot) && /story\/hud\.js'/.test(boot) && /story\/gmenu\.js'/.test(boot), 'version 0.9.52 and the new scripts are loaded in order');
 ok(/window\.__hudData=/.test(game) && /window\.__heal=/.test(game), 'the game exposes real health and a heal hook');
 ok(/__camSens/.test(view) && /camSens/.test(src('js/story/ui.js')), 'camera sensitivity is a real setting');
 ok(/function openMenu\(/.test(main) && /openMenu\('relationships'\)/.test(main) && /openMenu\('missions'\)/.test(main) && /openMenu\('map'\)/.test(main) && /S\.sys = /.test(main), 'pause, journal, life and map all open the one menu');

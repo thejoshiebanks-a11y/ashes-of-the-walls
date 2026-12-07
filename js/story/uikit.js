@@ -9,12 +9,8 @@
   const st = (w) => 'fill="none" stroke="currentColor" stroke-width="' + (w || 1.7) + '" stroke-linecap="round" stroke-linejoin="round"';
 
   /* ---- the emblem: our own winged shield with the Wall across it ---- */
-  UK.emblem = (cls) => '<svg class="' + (cls || '') + '" viewBox="0 0 64 72" aria-hidden="true"><defs><linearGradient id="ukg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0d891"/><stop offset="1" stop-color="#a98534"/></linearGradient></defs>' +
-    '<path d="M32 3 55 10v22c0 17-10 28-23 36C19 60 9 49 9 32V10z" fill="#17120d" stroke="url(#ukg)" stroke-width="2.4"/>' +
-    '<path d="M32 9 49 14v18c0 12.500-7.500 21-17 27-9.500-6-17-14.500-17-27V14z" fill="#2b2216" stroke="#c9a45c" stroke-width="1"/>' +
-    '<path d="M32 20c-5 1-10 5-15 12 3-1.500 6-1.800 8.500-1.200-2.800 2.400-5.500 5.500-7 9.200 3.200-2 6.500-2.800 9.500-2.400-1.200 2.600-1.800 5.200-1.500 8 3-3.800 5-9 5.500-14.600zM32 20c5 1 10 5 15 12-3-1.500-6-1.800-8.500-1.200 2.800 2.400 5.500 5.500 7 9.200-3.200-2-6.500-2.800-9.500-2.400 1.200 2.600 1.800 5.200 1.500 8-3-3.800-5-9-5.500-14.600z" fill="url(#ukg)"/>' +
-    '<path d="M24 52V40h3v-3h3v3h4v-3h3v3h3v12z" fill="#e8dcc0" opacity=".92"/><path d="M32 21v15" stroke="#17120d" stroke-width="1.600"/></svg>';
-
+  /* the Wings of Freedom crest: a rendered picture (assets/ui/kit/emblem.webp) in the same svg box the layouts already size */
+  UK.emblem = (cls) => '<svg class="' + (cls || '') + '" viewBox="0 0 64 72" aria-hidden="true"><image href="assets/ui/kit/emblem.webp" x="0" y="0" width="64" height="72" preserveAspectRatio="xMidYMid meet"/></svg>';
   /* ---- line icons (currentColor) ---- */
   UK.ico = {
     map: sv('0 0 24 24', '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" ' + st() + '/>'),
@@ -131,14 +127,9 @@
 
 
   /* ---- little painted scenes for mission pictures: the Wall over the roofs (kind 'wall'), a warm interior ('room'), two figures in shadow ('lock') ---- */
-  UK.scene = (kind, wide) => {
-    const VB = wide ? '0 22 160 52' : '0 0 160 90';
-    const sky = '<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f9bb0"/><stop offset=".55" stop-color="#d9c9a0"/><stop offset="1" stop-color="#b08a58"/></linearGradient><linearGradient id="sw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9b3a4"/><stop offset="1" stop-color="#6e6758"/></linearGradient></defs>';
-    if (kind === 'room') return '<svg viewBox="' + VB + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><radialGradient id="rm" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#d8a04c"/><stop offset="1" stop-color="#2a1a0c"/></radialGradient></defs><rect width="160" height="90" fill="url(#rm)"/><path d="M0 62h160v28H0z" fill="#2a1a0c"/><path d="M20 60h80v6H20z" fill="#5a3a1c"/><path d="M26 66v24M94 66v24" stroke="#3a2410" stroke-width="4"/><circle cx="118" cy="36" r="9" fill="#f6d27a" opacity=".9"/><rect x="114" y="46" width="8" height="14" fill="#7a5028"/><path d="M60 58c0-14 14-14 14 0z" fill="#8a6a44"/><rect x="38" y="28" width="26" height="22" fill="#e6c78a" opacity=".55"/><path d="M38 39h26M51 28v22" stroke="#3a2410" stroke-width="1.500"/></svg>';
-    if (kind === 'lock') return '<svg viewBox="' + VB + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="lk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a7078"/><stop offset="1" stop-color="#1c1814"/></linearGradient></defs><rect width="160" height="90" fill="url(#lk)"/><path d="M0 70h160v20H0z" fill="#14100c"/><ellipse cx="56" cy="40" rx="9" ry="10" fill="#0c0a08"/><path d="M40 90c0-26 6-38 16-38s16 12 16 38z" fill="#0c0a08"/><ellipse cx="100" cy="42" rx="8" ry="9" fill="#0c0a08"/><path d="M86 90c0-24 5-34 14-34s14 10 14 34z" fill="#0c0a08"/></svg>';
-    return '<svg viewBox="' + VB + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + sky + '<rect width="160" height="90" fill="url(#sk)"/><ellipse cx="40" cy="20" rx="26" ry="6" fill="#fff" opacity=".35"/><ellipse cx="120" cy="14" rx="22" ry="5" fill="#fff" opacity=".3"/><rect x="0" y="30" width="160" height="30" fill="url(#sw)"/><path d="M0 30h160" stroke="#d8d2c2" stroke-width="2"/><path d="M0 30l0-3h5v3M12 30l0-3h5v3M24 30l0-3h5v3M36 30l0-3h5v3M48 30l0-3h5v3M60 30l0-3h5v3M72 30l0-3h5v3M84 30l0-3h5v3M96 30l0-3h5v3M108 30l0-3h5v3M120 30l0-3h5v3M132 30l0-3h5v3M144 30l0-3h5v3" stroke="#d8d2c2" stroke-width="2"/><path d="M20 30v30M60 30v30M100 30v30M140 30v30" stroke="#5a5446" stroke-width="1" opacity=".6"/><path d="M0 90V62l10-8 12 8 10-12 14 12 8-8 12 8 10-10 14 10 8-6 14 8 12-10 14 10 8-4 14 8V90z" fill="#7a4a2e"/><path d="M0 90V70l14-6 12 6 14-8 14 8 12-6 14 8 14-8 14 8 12-6 14 6V90z" fill="#5a3320"/><path d="M26 62l6-8 6 8M70 60l6-8 6 8M116 62l6-8 6 8" fill="#3a2214"/></svg>';
-  };
-
+  /* mission pictures: the same real town stills as the menu backgrounds (main = the Wall and streets, side = an interior, locked = darkened) */
+  UK.scene = (kind, wide) => { const f = kind === 'room' ? 'inventory' : kind === 'lock' ? 'map' : 'missions';
+    return '<svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/ui/env_' + f + '.jpg" x="0" y="0" width="160" height="90" preserveAspectRatio="xMidYMid slice"/>' + (kind === 'lock' ? '<rect width="160" height="90" fill="#0a0604" opacity=".72"/>' : '') + '</svg>'; };
   /* ---- PlayStation face buttons ---- */
   const PS = {
     triangle: ['#4fd4a2', '<path d="M12 5.500 19.500 18.500h-15z" fill="none" stroke="#4fd4a2" stroke-width="2.200" stroke-linejoin="round"/>'],

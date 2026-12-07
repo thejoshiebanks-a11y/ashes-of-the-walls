@@ -96,7 +96,7 @@ uniform vec4 u_ctlRect;uniform float u_fogK;uniform float u_over;uniform float u
 out vec4 o;
 ${SKY_GLSL}
 
-uniform float u_stone;uniform sampler2D u_stA;uniform sampler2D u_stN;uniform float u_hasSt;
+uniform float u_stone;uniform sampler2D u_stA;uniform sampler2D u_stN;uniform float u_hasSt;uniform sampler2D u_ph;uniform float u_hasPh;
 // Procedural masonry in world space (no UV needed): bricks / blocks with mortar, per-block tone, cracks, chips, stains, damp base, plus optional external albedo/normal.
 void stoneFx(inout vec3 alb,inout vec3 N,float mode){
   float dist=length(u_cam-v_p);float far=1.-smoothstep(90.,260.,dist);
@@ -199,6 +199,9 @@ void main(){
   // v0.9.53 weathering + micro relief for buildings and props (world-space, distance faded): rain streaks under ledges, soot, sun-bleach on the high faces, fine grain
   if(u_kind==0&&u_cut<=0.){float dd=length(u_cam-v_p);float nf=1.-smoothstep(40.,190.,dd);float wallK=1.-smoothstep(.25,.75,abs(N.y));
     float grn=vnoise(v_p.xz*6.2+v_p.y*7.3)*.55+vnoise(v_p.xz*21.+v_p.y*17.)*.45;al.rgb*=1.+(grn-.5)*.34*nf;
+    if(u_hasPh>.5&&u_stone<.5){vec3 an_=abs(N);vec2 q_=an_.y>max(an_.x,an_.z)*1.3?v_p.xz:(an_.x>an_.z?v_p.zy:v_p.xy);   // photographic detail: roof tile / plaster / timber grain from assets/tex/ph_detail.webp
+      float l0=dot(al.rgb,vec3(.299,.587,.114));float roofK=smoothstep(.25,.55,N.y)*smoothstep(.03,.18,al.r-al.b);float timK=(1.-roofK)*(1.-smoothstep(.18,.34,l0));float plaK=(1.-roofK)*(1.-timK);
+      vec3 ph=texture(u_ph,q_/(roofK>.5?1.5:(timK>.5?1.25:2.8))).rgb;float dtl=ph.r*roofK+ph.b*timK+ph.g*plaK-.5;al.rgb*=1.+dtl*1.35*mix(.45,1.,nf);}
     float rs=vnoise(vec2((v_p.x+v_p.z)*2.3,v_p.y*.16))*.6+vnoise(vec2((v_p.x-v_p.z)*7.,v_p.y*.55))*.4;float streak=smoothstep(.52,.86,rs)*wallK;
     al.rgb*=1.-.26*streak*(.55+.45*smoothstep(1.,9.,v_p.y));
     float soot=smoothstep(.55,.9,vnoise(v_p.xz*.45+v_p.y*.2))*wallK*(1.-smoothstep(0.,5.,v_p.y));al.rgb*=1.-.20*soot;
@@ -345,6 +348,11 @@ class Engine{
    this.texs[i]=this.texFromBitmap(b,t.srgb!==false,true,true);b.close&&b.close();done++;onprog&&onprog('Painting the walls and rooftops…',0.1+0.85*done/T.length)}));
   if(J.ctl){const r=await fetch(base+J.ctl.file);const b=await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});this.ctlTex=this.texFromBitmap(b,false,false,true);if(J.ctl.hole){const r2=await fetch(base+J.ctl.hole);const b2=await createImageBitmap(await r2.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});this.ctlHTex=this.texFromBitmap(b2,false,false,true)}}
   this.detail=[];for(const f of J.detail||[]){const r=await fetch(base+f);const b=await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});this.detail.push(this.texFromBitmap(b,true,true,true))}
+  // optional photographic overrides dropped into assets/tex/ (ground detail, wall detail pack, stone) - missing files simply keep the packed look
+  {const rd=async f=>{try{const r=await fetch(base+f);if(!r.ok)return null;return await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch(x){return null}};
+   for(let i=0;i<this.detail.length;i++){const nm=String((J.detail||[])[i]||'').split('/').pop();if(!nm)continue;const b=await rd('assets/tex/'+nm);if(b)this.detail[i]=this.texFromBitmap(b,true,true,true)}
+   const pb=await rd('assets/tex/ph_detail.webp');if(pb)this.phTex=this.texFromBitmap(pb,false,true,true);
+   if(!this.stoneTex)await this.loadStoneTex(base)}
   // VAO for geometry
   gl.bindVertexArray(this.vao);gl.bindBuffer(gl.ARRAY_BUFFER,this.vbuf);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.ibuf);
   for(let k=0;k<4;k++)gl.enableVertexAttribArray(k);
@@ -433,6 +441,7 @@ class Engine{
    gl.uniform1i(u.u_norm,1);
    if(this.ctlTex){gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.ctlTex);gl.uniform1i(u.u_ctl,2);if(this.ctlHTex){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.ctlHTex);gl.uniform1i(u.u_ctlH,3)}const r=this.J.ctl.rect;gl.uniform4f(u.u_ctlRect,r[0],r[1],r[2],r[3])}
    {const hs=this.stoneTex?1:0;gl.uniform1f(u.u_hasSt,hs);gl.uniform1i(u.u_stA,10);gl.uniform1i(u.u_stN,11);if(hs){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,this.stoneTex.a);gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,this.stoneTex.n)}else{gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,this.white);gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,this.flatN)}}
+   gl.uniform1f(u.u_hasPh,this.phTex?1:0);gl.uniform1i(u.u_ph,12);if(this.phTex){gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,this.phTex)}
    for(let i=0;i<3;i++){if(this.detail[i]){gl.activeTexture(gl.TEXTURE6+i);gl.bindTexture(gl.TEXTURE_2D,this.detail[i]);gl.uniform1i(u['u_dt'+i],6+i)}}
    tris+=this.drawScene(planes,false,P,0)}
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);

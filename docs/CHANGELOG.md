@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.55
+- Menu: each section now uses your supplied backgrounds (assets/ui/env_*.jpg); Missions shows real scene pictures.
+- Inventory: your 19 photoreal item icons (assets/ui/items/*.webp). Tapping an item shows a large picture you can drag to turn (tilt/spin of the flat picture, not a true 3D model).
+- UI kit: your frame, slot, emblem and leather pieces (assets/ui/kit/) now frame all panels, slots and the top-right emblem. Old drawn art stays as fallback.
+- Items: meat, bandage, three tonics (real effects), cloak, jacket, shirt, ODM gear, blade, key, map, badge. Meat and bandage can be gifted by merchant, farmer, guard and housekeeper only when they own them.
+- Engine: your ground textures (grass, dirt, cobble), brick tile with normal map, and a roof/plaster/timber detail layer on buildings. Houses, NPC meshes, rig, animations, physics and collision untouched.
+- Not verified on a phone.
+
 ## 0.9.54
 - Inventory: optional rendered item pictures. A file at assets/ui/items/<id>.webp replaces the drawn icon automatically (grid and detail panel); no file = the drawn icon. See docs/ITEM_ICONS.md.
 

@@ -348,9 +348,9 @@ class Engine{
    this.texs[i]=this.texFromBitmap(b,t.srgb!==false,true,true);b.close&&b.close();done++;onprog&&onprog('Painting the walls and rooftops…',0.1+0.85*done/T.length)}));
   if(J.ctl){const r=await fetch(base+J.ctl.file);const b=await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});this.ctlTex=this.texFromBitmap(b,false,false,true);if(J.ctl.hole){const r2=await fetch(base+J.ctl.hole);const b2=await createImageBitmap(await r2.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});this.ctlHTex=this.texFromBitmap(b2,false,false,true)}}
   this.detail=[];for(const f of J.detail||[]){const r=await fetch(base+f);const b=await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'});this.detail.push(this.texFromBitmap(b,true,true,true))}
-  // optional photographic overrides dropped into assets/tex/ (ground detail, wall detail pack, stone) - missing files simply keep the packed look
+  // optional photographic overrides dropped into assets/tex/ (wall detail pack, stone) - missing files simply keep the packed look
   {const rd=async f=>{try{const r=await fetch(base+f);if(!r.ok)return null;return await createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'})}catch(x){return null}};
-   for(let i=0;i<this.detail.length;i++){const nm=String((J.detail||[])[i]||'').split('/').pop();if(!nm)continue;const b=await rd('assets/tex/'+nm);if(b)this.detail[i]=this.texFromBitmap(b,true,true,true)}
+   // the ground keeps its original packed cobble / dirt / grass detail (0.9.56: the 0.9.55 ground overrides were removed on request)
    const pb=await rd('assets/tex/ph_detail.webp');if(pb)this.phTex=this.texFromBitmap(pb,false,true,true);
    if(!this.stoneTex)await this.loadStoneTex(base)}
   // VAO for geometry

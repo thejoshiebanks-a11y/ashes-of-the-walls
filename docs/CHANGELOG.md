@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.56
+- Faces: everyone who speaks now gets a real portrait in the conversation circle (cut from the game frame only when the face is on screen and turned to the camera; retries until it works, saved in the save file). A painted bust shows for the first moment instead of a letter. The same faces appear in Relationships and the Character list.
+- Character page rebuilt after the reference: people list on the left, your character live in 3D in the middle (the camera turns to the front of him, drag sideways to turn him; camera and facing are restored on close), profile and stats panel with About on the right. Tap anyone in the list to see their portrait and bond stats.
+- Ground: the 0.9.55 grass/dirt/cobble overrides were removed, the original cobblestone ground is back. (assets/tex/dt_*.jpg are now unused and may be deleted.)
+- Not verified on a phone.
+
 ## 0.9.55
 - Menu: each section now uses your supplied backgrounds (assets/ui/env_*.jpg); Missions shows real scene pictures.
 - Inventory: your 19 photoreal item icons (assets/ui/items/*.webp). Tapping an item shows a large picture you can drag to turn (tilt/spin of the flat picture, not a true 3D model).

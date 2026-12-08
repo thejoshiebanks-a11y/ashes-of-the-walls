@@ -20,23 +20,55 @@
   /* ---------------------------------------------------------------- capture: faces, moments and the backdrop from the game's own camera ---------------------------------------------------------------- */
   const CAP = GM.capture = {
     ok: () => !!(root.__E && root.__E.canvas && S.debug && S.debug.G && S.debug.G.ready()),
-    face(n, done) {
-      try {
-        if (!CAP.ok() || !n) return; const G = S.debug.G, cv = root.__E.canvas, W = cv.width, H = cv.height, gy = G.gh(n.x, n.z);
-        const hy = (n.a && n.a._hy != null) ? n.a._hy : gy + (n.h || 1.6) * .93, top = G.project(n.x, hy + .17, n.z), bot = G.project(n.x, hy - .2, n.z);
-        if (!top || !bot || !(top.cw > .2) || !(bot.cw > .2)) return;
-        const px = c => ((c.cx / c.cw) * .5 + .5) * W, py = c => (1 - ((c.cy / c.cw) * .5 + .5)) * H, x = px(top), y = (py(top) + py(bot)) / 2, s = Math.abs(py(bot) - py(top)) * 1.1;
-        if (!(s > 30) || s > H * 1.3 || x < s / 2 || x > W - s / 2 || y < s / 2 || y > H - s / 2) return;
-        root.__shot = { rect: { x, y, s }, n: 224, cb: url => { if (url) done(url); } };
-      } catch (e) { }
-    },
     scene(done, w, hh) { try { if (!CAP.ok()) return; const W = root.__E.canvas.width, H = root.__E.canvas.height; root.__shot = { rect: { x: W / 2, y: H / 2, s: W }, n: w || 176, h: hh || Math.round((w || 176) * 9 / 16), cb: url => { if (url) done(url); } }; } catch (e) { } }
   };
-  if (S.on) S.on('crowd:talk', d => {
-    setTimeout(() => {
-      try { const n = S.crowd && S.crowd.byId && S.crowd.byId(d.id), e = n && S.life && S.life.get(n.id); if (!e || e.pic) return; CAP.face(n, url => { e.pic = url; }); } catch (x) { }
-    }, 1300);
-  });
+  /* ---------------------------------------------------------------- faces: a portrait of whoever speaks (dialogue seal, relationships, character list) ----------------------------------------------------------------
+     The picture is cut from the game's own frame, but only at a moment when the face is really on screen: the head is inside the frame, large enough, and turned toward the camera.
+     It keeps trying (every 250 ms, up to 10 s) so a cut to the wrong shot never loses it; the result is remembered in the save (state.faces) and on the person's relationship entry. */
+  const FACES = S.faces = {
+    _m: {}, busy: {},
+    map() { const st = S.state; return st ? (st.faces = st.faces || {}) : FACES._m; },
+    key: n => String(n || '').trim().toLowerCase(),
+    get(name) { const m = FACES.map(), k = FACES.key(name); if (m[k]) return m[k]; try { const e = S.life && S.life.all().find(x => x.pic && (x.name === name || x.first === name)); if (e) { m[k] = e.pic; return e.pic; } } catch (x) { } return ''; },
+    put(name, url) { if (!name || !url) return; FACES.map()[FACES.key(name)] = url; try { S.life && S.life.all().forEach(e => { if ((e.name === name || e.first === name) && !e.pic) e.pic = url; }); } catch (x) { } try { S.emit && S.emit('faces:update', { name, url }); } catch (x) { } },
+    /* a calm painted bust for the half-second before the real portrait arrives (never a bare letter) */
+    ph(name) {
+      let hsh = 7; String(name || '?').split('').forEach(c => { hsh = (hsh * 31 + c.charCodeAt(0)) >>> 0; });
+      const sk = ['#e9c4a2', '#d9a982', '#c48f68', '#f1d2b6'][hsh % 4], hr = ['#2a1d15', '#4a3022', '#1b1613', '#6b4a2c', '#8a6a3a', '#3a2a24'][(hsh >> 3) % 6];
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="b" cx="50%" cy="35%" r="80%"><stop offset="0" stop-color="#4b3a28"/><stop offset="1" stop-color="#1a120b"/></radialGradient></defs><rect width="100" height="100" fill="url(#b)"/><path d="M14 100c2-22 16-30 36-30s34 8 36 30z" fill="#3b2d21"/><rect x="43" y="56" width="14" height="16" rx="6" fill="' + sk + '"/><ellipse cx="50" cy="40" rx="17" ry="20" fill="' + sk + '"/><path d="M31 40c-3-20 9-28 20-27 13 0 22 9 19 27-3-8-6-12-12-14-8 4-19 4-27 14z" fill="' + hr + '"/></svg>';
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    },
+    actorOf(line) {
+      try {
+        const sp = line && line.speaker; if (!sp) return null; if (line.npc && line.npc.actor) return line.npc.actor;
+        const A = S.actors; if (sp.id === 'anchor') return A.anchor; if (A.npcs && A.npcs[sp.id]) return A.npcs[sp.id];
+        const l = (root.__actors && root.__actors.list) || []; return l.find(a => a && a.cr && (a.cr.first === sp.name || a.cr.name === sp.name)) || null;
+      } catch (x) { return null; }
+    },
+    /* one attempt: returns true when a frame has been requested */
+    snap(a, done) {
+      try {
+        if (!CAP.ok() || !a || a.hidden || root.__shot) return false;
+        const G = S.debug.G, cv = root.__E.canvas, W = cv.width, H = cv.height, gy = G.gh(a.x, a.z), u0 = a._hy != null ? a._hy - gy : Math.max(.45, (a.scale || 1) * 1.7 * .93), u = Math.max(.4, u0), hy = gy + u + u * .02, hh = u * .27;
+        const top = G.project(a.x, hy + hh * .56, a.z), bot = G.project(a.x, hy - hh * .44, a.z); if (!top || !bot || !(top.cw > .25) || !(bot.cw > .25)) return false;
+        const px = c => ((c.cx / c.cw) * .5 + .5) * W, py = c => (1 - ((c.cy / c.cw) * .5 + .5)) * H, x = px(top), y = (py(top) + py(bot)) / 2, s = Math.abs(py(bot) - py(top)) * 1.18;
+        if (!(s >= 34) || s > H * 1.4 || x < s * .55 || x > W - s * .55 || y < s * .55 || y > H - s * .55) return false;
+        const cc = root.__cine, P = S.actors && S.actors.player, cx = cc && cc.on && cc.pos ? cc.pos[0] : (P ? P.x : a.x), cz = cc && cc.on && cc.pos ? cc.pos[2] : (P ? P.z : a.z + 1), dx = cx - a.x, dz = cz - a.z, L = Math.hypot(dx, dz) || 1;
+        if ((Math.sin(a.yaw || 0) * dx + Math.cos(a.yaw || 0) * dz) / L < .3) return false;        // the back or side of the head is not a portrait
+        root.__shot = { rect: { x, y, s }, n: 224, cb: url => { if (url) done(url); } }; return true;
+      } catch (e) { return false; }
+    },
+    /* watch(getActor, names, cb): keep trying until a clean portrait of that person exists */
+    watch(getActor, names, cb) {
+      names = [].concat(names).filter(Boolean); if (!names.length) return; const have = names.map(FACES.get).find(Boolean); if (have) { if (cb) cb(have); return; }
+      const id = FACES.key(names[0]); if (FACES.busy[id]) { FACES.busy[id].cbs.push(cb); return; } const job = FACES.busy[id] = { cbs: [cb], n: 0 };
+      const fin = url => { clearInterval(job.iv); delete FACES.busy[id]; if (url) { names.forEach(n => FACES.put(n, url)); job.cbs.forEach(f => { try { f && f(url); } catch (x) { } }); } };
+      job.iv = setInterval(() => { if (++job.n > 40) return fin(null); const a = typeof getActor === 'function' ? getActor() : getActor; if (a) FACES.snap(a, fin); }, 250);
+    }
+  };
+  if (S.on) S.on('crowd:talk', d => { try { const n = S.crowd && S.crowd.byId && S.crowd.byId(d.id); if (n) FACES.watch(() => n.actor, [n.first, n.name], null); } catch (x) { } });
+  /* people who stand near you and face you also get a portrait (so everyone in the relationships list has a face), a few at a time */
+  setInterval(() => { try { if (!CAP.ok() || !S.life || !S.crowd || !S.crowd.roster || (S.fsm && S.fsm.is && !S.fsm.is('play', 'dialogue'))) return; const G = S.debug.G, me = G.pos(); const e = S.life.all().find(x => !x.pic && !FACES.get(x.first || x.name)); if (!e) return; const n = S.crowd.byId(e.id); if (!n || !n.actor || Math.hypot(n.x - me.x, n.z - me.z) > 8) return; FACES.watch(() => n.actor, [e.first, e.name], null); } catch (x) { } }, 3000);
   const hookSnap = () => { if (S.life && !S.life.snap) S.life.snap = m => { CAP.scene(url => { m.img = url; const e = S.life.all().find(x => x.mem.indexOf(m) >= 0); if (e) e.mem.slice(0, -6).forEach(o => { delete o.img; }); }); }; };
   hookSnap();
 
@@ -158,7 +190,26 @@
 #sv-gm .gm-itm .art .spin>img,#sv-gm .gm-itm .art .spin>svg{backface-visibility:visible;-webkit-backface-visibility:visible}
 #sv-gm .gm-itm .art .shd{position:absolute;left:18%;right:18%;bottom:calc(-.6*var(--u));height:calc(2.4*var(--u));border-radius:50%;background:radial-gradient(rgba(0,0,0,.6),transparent 70%);pointer-events:none}
 #sv-gm .gm-itm .art .tip{position:absolute;left:0;right:0;top:0;text-align:center;font:italic 400 calc(1.6*var(--u)) 'Spectral',serif;color:rgba(235,222,190,.7);pointer-events:none}
-@media (orientation:portrait){#sv-gm .gm-bd{flex-direction:column;overflow-y:auto}#sv-gm .gm-info,#sv-gm .gm-ml,#sv-gm .gm-rl,#sv-gm .gm-ro,#sv-gm .gm-sn,#sv-gm .gm-cl{flex:0 0 auto}#sv-gm .gm-map{min-height:55vh}#sv-gm .gm-sy{grid-template-columns:1fr}#sv-gm .gm-logo b{display:none}#sv-gm .gm-tab span.t{display:none}}`;
+@media (orientation:portrait){#sv-gm .gm-bd{flex-direction:column;overflow-y:auto}#sv-gm .gm-info,#sv-gm .gm-ml,#sv-gm .gm-rl,#sv-gm .gm-ro,#sv-gm .gm-sn,#sv-gm .gm-cl{flex:0 0 auto}#sv-gm .gm-map{min-height:55vh}#sv-gm .gm-sy{grid-template-columns:1fr}#sv-gm .gm-logo b{display:none}#sv-gm .gm-tab span.t{display:none}}
+/* 0.9.56 character page: people list, live 3D stage, profile panel (after the reference) */
+#sv-gm.live{background:transparent}#sv-gm.live .gm-bg{opacity:0;animation:none}#sv-gm.live .gm-bgs{background:linear-gradient(90deg,rgba(10,6,3,.78),rgba(10,6,3,.18) 30%,rgba(10,6,3,0) 50%,rgba(10,6,3,.18) 70%,rgba(10,6,3,.82)),linear-gradient(rgba(10,6,3,.5),rgba(10,6,3,0) 22%,rgba(10,6,3,0) 78%,rgba(10,6,3,.7)),radial-gradient(90% 90% at 50% 50%,transparent 55%,rgba(0,0,0,.5))}
+#sv-gm.chs .gm-bd{gap:calc(1.2*var(--u))}
+#sv-gm .gm-chl{flex:0 0 calc(34*var(--u));display:flex;flex-direction:column;min-height:0;padding-left:calc(.6*var(--u));padding-right:calc(.6*var(--u))}#sv-gm .gm-chl.gm-col{background:var(--pn)}
+#sv-gm .gm-chl .gm-col{gap:calc(.7*var(--u));flex:1 1 auto;padding:0}
+#sv-gm .gm-cr{position:relative;display:flex;align-items:center;gap:calc(1.2*var(--u));width:100%;text-align:left;padding:calc(.5*var(--u)) calc(1*var(--u)) calc(.5*var(--u)) calc(.5*var(--u));border:calc(.16*var(--u)) solid rgba(201,164,92,.28);border-radius:calc(.4*var(--u));background:linear-gradient(rgba(46,34,22,.85),rgba(24,17,11,.9));cursor:pointer;flex:0 0 auto;transition:all .15s}
+#sv-gm .gm-cr .gm-cf{flex:0 0 calc(8.4*var(--u));height:calc(8.4*var(--u));border-radius:calc(.4*var(--u));background:#2a1e12 center/cover no-repeat;border:calc(.14*var(--u)) solid rgba(201,164,92,.55)}
+#sv-gm .gm-cr .gm-cn{flex:1;min-width:0}#sv-gm .gm-cr b{display:block;font:600 calc(2.3*var(--u)) 'Spectral',serif;color:#f5e8c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sv-gm .gm-cr small{display:block;font-size:calc(1.9*var(--u));color:#cdbf9f;margin-top:calc(.2*var(--u));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sv-gm .gm-cr .gm-cb{flex:0 0 calc(4.2*var(--u));height:calc(4.6*var(--u));opacity:.55}#sv-gm .gm-cr .gm-cb svg{width:100%;height:100%}
+#sv-gm .gm-cr.on{border-color:#f0cf7c;background:linear-gradient(rgba(120,88,40,.72),rgba(60,42,20,.85));box-shadow:0 0 calc(1.6*var(--u)) rgba(232,196,106,.55),inset 0 0 calc(1.4*var(--u)) rgba(232,196,106,.22)}#sv-gm .gm-cr.on::before{content:"»";position:absolute;left:calc(-2.6*var(--u));top:50%;transform:translateY(-50%);font:700 calc(4*var(--u)) serif;color:#ffd77a;text-shadow:0 0 calc(1*var(--u)) #ffb840}
+#sv-gm .gm-chs{position:relative;flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;cursor:grab}
+#sv-gm .gm-chs.is3d .gm-fb{display:none}#sv-gm .gm-chs .gm-tip{position:absolute;left:50%;bottom:calc(1.4*var(--u));transform:translateX(-50%);font:italic 400 calc(1.9*var(--u)) 'Spectral',serif;color:#e7dcc0;background:rgba(10,6,3,.55);border:calc(.14*var(--u)) solid rgba(201,164,92,.45);padding:calc(.4*var(--u)) calc(1.6*var(--u));border-radius:calc(2*var(--u));pointer-events:none;opacity:0;transition:opacity .3s}#sv-gm .gm-chs.is3d .gm-tip{opacity:.9}
+#sv-gm .gm-chs .gm-fp{width:min(100%,calc(30*var(--u)));aspect-ratio:1/1;border-radius:50%;max-height:80%}#sv-gm .gm-chs .gm-pl{margin-top:calc(1.4*var(--u));font:600 calc(3.2*var(--u)) 'Cinzel',serif;color:#f5e8c4;text-shadow:0 calc(.3*var(--u)) calc(1*var(--u)) #000}
+#sv-gm .gm-chr{flex:0 0 calc(44*var(--u));min-height:0;gap:0}
+#sv-gm .gm-chh{display:flex;align-items:flex-start;justify-content:space-between}#sv-gm .gm-chh h2{margin:0;line-height:1.05;font:600 calc(3.2*var(--u)) 'Spectral',serif;color:#f7ead0}#sv-gm .gm-lv{font:600 calc(2.1*var(--u)) 'Spectral',serif;margin:0 0 calc(.4*var(--u));color:#efe3c6}#sv-gm .gm-em{width:calc(6*var(--u));height:calc(7*var(--u));opacity:.7}#sv-gm .gm-em svg{width:100%;height:100%}
+#sv-gm .gm-sb{font:600 calc(2.3*var(--u)) 'Spectral',serif;letter-spacing:0;text-transform:none;color:#e8c46a;border-top:0;border-bottom:calc(.14*var(--u)) solid rgba(201,164,92,.45);padding:0 0 calc(.2*var(--u));margin:calc(.7*var(--u)) 0 calc(.3*var(--u))}
+#sv-gm .gm-chr .gm-pf{grid-template-columns:calc(3.2*var(--u)) calc(12*var(--u)) 1fr;height:calc(2.7*var(--u));margin:0;font-size:calc(1.95*var(--u))}#sv-gm .gm-chr .gm-sr{grid-template-columns:calc(3.2*var(--u)) calc(11*var(--u)) 1fr calc(5*var(--u));height:calc(2.7*var(--u));margin:0;font-size:calc(1.95*var(--u))}#sv-gm .gm-chr .gm-pf em,#sv-gm .gm-chr .gm-sr>span{white-space:nowrap}#sv-gm .gm-chr .gm-pf .uk-i,#sv-gm .gm-chr .gm-sr .uk-i{width:calc(2.4*var(--u));height:calc(2.4*var(--u))}#sv-gm .gm-chr .gm-bar{height:calc(1.2*var(--u))}#sv-gm .gm-chr .gm-sr>b{font-size:calc(2*var(--u))}#sv-gm .gm-chr{padding-top:calc(.9*var(--u));padding-bottom:calc(.6*var(--u))}#sv-gm .gm-chr>div{flex-shrink:1}
+#sv-gm .gm-ab p{font-size:calc(1.85*var(--u));line-height:1.25}#sv-gm .gm-ab{margin-top:calc(.8*var(--u));padding:calc(.7*var(--u)) calc(1.4*var(--u));border:calc(.16*var(--u)) solid rgba(201,164,92,.4);border-radius:calc(.4*var(--u));background:rgba(0,0,0,.22)}#sv-gm .gm-ab .gm-sb{margin-top:calc(.6*var(--u));font-size:calc(2.3*var(--u));border-bottom:0}#sv-gm .gm-ab p{margin:0;color:#e6d9b8}
+`;
 
   /* ---------------------------------------------------------------- helpers over the real story data ---------------------------------------------------------------- */
   const pointById = id => (S.world && S.world.points().find(p => p.id === id)) || null;
@@ -167,7 +218,8 @@
   const labelOf = p => p ? (p.label || (charName(p) ? charName(p) + (placeName(p) ? ' · ' + placeName(p) : '') : placeName(p)) || 'Destination') : '';
   const dayNow = () => (S.state && S.state.day) || 1;
   const mkFocus = p => { try { const q = S.world.pos(p); return { x: q.x, z: q.z, name: labelOf(p) }; } catch (e) { return null; } };
-  const pic = (e, cls) => h('span', { class: 'gm-seal ' + (cls || ''), style: e.pic ? 'background-image:url("' + e.pic + '")' : '', text: e.pic ? '' : (e.first || e.name || '?')[0] });
+  const faceOf = e => e.pic || (S.faces && S.faces.get(e.first || e.name)) || '';
+  const pic = (e, cls) => { const f = faceOf(e), u = f || (S.faces ? S.faces.ph(e.first || e.name) : ''); return h('span', { class: 'gm-seal ' + (cls || ''), style: u ? 'background-image:url("' + u + '")' : '' }); };
 
   /* ---------------------------------------------------------------- tabs ---------------------------------------------------------------- */
   function mapTab(c) {
@@ -268,20 +320,81 @@
   }
   function useItem(id) { const r = S.items.use(id); if (S.ui && r.text) S.ui.toast(r.text); else if (S.ui && r.why) S.ui.toast(r.why); render(); }
 
+  /* ---- the live 3D character stage ----
+     The Character page shows YOU, in 3D, in the real town: the game camera swings round to the front of your character, who turns to face it; the town behind (a wall, a lane) is the background.
+     Drag sideways to turn him. Closing the page puts the camera and his facing back exactly as they were. */
+  const LIVE = {
+    on: false, saved: null, rot: 0, base: 0, tm: 0,
+    ok: () => !!(CAP.ok() && root.__cine && S.actors && S.actors.player && !S.actors.player.hidden && root.__world && root.__world.cast),
+    pick(P, gy, u) {
+      const W = root.__world, d = Math.max(1.6, u * 3.6), cy = gy + u * .6, ty = gy + u * .56, L = Math.hypot(d, cy - ty); let best = P.yaw || 0, bs = -1e9;
+      for (let i = 0; i < 16; i++) {
+        const th = (P.yaw || 0) + (i < 8 ? i : i - 16) * Math.PI / 8, sx = Math.sin(th), sz = Math.cos(th); let sc = Math.cos(th - (P.yaw || 0)) * .25;
+        try {
+          const hc = W.cast([P.x, ty, P.z], [sx * d / L, (cy - ty) / L, sz * d / L], L + .15); if (hc && hc.t != null && hc.t < L + .1) continue;
+          const cg = S.debug.G.gh(P.x + sx * d, P.z + sz * d); if (isFinite(cg) && cg + .25 > cy) continue;
+          const hb = W.cast([P.x, ty, P.z], [-sx * .99, .12, -sz * .99], 40), b = hb && hb.t != null ? hb.t : 99;
+          sc += b < 1.8 * Math.max(1, u * .8) ? -4 : b <= 11 ? -Math.abs(b - 5) * .3 : -2.2;
+        } catch (e) { }
+        if (sc > bs) { bs = sc; best = th; }
+      }
+      return best;
+    },
+    start() {
+      if (LIVE.on) return true; if (!LIVE.ok() || !el) return false; if (root.__shot) { clearTimeout(LIVE.tm); LIVE.tm = setTimeout(() => { if (tab === 'character' && selChar === 'me' && el && !el.hidden && LIVE.start()) { const st = el.querySelector('.gm-chs'); if (st) st.classList.add('is3d'); } }, 120); return false; }
+      try {
+        const P = S.actors.player, G = S.debug.G, gy = G.gh(P.x, P.z), u = Math.max(.4, (P._hy != null ? P._hy : gy + (P.scale || 1) * 1.7 * .93) - gy), th = LIVE.pick(P, gy, u), d = Math.max(1.6, u * 3.6), C = root.__cine;
+        LIVE.saved = { on: C.on, pos: C.pos.slice(), target: C.target.slice(), fov: C.fov, yaw: P.yaw, look: P.lookPt || null };
+        LIVE.base = th; LIVE.rot = 0; P.yaw = th; P.lookPt = null;
+        C.pos = [P.x + Math.sin(th) * d, gy + u * .6, P.z + Math.cos(th) * d]; C.target = [P.x, gy + u * .56, P.z]; C.fov = .55; C.on = true; LIVE.on = true; el.classList.add('live');
+        return true;
+      } catch (e) { return false; }
+    },
+    spin(dx) { try { const P = S.actors.player; if (!LIVE.on || !P) return; LIVE.rot += dx * .011; P.yaw = LIVE.base + LIVE.rot; } catch (e) { } },
+    stop() {
+      clearTimeout(LIVE.tm); if (el) el.classList.remove('live'); if (!LIVE.on) return; LIVE.on = false;
+      try { const C = root.__cine, sv = LIVE.saved, P = S.actors && S.actors.player; if (sv) { C.on = sv.on; C.pos = sv.pos; C.target = sv.target; C.fov = sv.fov; if (P) { P.yaw = sv.yaw; P.lookPt = sv.look; } } } catch (e) { } LIVE.saved = null;
+    }
+  };
+  GM.live = LIVE;
+  let selChar = 'me';
   function characterTab(c) {
-    const pl = S.state.player || {}, I = S.items, D = root.__hudData ? root.__hudData() : { hp: 100, hpMax: 100 }, sp = S.hud ? S.hud.sp() : 100, sn = I.levelSpan(), o = equipped()[0];
-    const fr = S.life ? S.life.list().length : 0, qd = Object.keys(S.state.quests).filter(id => S.state.quests[id].status === 'done').length, mins = Math.round((S.state.playSec || 0) / 60), pp = root.__hudPortrait;
-    const fem = pl.gender === 'f';
-    const left = h('div', { class: 'gm-cl' }, h('div', { class: 'gm-frame', style: pp ? 'background-image:url("' + pp + '")' : '', text: pp ? '' : (pl.name || '?')[0] }));
-    const bar = (cls, ico, lb, v, m) => h('div', { class: 'gm-sr' }, ic(ico), h('span', { text: lb }), h('div', { class: 'gm-bar ' + cls }, h('b', { style: 'width:' + Math.max(0, Math.min(100, v / m * 100)) + '%' })), h('b', { text: Math.ceil(v) }));
+    const pl = S.state.player || {}, I = S.items, L = S.life, D = root.__hudData ? root.__hudData() : { hp: 100, hpMax: 100 }, sp = S.hud ? S.hud.sp() : 100, sn = I.levelSpan(), o = equipped()[0], fem = pl.gender === 'f';
+    const people = L ? L.list() : [], qd = Object.keys(S.state.quests).filter(id => S.state.quests[id].status === 'done').length, mins = Math.round((S.state.playSec || 0) / 60), pp = root.__hudPortrait || '';
+    if (selChar !== 'me' && !people.some(e => e.id === selChar)) selChar = 'me';
+    const e = selChar === 'me' ? null : L.get(selChar);
+    /* left: the people list (you first) */
+    const row = (id, face, nm, sub, badge) => h('button', { type: 'button', class: 'gm-cr' + (id === selChar ? ' on' : ''), onclick: () => { if (selChar !== id) { selChar = id; render(); } } },
+      h('span', { class: 'gm-cf', style: 'background-image:url("' + (face || (S.faces ? S.faces.ph(nm) : '')) + '")' }), h('span', { class: 'gm-cn' }, h('b', { text: nm }), h('small', { text: sub })), h('span', { class: 'gm-cb uk-i', html: badge ? UK.emblem() : '' }));
+    const lcol = h('div', { class: 'gm-col' }); lcol.append(row('me', pp, pl.name || 'You', 'Lv. ' + I.level(), true)); people.forEach(x => lcol.append(row(x.id, faceOf(x), x.name, L.stageLabel(x), false)));
+    const left = pn('gm-chl', lcol);
+    /* centre: the live stage (you) or the portrait (someone you know) */
+    const stage = h('div', { class: 'gm-chs' });
+    if (!e) {
+      stage.append(h('div', { class: 'gm-frame gm-fb', style: pp ? 'background-image:url("' + pp + '")' : '', text: pp ? '' : (pl.name || '?')[0] }), h('div', { class: 'gm-tip', text: 'Drag to turn' }));
+      let x0 = null; stage.addEventListener('pointerdown', ev => { x0 = ev.clientX; try { stage.setPointerCapture(ev.pointerId); } catch (q) { } }); stage.addEventListener('pointermove', ev => { if (x0 == null) return; LIVE.spin(ev.clientX - x0); x0 = ev.clientX; }); const up = () => { x0 = null; }; stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    } else stage.append(h('div', { class: 'gm-frame gm-fp', style: 'background-image:url("' + (faceOf(e) || (S.faces ? S.faces.ph(e.first || e.name) : '')) + '")' }), h('div', { class: 'gm-pl', text: e.name }));
+    /* right: profile, stats, about */
     const prof = (k, lb, v) => h('div', { class: 'gm-pf' }, ic(k), h('em', { text: lb }), h('b', { text: v }));
-    const right = pn('gm-col', h('div', { style: 'display:flex;align-items:flex-start;justify-content:space-between' }, h('div', null, h('h2', { text: pl.name || 'You' }), h('p', { style: 'font:600 calc(2.8*var(--u)) Cinzel,serif;margin:calc(.3*var(--u)) 0 calc(.6*var(--u))', text: 'Lv. ' + I.level() })), h('span', { class: 'uk-i', style: 'width:calc(6*var(--u));height:calc(7*var(--u))', html: UK.emblem() })),
-      h('div', { style: 'display:flex;align-items:center;gap:calc(1*var(--u))' }, h('div', { class: 'gm-bar', style: 'flex:1' }, h('b', { style: 'width:' + (sn.at / sn.need * 100) + '%' })), h('span', { style: 'font:600 calc(1.9*var(--u)) Cinzel,serif', text: sn.at + ' / ' + sn.need + ' XP' })),
-      h('div', { class: 'gm-sub', text: 'Profile' }), prof(fem ? 'female' : 'male', 'Gender', fem ? 'Female' : 'Male'), prof('mic', 'Voice', cap(pl.voice || 'steady')), prof('shirt', 'Clothing', o ? o.name : '—'), prof('sword', 'Difficulty', cap(pl.difficulty || 'soldier')),
-      h('div', { class: 'gm-sub', text: 'Condition' }), bar('hp', 'hp', 'Health', D.hp, D.hpMax), bar('sp', 'sp', 'Stamina', sp, 100),
-      h('div', { class: 'gm-sub', text: 'Journey' }), prof('fam', 'People known', String(fr)), prof('missions', 'Missions done', String(qd)), prof('clock', 'Time played', mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min'), prof('flag', 'Day', String(dayNow())),
-      h('div', { class: 'gm-sub', text: 'About ' + (pl.name || 'you') }), h('p', { class: 'it', style: 'color:#e6d9b8', text: (pl.name || 'You') + ' lives in Shiganshina District, behind Wall Maria. Every day here is small and ordinary, and it is worth remembering.' }));
-    c.append(left, right); primary = null;
+    const bar = (cls, ico, lb, v, m, txt) => h('div', { class: 'gm-sr' }, ic(ico), h('span', { text: lb }), h('div', { class: 'gm-bar ' + cls }, h('b', { style: 'width:' + Math.max(0, Math.min(100, v / m * 100)) + '%' })), h('b', { text: txt != null ? txt : String(Math.ceil(v)) }));
+    let right;
+    if (!e) {
+      right = pn('gm-chr gm-col', h('div', { class: 'gm-chh' }, h('div', null, h('h2', { text: pl.name || 'You' }), h('p', { class: 'gm-lv', text: 'Lv. ' + I.level() })), h('span', { class: 'uk-i gm-em', html: UK.emblem() })),
+        h('div', { style: 'display:flex;align-items:center;gap:calc(1*var(--u))' }, h('div', { class: 'gm-bar', style: 'flex:1' }, h('b', { style: 'width:' + (sn.at / sn.need * 100) + '%' })), h('span', { style: 'font:600 calc(1.9*var(--u)) Cinzel,serif', text: sn.at + ' / ' + sn.need + ' XP' })),
+        h('div', { class: 'gm-sub gm-sb', text: 'Profile' }), prof(fem ? 'female' : 'male', 'Gender', fem ? 'Female' : 'Male'), prof('mic', 'Voice', cap(pl.voice || 'steady')), prof('shirt', 'Clothing', o ? o.name : '—'),
+        h('div', { class: 'gm-sub gm-sb', text: 'Stats' }), bar('hp', 'hp', 'Health', D.hp, D.hpMax), bar('sp', 'sp', 'Stamina', sp, 100), prof('fam', 'Friends', String(people.length)), prof('missions', 'Missions', String(qd)),
+        h('div', { class: 'gm-ab' }, h('p', { class: 'it', text: 'Lives in Shiganshina District, behind Wall Maria.' })));
+    } else {
+      const k = L.stageOf(e), P = L.profile(e), rom = L.romanceOpen(e), rk = L.romStage(e), nx = L.nextLevel(e), sc = L.score(e), age = e.age === 'child' ? 'Child' : e.age === 'elder' ? 'Elder' : 'Adult';
+      right = pn('gm-chr gm-col', h('div', { class: 'gm-chh' }, h('div', null, h('h2', { text: e.name }), h('p', { class: 'gm-lv', text: L.STAGES[k].label })), h('span', { class: 'uk-i gm-em', html: UK.emblem() })),
+        h('div', { style: 'display:flex;align-items:center;gap:calc(1*var(--u))' }, h('div', { class: 'gm-bar', style: 'flex:1' }, h('b', { style: 'width:' + Math.round(L.progress(e) * 100) + '%' })), h('span', { style: 'font:600 calc(1.9*var(--u)) Cinzel,serif', text: nx ? sc + ' / ' + nx.score : 'Max' })),
+        h('div', { class: 'gm-sub gm-sb', text: 'Profile' }), prof(e.g === 'f' ? 'female' : 'male', 'Gender', e.g === 'f' ? 'Female' : 'Male'), prof('fam', 'Age', age), prof('shirt', 'Work', e.occ ? cap(e.occ) : '—'), prof('mic', 'Mood', L.moodLabel(e)),
+        h('div', { class: 'gm-sub gm-sb', text: 'Stats' }), bar('', 'fam', 'Familiarity', e.fam, 100, String(Math.round(e.fam))), bar('', 'trust', 'Trust', e.trust, 100, String(Math.round(e.trust))), bar('', 'star', 'Respect', e.resp, 100, String(Math.round(e.resp))), bar('aff', 'heart', 'Affection', rom && !(rk < 0 && e.status === 'none' && e.fr < 55) ? e.aff : 0, 100, rom && !(rk < 0 && e.status === 'none' && e.fr < 55) ? String(Math.round(e.aff)) : '—'),
+        h('div', { class: 'gm-ab' }, h('p', { class: 'it', text: [P.trait ? 'A ' + String(P.trait).toLowerCase() + ' ' + (e.occ || 'resident') + ' of the district.' : '', 'Feeling ' + L.moodLabel(e).toLowerCase() + ' today.'].filter(Boolean).join(' ') })));
+    }
+    c.append(left, stage, right); primary = null;
+    el.classList.toggle('chs', true);
+    if (!e) { if (LIVE.start()) stage.classList.add('is3d'); } else LIVE.stop();
   }
 
   /* ---- relationships ---- */
@@ -296,7 +409,7 @@
     const e = L.get(selPerson), k = L.stageOf(e), nx = L.nextLevel(e), sc = L.score(e), rom = L.romanceOpen(e), rk = L.romStage(e), near = nearby(e), P = L.profile(e);
     const stat = (id, lb, ico, lock) => h('div', { class: 'gm-sr ' + (id === 'aff' ? 'aff ' : '') + (lock ? 'lock' : ''), style: 'grid-template-columns:calc(3.4*var(--u)) calc(11*var(--u)) 1fr calc(5*var(--u))' }, ic(lock ? 'lock' : ico), h('span', { text: lb }), h('div', { class: 'gm-bar ' + (id === 'aff' ? 'aff' : '') }, h('b', { style: 'width:' + (lock ? 0 : Math.round(e[id])) + '%' })), h('b', { text: lock ? '—' : String(Math.round(e[id])) }));
     const sub = [e.age === 'child' ? 'Child' : e.age === 'elder' ? 'Elder' : 'Adult', e.occ ? cap(e.occ) : '', P.trait].filter(Boolean).join(' · ');
-    const hero = pn('', h('div', { class: 'gm-hero' }, h('div', { class: 'gm-big', style: e.pic ? 'background-image:url("' + e.pic + '")' : '', text: e.pic ? '' : (e.first || e.name || '?')[0] }), h('div', { style: 'flex:1;min-width:0' }, h('h2', { text: e.name }), h('p', { class: 'dim', text: sub + ' · ' + L.moodLabel(e) }),
+    const hero = pn('', h('div', { class: 'gm-hero' }, h('div', { class: 'gm-big', style: 'background-image:url("' + (faceOf(e) || (S.faces ? S.faces.ph(e.first || e.name) : '')) + '")' }), h('div', { style: 'flex:1;min-width:0' }, h('h2', { text: e.name }), h('p', { class: 'dim', text: sub + ' · ' + L.moodLabel(e) }),
       h('p', { style: 'font:600 calc(3*var(--u)) Cinzel,serif;color:var(--g2);display:flex;align-items:center;gap:calc(1*var(--u));margin:calc(.8*var(--u)) 0' }, ic('heart'), L.STAGES[k].label), h('div', { style: 'display:flex;align-items:center;gap:calc(1*var(--u))' }, h('div', { class: 'gm-bar', style: 'flex:1' }, h('b', { style: 'width:' + Math.round(L.progress(e) * 100) + '%' })), h('b', { style: 'font:600 calc(2*var(--u)) Cinzel,serif', text: nx ? sc + ' / ' + nx.score : 'Max' })),
       nx ? h('p', { class: 'dim it', style: 'font-size:calc(1.9*var(--u))', text: 'Next: ' + nx.label + '. ' + L.nextHint(e) }) : null)));
     const stats = pn('', title('Relationship stats'), stat('fam', 'Familiarity', 'fam'), stat('trust', 'Trust', 'trust'), stat('resp', 'Respect', 'star'), stat('aff', 'Affection', 'heart', !rom || (rk < 0 && e.status === 'none' && e.fr < 55)));
@@ -360,7 +473,7 @@
   }
   function render() { setEnv();
     if (!el) return; const keep = []; body.querySelectorAll('.gm-col,.gm-rc,.gm-info').forEach(x => keep.push(x.scrollTop));
-    if (tab !== 'map') S.map.release(); body.textContent = ''; primary = null;
+    if (tab !== 'map') S.map.release(); if (tab !== 'character') { LIVE.stop(); el.classList.remove('chs'); } body.textContent = ''; primary = null;
     el.querySelectorAll('.gm-tab').forEach(b => b.classList.toggle('on', b.dataset.t === tab)); el.querySelector('.gm-coins b').textContent = Number(S.items.coins()).toLocaleString('en-US');
     ({ map: mapTab, missions: missionsTab, inventory: inventoryTab, character: characterTab, relationships: relTab, system: systemTab })[tab](body);
     body.querySelectorAll('.gm-col,.gm-rc,.gm-info').forEach((x, i) => { if (keep[i]) x.scrollTop = keep[i]; });
@@ -395,11 +508,11 @@
   /* the blurred backdrop: a still from the game's camera, taken as the menu opens */
   function backdrop() { CAP.scene(url => { bgUrl = url; if (bgEl) bgEl.style.backgroundImage = 'url("' + url + '")'; }, 960, 540); CAP.scene(url => { sceneUrl = url; }, 360, 203); }
   GM.go = t => { if (!el || tab === t && !el.hidden) return; tab = last = t; panelX = null; render(); };
-  GM.open = t => { build(); hookSnap(); tab = last = (t && TABS.some(x => x[0] === t)) ? t : last; panelX = null; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; render(); CAP.scene(url => { sceneUrl = url; }, 360, 203); };
+  GM.open = t => { build(); hookSnap(); tab = last = (t && TABS.some(x => x[0] === t)) ? t : last; panelX = null; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; CAP.scene(url => { sceneUrl = url; }, 360, 203); render(); };
   GM.tab = () => tab;
   GM.isOpen = () => !!(el && !el.hidden);
-  GM.hide = () => { if (el) { S.map.release(); el.hidden = true; } };
-  GM.close = call => { if (el) { S.map.release(); el.hidden = true; } panelX = null; if (call !== false && call && API().resume) API().resume(); };
+  GM.hide = () => { LIVE.stop(); if (el) { S.map.release(); el.hidden = true; } };
+  GM.close = call => { LIVE.stop(); if (el) { S.map.release(); el.hidden = true; } panelX = null; if (call !== false && call && API().resume) API().resume(); };
   GM._h = { UK };
   if (typeof module !== 'undefined' && module.exports) module.exports = GM;
 })(typeof window !== 'undefined' ? window : globalThis);

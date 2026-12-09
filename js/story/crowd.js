@@ -38,7 +38,7 @@
     while (out.length < P.roster) {
       const home = order[hi++ % order.length], fid = fam++, sur = pick(d.names.s), g1 = r() < .5 ? 'm' : 'f';
       mk('adult', g1, home, fid, sur, pickOcc()); if (r() < .55 && out.length < P.roster) mk('adult', g1 === 'm' ? 'f' : 'm', home, fid, sur, pickOcc());
-      const kids = r() < .55 ? 1 + (r() < .4 ? 1 : 0) : 0; for (let k = 0; k < kids && out.length < P.roster; k++) mk('child', r() < .5 ? 'm' : 'f', home, fid, sur, 'child');
+      const kids = r() < .55 ? 1 + (r() < .4 ? 1 : 0) : 0; /* no children anywhere in town: the same number of households' extra members are grown-ups, so the streets stay as full */ for (let k = 0; k < kids && out.length < P.roster; k++) mk('adult', r() < .5 ? 'm' : 'f', home, fid, sur, pickOcc());
       if (r() < .2 && out.length < P.roster) mk('elder', r() < .5 ? 'm' : 'f', home, fid, sur, 'elder');
     }
     for (const n of out) { const pool = out.filter(o => o !== n && o.fam !== n.fam && o.plz === n.plz); for (let k = 0; k < 2 && pool.length; k++) { const f = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (n.friends.indexOf(f.id) < 0) n.friends.push(f.id); if (f.friends.indexOf(n.id) < 0) f.friends.push(n.id); } }
@@ -405,7 +405,7 @@
     const L = Ds.look(n.look); let top = L.top, bottom = L.bottom; if (n.occ === 'guard') { top = [.2, .27, .22]; bottom = [.26, .22, .17]; }
     const a = acquire(key, B.kind === 'creator' ? 'rig' : 'fuse');
     if (B.kind === 'fuse') { a.look = { skin: L.skin, hair: L.hair, top, bottom, shoes: L.shoes }; a.skipRe = BEARD; a.headScale = child ? 1.12 : 1; a.wide = child ? .94 : L.width; a.tintFn = null; }
-    else if (B.kind === 'donor') { const v = ((n._dv || 0) + (hashU(n.look, 0x51ed) * 8 | 0) * 0) % DVAR.length, dv = DVAR[(n._dv || 0) % DVAR.length], tc = DTINT[(n._dv || 0) === 0 ? 0 : (((n._dv || 0) * 3 + (hashU(n.look, 0x51ed) * 8 | 0)) % (DTINT.length - 1)) + 1]; a.look = null; a.skipRe = null; a.headScale = dv.h; a.wide = (.96 + (L.width - 1) * .5) * dv.w; a.tintFn = tc[0] === 1 && tc[1] === 1 ? null : (() => [tc[0], tc[1], tc[2], 0]); a._dvs = dv.s; }
+    else if (B.kind === 'donor') { const v = ((n._dv || 0) + (hashU(n.look, 0x51ed) * 8 | 0) * 0) % DVAR.length, dv = DVAR[(n._dv || 0) % DVAR.length], tc = DTINT[(n._dv || 0) === 0 ? 0 : (((n._dv || 0) * 3 + (hashU(n.look, 0x51ed) * 8 | 0)) % (DTINT.length - 1)) + 1]; a.look = null; a.skipRe = null; a.headScale = dv.h; a.wide = (.96 + (L.width - 1) * .5) * dv.w; a.tintFn = tc[0] === 1 && tc[1] === 1 ? null : (mat => /skin|face|head|eye|mouth|hand/i.test(String(mat || '')) ? null : [tc[0], tc[1], tc[2], 2]); a._dvs = dv.s; }
     else { try { S.teen.apply(a, C.creatorLook(n, key), 0); } catch (e) { return acquireFail(a, key); } a.live = tier === 'high'; a.headScale = (a.headScale || 1) * ag.h; a.wide = (a.wide || 1) * ag.w; }
     a.scale = ACT.scaleFor(ACT.bodyH(key), n.h * WS * (B.kind === 'donor' ? (a._dvs || 1) : 1)); n.body = key;
     a.an = null; a.hidden = false; a.x = n.x; a.z = n.z; a.yaw = n.yaw; a.gy = undefined; a.clipT = null; a.clipBlend = 0; a.fade = undefined; a.cr = n; a.cn = n; a.onPose = FX.onPose; a.forceClip = null; a.speed = 0; a.npcId = n.id; a.held = []; a.late = false; a.mat = null;

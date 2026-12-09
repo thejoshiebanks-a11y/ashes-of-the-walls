@@ -68,12 +68,6 @@
     "on": "enter:gate_watch"
    },
    {
-    "id": "report",
-    "text": "Tell Armin what you saw",
-    "marker": "kids",
-    "on": "talk:kids_day2"
-   },
-   {
     "id": "home",
     "text": "Go home to {anchor}",
     "marker": "anchor_home",
@@ -114,12 +108,6 @@
     "on": "talk:marta_day3"
    },
    {
-    "id": "kids",
-    "text": "Find the children in the Old Square",
-    "marker": "kids",
-    "on": "talk:kids_day3"
-   },
-   {
     "id": "gate",
     "text": "Meet {anchor} at the gate square",
     "marker": "anchor_gate",
@@ -135,33 +123,6 @@
   "reward": {
    "coins": 20,
    "xp": 60
-  }
- },
- "dreamers": {
-  "title": "Three dreamers",
-  "kind": "side",
-  "act": "prologue",
-  "summary": "Marta says three children keep playing near the plaza.",
-  "objectives": [
-   {
-    "id": "kids",
-    "text": "Find the children by the plaza",
-    "marker": "kids",
-    "on": "talk:kids_canal"
-   }
-  ],
-  "onComplete": [
-   {
-    "op": "toast",
-    "text": "Journal updated: Three dreamers"
-   }
-  ],
-  "reward": {
-   "coins": 4,
-   "xp": 25,
-   "items": {
-    "flower": 1
-   }
   }
  },
  "duty": {

@@ -27,59 +27,5 @@
   "g": "m",
   "age": "adult",
   "seed": 4242
- },
- "eren": {
-  "model": "eren",
-  "kind": "aot",
-  "head": 1.06,
-  "look": {
-   "top": [
-    0.5,
-    0.42,
-    0.33
-   ],
-   "shoes": [
-    0.22,
-    0.16,
-    0.12
-   ]
-  },
-  "height": 0.66
- },
- "armin": {
-  "model": "armin",
-  "kind": "aot",
-  "head": 1.06,
-  "look": {
-   "top": [
-    0.62,
-    0.6,
-    0.52
-   ],
-   "shoes": [
-    0.22,
-    0.16,
-    0.12
-   ]
-  },
-  "height": 0.635
- },
- "mikasa": {
-  "model": "mikasa",
-  "kind": "aot",
-  "head": 1.05,
-  "look": {
-   "top": [
-    0.5,
-    0.45,
-    0.42
-   ],
-   "shoes": [
-    0.2,
-    0.15,
-    0.12
-   ]
-  },
-  "height": 0.65
  }
 }

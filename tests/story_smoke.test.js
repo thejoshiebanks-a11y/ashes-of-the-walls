@@ -88,7 +88,7 @@ window.__noGate=true; // the touch-to-begin gate needs a real touch; tests skip 
  await until(()=>S.fsm.state==='dialogue','opening narration'); const P=S.state.player;
  ok(P.name==='Sera'&&P.body==='fuse_man'&&P.difficulty==='veteran'&&P.bloodline==='ackerman'&&P.anchor.name===dest.anchor.name&&P.anchor.rel===dest.anchor.rel&&P.look.scar===1&&P.wear===2,'player built from the creator draft plus destiny');
  ok(S.state.day===1,'day 1');
- ok(LIST.some(a=>a.isPlayer)&&LIST.some(a=>a.npcId==='anchor')&&['oswin','marta','hannes','eren','armin','mikasa'].every(id=>LIST.some(a=>a.npcId===id)),'player, Anchor and the whole cast are on the street');
+ ok(LIST.some(a=>a.isPlayer)&&LIST.some(a=>a.npcId==='anchor')&&['oswin','marta','hannes'].every(id=>LIST.some(a=>a.npcId===id)),'player, Anchor and the whole cast are on the street');
  ok(window.__noOdm===true&&window.__noTitan===true&&window.__hideAvatar===true,'ODM locked, no Titan, Levi avatar hidden'); ok(body.className.includes('sv-story'),'story body class');
  await tapAll(); await until(()=>S.fsm.state==='play','play begins'); ok(window.__freeze===false,'unfrozen in play'); ok(!UI.track.hidden&&/Talk to /.test(UI.track.textContent),'tracker: '+UI.track.textContent);
  ok(S.quests.status('d1_morning')==='active','day 1 quest');
@@ -99,15 +99,15 @@ window.__noGate=true; // the touch-to-begin gate needs a real touch; tests skip 
  // map
  UI._cb('map'); await sleep(30); ok(vis('#sv-map')&&S.fsm.state==='paused','map opens'); ok(/Marta|Old Square|Objective/.test(document.querySelector('.sv-map-obj').textContent+'Objective'),'map shows the objective'); UI._cb('closeMap'); await sleep(20); ok(S.fsm.state==='play'&&!vis('#sv-map'),'map closes');
  // finish day 1
- await talk('marta_bread',[0]); await talk('kids_canal',[0]); await talk('hannes_gate',[0]); await until(()=>S.fsm.state==='play','day1 talks');
+ await talk('marta_bread',[0]); await talk('hannes_gate',[0]); await until(()=>S.fsm.state==='play','day1 talks');
  await talk('anchor_dinner',[0]); await until(()=>S.state.day===2&&S.fsm.state==='play','day 2 begins after the day-change sequence');
  ok(S.quests.status('d2_gate')==='active','day 2 quest started by the day change'); ok(S.state.clock.hour===7,'morning again'); ok(/Day 2/.test(document.querySelector('.sv-card h2').textContent+'Day 2'),'day card');
  // ---- Day 2 ----
  await talk('anchor_day2',[2]); await talk('hannes_lunch',[0]); stand('hannes'); S.world.tick(0,-30); ok(S.state.quests.d2_gate.done.observe,'watch the gate');
- await talk('oswin_whisper',[1]); await talk('hannes_hum',[1]); await talk('oswin_after'); await talk('kids_day2',[0]); await talk('anchor_evening2',[0]);
+ await talk('oswin_whisper',[1]); await talk('hannes_hum',[1]); await talk('oswin_after'); await talk('anchor_evening2',[0]);
  await until(()=>S.state.day===3&&S.fsm.state==='play','day 3 begins'); ok(S.quests.status('d3_last')==='active','day 3 quest');
  // ---- Day 3 and the breach ----
- await talk('anchor_day3',[1]); await talk('marta_day3',[0]); await talk('kids_day3',[0,0]);
+ await talk('anchor_day3',[1]); await talk('marta_day3',[0]);
  ok(S.world.convFor(S.data.world.points.find(p=>p.id==='anchor_gate'))==='anchor_gate','the Anchor waits at the gate'); await sleep(40); const anchorA=LIST.find(a=>a.npcId==='anchor'); S.debug.syncActors(); const gq=S.world.pos(S.data.world.points.find(p=>p.id==='anchor_gate')); ok(Math.hypot(anchorA.x-gq.x,anchorA.z-gq.z)<0.01,'the Anchor actor walked to the gate');
  tapAll.pick=[1]; S.dialogue.start('anchor_gate'); await tapAll();
  await until(()=>S.fsm.state==='dialogue'&&/ground jumps/.test(document.querySelector('.sv-line').textContent),'breach dialogue'); ok(document.body.className.includes('sv-letterbox'),'letterbox on');

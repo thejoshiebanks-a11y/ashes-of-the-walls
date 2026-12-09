@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.57
+- Character page: the left box now holds only your own character (portrait, name, level, XP, gender, voice, clothing); everyone you meet stays in Relationships. Condition and journey stats sit on the right and auto-shrink to fit the phone, so nothing is cut off.
+- Menu: the L1/R1 chips are gone from the header; the Select/Confirm/Back hints sit at the very bottom with safe-area padding and overlap nothing.
+- Skin: duplicate-variation tint now colours only clothing (cloth-only shader mode with a skin/white guard) so nobody has green skin; the talking mouth for the donor townsfolk models sits on the mouth, not the nose.
+- Talk prompt: rounded dark translucent bar with a PlayStation square button, placed lower.
+- Save/Load: rebuilt after the reference (plaza backdrop, framed panel, Autosave card with picture, Slot 1-3 with faded emblem, coins, hint bar). Saves now keep a small picture of the game.
+- Story: Eren, Mikasa and Armin and their quests/dialogue are removed (also from the crowd; no children anywhere). Oswin, Marta and Hannes now stand at their spot only while the story needs them and are gone once you have walked away from them after the talk.
+- Tests updated for the removals. Not verified on a phone.
+
 ## 0.9.56
 - Faces: everyone who speaks now gets a real portrait in the conversation circle (cut from the game frame only when the face is on screen and turned to the camera; retries until it works, saved in the save file). A painted bust shows for the first moment instead of a letter. The same faces appear in Relationships and the Character list.
 - Character page rebuilt after the reference: people list on the left, your character live in 3D in the middle (the camera turns to the front of him, drag sideways to turn him; camera and facing are restored on close), profile and stats panel with About on the right. Tap anyone in the list to see their portrait and bond stats.

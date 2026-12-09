@@ -16,23 +16,5 @@
   "faction": "civilian",
   "tier": 3,
   "mono": "O"
- },
- "eren": {
-  "name": "Eren",
-  "faction": "child",
-  "tier": 1,
-  "mono": "E"
- },
- "armin": {
-  "name": "Armin",
-  "faction": "child",
-  "tier": 1,
-  "mono": "A"
- },
- "mikasa": {
-  "name": "Mikasa",
-  "faction": "child",
-  "tier": 1,
-  "mono": "M"
  }
 }

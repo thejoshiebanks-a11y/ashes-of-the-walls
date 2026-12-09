@@ -208,7 +208,7 @@
   S.on('quest:complete', () => { refreshTracker(); autosaveSoon(); });
   let asT = 0; const autosaveSoon = () => { clearTimeout(asT); asT = setTimeout(() => { if (mode === 'story' && S.state.player) doSave('auto').catch(() => {}); }, 900); };
   function capture() { if (!G.ready()) return; const p = G.pos(); S.state.pos = { x: p.x, z: p.z, yaw: root.__st.wyaw }; S.state.clock.hour = root.ODM.hour; }
-  async function doSave(slot) { if (mode !== 'story' || !S.state.player) return; capture(); return SV.write(slot); }
+  async function doSave(slot) { if (mode !== 'story' || !S.state.player) return; capture(); const r = SV.write(slot); try { S.gmenu && S.gmenu.snap && S.gmenu.snap(); } catch (e) { } return r; }
   doc.addEventListener('visibilitychange', () => { if (doc.hidden && mode === 'story' && S.fsm.is('play', 'paused')) doSave('auto').catch(() => {}); });
 
   /* ================= points, actors, markers ================= */
@@ -218,17 +218,15 @@
   }
   const pointById = id => S.world.points().find(p => p.id === id);
   const nameOf = p => p.label || (p.char === 'anchor' ? S.speaker('anchor').name : (S.data.characters[p.char] || {}).name || p.id);
-  const KIDS = [['eren', -1.25, 0.2], ['armin', 0.05, 1.05], ['mikasa', 1.2, 0.15]];
   async function ensureModels(keys) { try { await ACT.ensure(keys); } catch (e) { console.warn('[story] models unavailable, using markers only', e); } }
   async function spawnCast() {
     const pl = S.state.player; ACT.clearAll(); root.__hudPortrait = pl && pl.body === 'teen' && pl.look ? (pl.portrait || 'assets/teen/ui/base_' + ((pl.look.base | 0) % 11) + '.webp') : null;   // the HUD face is a snapshot of the character the player made (old saves fall back to the base thumbnail)
-    const need = new Set(['eren', 'armin', 'mikasa']); if (pl && pl.body === 'teen') { need.add('teen'); S.teen.want = [S.teen.keyFor(pl.look)]; } else if (pl && pl.body) need.add(pl.body);   /* an old save's own legacy body still loads, nobody else uses it */ await ensureModels([...need]); try { await S.teen.load(['boy', 'girl']); } catch (e) { console.warn('[story] anime bodies unavailable', e); }
+    const need = new Set(); if (pl && pl.body === 'teen') { need.add('teen'); S.teen.want = [S.teen.keyFor(pl.look)]; } else if (pl && pl.body) need.add(pl.body);   /* an old save's own legacy body still loads, nobody else uses it */ await ensureModels([...need]); try { await S.teen.load(['boy', 'girl']); } catch (e) { console.warn('[story] anime bodies unavailable', e); }
     tryA(() => {
       const me = G.pos(); ACT.spawnPlayer(pl, me.x, me.z, root.__st.wyaw, true);
       const at = id => { const q = S.world.pos(pointById(id)); return q; }, face = (q, ref) => yawTo(q.x, q.z, ref.x, ref.z);
       const ah = at('anchor_home'); ACT.spawnAnchor(pl, ah.x, ah.z, face(ah, me));
       for (const id of ['oswin', 'marta', 'hannes']) { const q = at(id); ACT.spawnNpc(id, q.x, q.z, face(q, me)); }
-      const k = at('kids'); KIDS.forEach(([id, ox, oz]) => ACT.spawnNpc(id, k.x + ox, k.z + oz, yawTo(k.x + ox, k.z + oz, k.x, k.z + 0.2)));
     });
     syncActors();
     if (S.crowd && S.crowd.start) await S.crowd.start();                // the town's civilians (js/story/crowd.js); never blocks or breaks the story if it cannot load
@@ -237,6 +235,14 @@
     if (!ACT.anchor || !S.world.points().length) return;
     const gate = pointById('anchor_gate'), home = pointById('anchor_home'), usegate = gate && S.world.convFor(gate), q = S.world.pos(usegate ? gate : home);
     ACT.anchor.x = q.x; ACT.anchor.z = q.z;
+    /* story people stand at their spot ONLY while the story needs them (the point's `show` rule); once you are done with them they are simply gone from it,
+       and one who is still in view stays until you have walked away, so nobody ever vanishes in front of you or mid-conversation */
+    const me = G.pos(), talking = S.dialogue && S.dialogue.active();
+    for (const id of ['oswin', 'marta', 'hannes']) {
+      const a = ACT.npcs && ACT.npcs[id], p = pointById(id); if (!a || !p) continue;
+      const want = !!S.world.convFor(p), q = S.world.pos(p), far = Math.hypot(me.x - q.x, me.z - q.z) > 14;
+      if (want) a.hidden = false; else if (!talking && far) a.hidden = true;
+    }
   }
   /* the player's own footsteps: one sound per REAL foot contact (js/story/steps.js reads the ankles from the skeleton). This part only tells it whether you are on the ground,
      adds the tired breath while running, a landing thud, and — only if the skeleton cannot be read on some device — a distance-based fallback so the feet are never silent. */
@@ -296,7 +302,7 @@
 
   function startTalk(n) {
     if (!n || !S.fsm.is('play')) return;
-    const me = G.pos(), q = S.world.pos(n.p); root.__st.wyaw = yawTo(me.x, me.z, q.x, q.z); dlgNpc = n.p.char === 'eren' && n.p.id === 'kids' ? 'armin' : n.p.char;
+    const me = G.pos(), q = S.world.pos(n.p); root.__st.wyaw = yawTo(me.x, me.z, q.x, q.z); dlgNpc = n.p.char;
     if (ACT.player) ACT.player.yaw = yawTo(me.x, me.z, q.x, q.z);
     AU.hover(); S.dialogue.start(n.conv);
     if (!S.dialogue.active() && S.fsm.is('dialogue')) S.fsm.set('play');

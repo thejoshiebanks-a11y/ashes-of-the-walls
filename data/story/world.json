@@ -1,8 +1,8 @@
 {
  "start": {
   "x": -179.5,
-  "z": -185.0,
-  "hour": 7.0
+  "z": -185,
+  "hour": 7
  },
  "titleShot": {
   "x": 0,
@@ -13,8 +13,8 @@
   {
    "id": "anchor_home",
    "char": "anchor",
-   "x": -174.0,
-   "z": -177.0,
+   "x": -174,
+   "z": -177,
    "r": 4.5,
    "talk": [
     {
@@ -30,7 +30,7 @@
      "conv": "anchor_day2"
     },
     {
-     "if": "day==2 and obj.d2_gate.report and not talked_anchor_evening2",
+     "if": "day==2 and obj.d2_gate.observe and not talked_anchor_evening2",
      "conv": "anchor_evening2"
     },
     {
@@ -45,8 +45,8 @@
   {
    "id": "oswin",
    "char": "oswin",
-   "x": -168.0,
-   "z": -195.0,
+   "x": -168,
+   "z": -195,
    "r": 4.5,
    "talk": [
     {
@@ -64,13 +64,14 @@
     {
      "conv": "oswin_idle"
     }
-   ]
+   ],
+   "show": "(quest.whispers=='active' and not talked_oswin_whisper) or (obj.whispers.ask and not talked_oswin_after)"
   },
   {
    "id": "marta",
    "char": "marta",
-   "x": -66.0,
-   "z": -83.0,
+   "x": -66,
+   "z": -83,
    "r": 4.5,
    "talk": [
     {
@@ -88,38 +89,14 @@
     {
      "conv": "marta_early"
     }
-   ]
-  },
-  {
-   "id": "kids",
-   "char": "eren",
-   "x": -80.0,
-   "z": -92.0,
-   "r": 5,
-   "talk": [
-    {
-     "if": "day==2 and obj.d2_gate.observe and not talked_kids_day2",
-     "conv": "kids_day2"
-    },
-    {
-     "if": "day==3 and obj.d3_last.ribbons and not talked_kids_day3",
-     "conv": "kids_day3"
-    },
-    {
-     "if": "not talked_kids_canal",
-     "conv": "kids_canal"
-    },
-    {
-     "conv": "kids_idle"
-    }
    ],
-   "label": "The children"
+   "show": "(day==1 and obj.d1_morning.talk_anchor and not talked_marta_bread) or (day==3 and obj.d3_last.talk_anchor and not talked_marta_day3)"
   },
   {
    "id": "hannes",
    "char": "hannes",
-   "x": 7.0,
-   "z": -42.0,
+   "x": 7,
+   "z": -42,
    "r": 4.5,
    "talk": [
     {
@@ -137,15 +114,16 @@
     {
      "conv": "hannes_idle"
     }
-   ]
+   ],
+   "show": "(day==2 and obj.d2_gate.talk_anchor and not talked_hannes_lunch) or (obj.whispers.oswin and not obj.whispers.ask) or (quest.duty=='active' and not talked_hannes_gate)"
   },
   {
    "id": "anchor_gate",
    "char": "anchor",
-   "x": -5.0,
-   "z": -46.0,
+   "x": -5,
+   "z": -46,
    "r": 4.5,
-   "show": "day==3 and obj.d3_last.kids",
+   "show": "day==3 and obj.d3_last.ribbons and not talked_anchor_gate",
    "talk": [
     {
      "if": "not talked_anchor_gate",

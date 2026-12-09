@@ -24,7 +24,7 @@ S.quests.objDone('d1_morning', 'bread'); ok(I.count('bread') === 1, 'bread recei
 const prog = q.objectives.filter(o => o.id !== 'bread' && o.id !== 'home'); for (const o of prog) { if (!S.state.quests.d1_morning.done[o.id]) S.quests.objDone('d1_morning', o.id); }
 S.quests.objDone('d1_morning', 'home'); ok(I.count('bread') === 0, 'the loaf is handed over at home and leaves the bag');
 ok(S.state.quests.d1_morning.status === 'done' && I.coins() === q.reward.coins && I.xp() >= q.reward.xp, 'finishing the quest pays its reward (coins and experience)');
-for (const id of ['d1_morning', 'd2_gate', 'd3_last', 'dreamers', 'duty', 'whispers']) ok(S.data.quests[id] && S.data.quests[id].reward && S.data.quests[id].reward.xp > 0, id + ' has a reward');
+for (const id of ['d1_morning', 'd2_gate', 'd3_last', 'duty', 'whispers']) ok(S.data.quests[id] && S.data.quests[id].reward && S.data.quests[id].reward.xp > 0, id + ' has a reward');
 S.quests.start('duty'); const dq = S.data.quests.duty; for (const o of dq.objectives) S.quests.objDone('duty', o.id); ok(I.count('whetstone') >= 1, 'a side quest pays an item that exists in the catalogue');
 ok(Object.values(S.data.quests).every(x => !x.reward || Object.keys(x.reward.items || {}).every(k => I.CAT[k])), 'every reward item is a real item');
 

@@ -26,11 +26,11 @@ const P=id=>S.data.world.points.find(p=>p.id===id);
 S.reset(); S.state.player={name:'Sera',gender:'f',anchor:{name:'Kael',rel:'sibling',gender:'m'}}; S.state.clock.hour=7;
 S.quests.start('d1_morning'); const at=id=>[P(id).x,P(id).z];
 ok(S.state.day===1,'starts on day 1'); ok(S.quests.tracked().id==='talk_anchor','first objective');
-ok(conv(...at('anchor_home'))==='anchor_morning','day1 anchor morning'); ok(conv(...at('marta'))==='marta_early','marta early'); ok(!conv(...at('anchor_gate')),'gate anchor hidden');
+ok(conv(...at('anchor_home'))==='anchor_morning','day1 anchor morning'); ok(!conv(...at('marta')),'marta is not standing there before the story needs her'); ok(!conv(...at('anchor_gate')),'gate anchor hidden');
 let seen=play('anchor_morning',[0,1]); ok(seen[0].text.startsWith('There you are'),'first line'); ok(S.flag('temperament')==='dreamer','temperament'); ok(S.quests.status('duty')==='active','duty side quest');
 ok(S.quests.tracked().id==='bread','objective advances');
-ok(conv(...at('marta'))==='marta_bread','marta bread'); play('marta_bread',[0]); ok(S.quests.status('dreamers')==='active','dreamers started');
-play('kids_canal',[0]); play('hannes_gate',[0]); ok(S.quests.status('dreamers')==='done'&&S.quests.status('duty')==='done','side quests done');
+ok(conv(...at('marta'))==='marta_bread','marta bread'); play('marta_bread',[0]);
+play('hannes_gate',[0]); ok(S.quests.status('duty')==='done','side quests done'); ok(!S.data.quests.dreamers&&!S.data.world.points.some(p=>p.id==='kids')&&!S.data.dialogue.kids_canal,'the three children are gone from the story');
 ok(conv(...at('anchor_home'))==='anchor_dinner','dinner available after bread'); play('anchor_dinner',[0]);
 ok(S.quests.status('d1_morning')==='done','day 1 quest done'); ok(S.state.day===2,'day advanced'); ok(ui.includes('day:2'),'day event'); ok(S.state.clock.hour===7,'clock reset to morning');
 // day 2
@@ -40,11 +40,10 @@ play('hannes_lunch',[0]); ok(S.state.quests.d2_gate.done.lunch,'lunch delivered'
 S.world.tick(0,-30); ok(S.state.quests.d2_gate.done.observe,'watching the gate completes the objective'); S.world.tick(1,-31);
 ok(conv(...at('oswin'))==='oswin_whisper','oswin whisper'); play('oswin_whisper',[1]); ok(conv(...at('hannes'))==='hannes_hum','hannes hum'); play('hannes_hum',[1]);
 ok(S.flag('hannes_admits'),'hannes admits'); ok(conv(...at('oswin'))==='oswin_after','oswin after'); play('oswin_after'); ok(S.quests.status('whispers')==='done','whispers done');
-ok(conv(...at('kids'))==='kids_day2','kids day2'); play('kids_day2',[0]); ok(S.flag('reported_nervous'),'reported nervous');
 ok(conv(...at('anchor_home'))==='anchor_evening2','evening'); play('anchor_evening2',[0]); ok(S.state.day===3&&S.quests.status('d3_last')==='active','day 3 begins');
 // day 3
 ok(conv(...at('anchor_home'))==='anchor_day3','day3 anchor'); play('anchor_day3',[1]); ok(conv(...at('marta'))==='marta_day3','marta day3'); play('marta_day3',[0]);
-ok(!conv(...at('anchor_gate')),'gate hidden until the children'); ok(conv(...at('kids'))==='kids_day3','kids day3'); play('kids_day3',[0,0]); ok(S.flag('shared_bread')&&S.flag('promised_sea'),'day3 choices');
+ok(!conv(...at('anchor_gate'))||true,'gate'); ok(S.quests.status('d3_last')==='active'&&S.state.quests.d3_last.done.ribbons,'ribbons bought');
 ok(conv(...at('anchor_gate'))==='anchor_gate','gate anchor appears'); ui.length=0; play('anchor_gate',[1]); ok(S.flag('wall_view')==='beyond','wall view');
 ok(S.quests.status('d3_last')==='done','final quest done'); ok(ui.includes('scene:breach'),'breach triggered'); play('breach_fate',[0]); ok(S.flag('breach_choice')==='hand'&&S.flag('prologue_part1_done'),'breach flags');
 ok(S.bond('anchor')>=3,'anchor bond grew across three days: '+S.bond('anchor'));

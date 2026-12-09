@@ -209,6 +209,9 @@
 #sv-gm .gm-sb{font:600 calc(2.3*var(--u)) 'Spectral',serif;letter-spacing:0;text-transform:none;color:#e8c46a;border-top:0;border-bottom:calc(.14*var(--u)) solid rgba(201,164,92,.45);padding:0 0 calc(.2*var(--u));margin:calc(.7*var(--u)) 0 calc(.3*var(--u))}
 #sv-gm .gm-chr .gm-pf{grid-template-columns:calc(3.2*var(--u)) calc(12*var(--u)) 1fr;height:calc(2.7*var(--u));margin:0;font-size:calc(1.95*var(--u))}#sv-gm .gm-chr .gm-sr{grid-template-columns:calc(3.2*var(--u)) calc(11*var(--u)) 1fr calc(5*var(--u));height:calc(2.7*var(--u));margin:0;font-size:calc(1.95*var(--u))}#sv-gm .gm-chr .gm-pf em,#sv-gm .gm-chr .gm-sr>span{white-space:nowrap}#sv-gm .gm-chr .gm-pf .uk-i,#sv-gm .gm-chr .gm-sr .uk-i{width:calc(2.4*var(--u));height:calc(2.4*var(--u))}#sv-gm .gm-chr .gm-bar{height:calc(1.2*var(--u))}#sv-gm .gm-chr .gm-sr>b{font-size:calc(2*var(--u))}#sv-gm .gm-chr{padding-top:calc(.9*var(--u));padding-bottom:calc(.6*var(--u))}#sv-gm .gm-chr>div{flex-shrink:1}
 #sv-gm .gm-ab p{font-size:calc(1.85*var(--u));line-height:1.25}#sv-gm .gm-ab{margin-top:calc(.8*var(--u));padding:calc(.7*var(--u)) calc(1.4*var(--u));border:calc(.16*var(--u)) solid rgba(201,164,92,.4);border-radius:calc(.4*var(--u));background:rgba(0,0,0,.22)}#sv-gm .gm-ab .gm-sb{margin-top:calc(.6*var(--u));font-size:calc(2.3*var(--u));border-bottom:0}#sv-gm .gm-ab p{margin:0;color:#e6d9b8}
+#sv-gm .gm-idc{display:flex;align-items:center;gap:calc(1.4*var(--u))}#sv-gm .gm-idf{flex:0 0 calc(12*var(--u));height:calc(12*var(--u));border-radius:calc(.6*var(--u));background:#2a1e12 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font:600 calc(5*var(--u)) Cinzel,serif;color:#f5e8c4}#sv-gm .gm-idn{min-width:0}#sv-gm .gm-idn h2{margin:0;font:600 calc(3*var(--u)) 'Spectral',serif;color:#f7ead0;line-height:1.1;word-break:break-word}#sv-gm .gm-idn .gm-lv{margin:calc(.4*var(--u)) 0 0}
+#sv-gm .gm-chl{flex:0 0 calc(34*var(--u));gap:calc(.7*var(--u));padding:calc(1.2*var(--u)) calc(1.4*var(--u))}#sv-gm .gm-chl .gm-pf{grid-template-columns:calc(3.2*var(--u)) calc(9*var(--u)) 1fr;height:calc(2.7*var(--u));margin:0;font-size:calc(1.95*var(--u))}#sv-gm .gm-chl .gm-pf b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sv-gm .gm-chl .gm-pf .uk-i{width:calc(2.4*var(--u));height:calc(2.4*var(--u))}#sv-gm .gm-chl .gm-bar{height:calc(1.2*var(--u))}
+#sv-gm .gm-ft{height:auto;min-height:calc(5.8*var(--u));padding-top:calc(.6*var(--u));padding-bottom:max(env(safe-area-inset-bottom),calc(1*var(--u)));box-sizing:border-box;flex-wrap:nowrap}#sv-gm .gm-prs{flex:0 0 auto;margin-left:auto;white-space:nowrap}#sv-gm .gm-pr{white-space:nowrap}
 `;
 
   /* ---------------------------------------------------------------- helpers over the real story data ---------------------------------------------------------------- */
@@ -341,7 +344,7 @@
       return best;
     },
     start() {
-      if (LIVE.on) return true; if (!LIVE.ok() || !el) return false; if (root.__shot) { clearTimeout(LIVE.tm); LIVE.tm = setTimeout(() => { if (tab === 'character' && selChar === 'me' && el && !el.hidden && LIVE.start()) { const st = el.querySelector('.gm-chs'); if (st) st.classList.add('is3d'); } }, 120); return false; }
+      if (LIVE.on) return true; if (!LIVE.ok() || !el) return false; if (root.__shot) { clearTimeout(LIVE.tm); LIVE.tm = setTimeout(() => { if (tab === 'character' && el && !el.hidden && LIVE.start()) { const st = el.querySelector('.gm-chs'); if (st) st.classList.add('is3d'); } }, 120); return false; }
       try {
         const P = S.actors.player, G = S.debug.G, gy = G.gh(P.x, P.z), u = Math.max(.4, (P._hy != null ? P._hy : gy + (P.scale || 1) * 1.7 * .93) - gy), th = LIVE.pick(P, gy, u), d = Math.max(1.6, u * 3.6), C = root.__cine;
         LIVE.saved = { on: C.on, pos: C.pos.slice(), target: C.target.slice(), fov: C.fov, yaw: P.yaw, look: P.lookPt || null };
@@ -357,44 +360,38 @@
     }
   };
   GM.live = LIVE;
-  let selChar = 'me';
+  /* shrink a panel's own unit until everything inside fits without scrolling (phones render the fonts taller than a desktop does) */
+  function fitPanel(pnEl) {
+    const go = () => { try {
+      if (!pnEl.isConnected || !pnEl.clientHeight) return;
+      const pr = doc.createElement('i'); pr.style.cssText = 'position:absolute;visibility:hidden;width:calc(1*var(--u));height:1px'; pnEl.appendChild(pr); let u = pr.offsetWidth; pnEl.removeChild(pr); if (!u) return;
+      for (let i = 0; i < 14 && pnEl.scrollHeight > pnEl.clientHeight + 1; i++) { u *= .94; pnEl.style.setProperty('--u', u.toFixed(3) + 'px'); }
+    } catch (x) { } };
+    (root.requestAnimationFrame || (f => setTimeout(f, 16)))(() => (root.requestAnimationFrame || (f => setTimeout(f, 16)))(go));
+  }
   function characterTab(c) {
     const pl = S.state.player || {}, I = S.items, L = S.life, D = root.__hudData ? root.__hudData() : { hp: 100, hpMax: 100 }, sp = S.hud ? S.hud.sp() : 100, sn = I.levelSpan(), o = equipped()[0], fem = pl.gender === 'f';
     const people = L ? L.list() : [], qd = Object.keys(S.state.quests).filter(id => S.state.quests[id].status === 'done').length, mins = Math.round((S.state.playSec || 0) / 60), pp = root.__hudPortrait || '';
-    if (selChar !== 'me' && !people.some(e => e.id === selChar)) selChar = 'me';
-    const e = selChar === 'me' ? null : L.get(selChar);
-    /* left: the people list (you first) */
-    const row = (id, face, nm, sub, badge) => h('button', { type: 'button', class: 'gm-cr' + (id === selChar ? ' on' : ''), onclick: () => { if (selChar !== id) { selChar = id; render(); } } },
-      h('span', { class: 'gm-cf', style: 'background-image:url("' + (face || (S.faces ? S.faces.ph(nm) : '')) + '")' }), h('span', { class: 'gm-cn' }, h('b', { text: nm }), h('small', { text: sub })), h('span', { class: 'gm-cb uk-i', html: badge ? UK.emblem() : '' }));
-    const lcol = h('div', { class: 'gm-col' }); lcol.append(row('me', pp, pl.name || 'You', 'Lv. ' + I.level(), true)); people.forEach(x => lcol.append(row(x.id, faceOf(x), x.name, L.stageLabel(x), false)));
-    const left = pn('gm-chl', lcol);
-    /* centre: the live stage (you) or the portrait (someone you know) */
-    const stage = h('div', { class: 'gm-chs' });
-    if (!e) {
-      stage.append(h('div', { class: 'gm-frame gm-fb', style: pp ? 'background-image:url("' + pp + '")' : '', text: pp ? '' : (pl.name || '?')[0] }), h('div', { class: 'gm-tip', text: 'Drag to turn' }));
-      let x0 = null; stage.addEventListener('pointerdown', ev => { x0 = ev.clientX; try { stage.setPointerCapture(ev.pointerId); } catch (q) { } }); stage.addEventListener('pointermove', ev => { if (x0 == null) return; LIVE.spin(ev.clientX - x0); x0 = ev.clientX; }); const up = () => { x0 = null; }; stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
-    } else stage.append(h('div', { class: 'gm-frame gm-fp', style: 'background-image:url("' + (faceOf(e) || (S.faces ? S.faces.ph(e.first || e.name) : '')) + '")' }), h('div', { class: 'gm-pl', text: e.name }));
-    /* right: profile, stats, about */
     const prof = (k, lb, v) => h('div', { class: 'gm-pf' }, ic(k), h('em', { text: lb }), h('b', { text: v }));
     const bar = (cls, ico, lb, v, m, txt) => h('div', { class: 'gm-sr' }, ic(ico), h('span', { text: lb }), h('div', { class: 'gm-bar ' + cls }, h('b', { style: 'width:' + Math.max(0, Math.min(100, v / m * 100)) + '%' })), h('b', { text: txt != null ? txt : String(Math.ceil(v)) }));
-    let right;
-    if (!e) {
-      right = pn('gm-chr gm-col', h('div', { class: 'gm-chh' }, h('div', null, h('h2', { text: pl.name || 'You' }), h('p', { class: 'gm-lv', text: 'Lv. ' + I.level() })), h('span', { class: 'uk-i gm-em', html: UK.emblem() })),
-        h('div', { style: 'display:flex;align-items:center;gap:calc(1*var(--u))' }, h('div', { class: 'gm-bar', style: 'flex:1' }, h('b', { style: 'width:' + (sn.at / sn.need * 100) + '%' })), h('span', { style: 'font:600 calc(1.9*var(--u)) Cinzel,serif', text: sn.at + ' / ' + sn.need + ' XP' })),
-        h('div', { class: 'gm-sub gm-sb', text: 'Profile' }), prof(fem ? 'female' : 'male', 'Gender', fem ? 'Female' : 'Male'), prof('mic', 'Voice', cap(pl.voice || 'steady')), prof('shirt', 'Clothing', o ? o.name : '—'),
-        h('div', { class: 'gm-sub gm-sb', text: 'Stats' }), bar('hp', 'hp', 'Health', D.hp, D.hpMax), bar('sp', 'sp', 'Stamina', sp, 100), prof('fam', 'Friends', String(people.length)), prof('missions', 'Missions', String(qd)),
-        h('div', { class: 'gm-ab' }, h('p', { class: 'it', text: 'Lives in Shiganshina District, behind Wall Maria.' })));
-    } else {
-      const k = L.stageOf(e), P = L.profile(e), rom = L.romanceOpen(e), rk = L.romStage(e), nx = L.nextLevel(e), sc = L.score(e), age = e.age === 'child' ? 'Child' : e.age === 'elder' ? 'Elder' : 'Adult';
-      right = pn('gm-chr gm-col', h('div', { class: 'gm-chh' }, h('div', null, h('h2', { text: e.name }), h('p', { class: 'gm-lv', text: L.STAGES[k].label })), h('span', { class: 'uk-i gm-em', html: UK.emblem() })),
-        h('div', { style: 'display:flex;align-items:center;gap:calc(1*var(--u))' }, h('div', { class: 'gm-bar', style: 'flex:1' }, h('b', { style: 'width:' + Math.round(L.progress(e) * 100) + '%' })), h('span', { style: 'font:600 calc(1.9*var(--u)) Cinzel,serif', text: nx ? sc + ' / ' + nx.score : 'Max' })),
-        h('div', { class: 'gm-sub gm-sb', text: 'Profile' }), prof(e.g === 'f' ? 'female' : 'male', 'Gender', e.g === 'f' ? 'Female' : 'Male'), prof('fam', 'Age', age), prof('shirt', 'Work', e.occ ? cap(e.occ) : '—'), prof('mic', 'Mood', L.moodLabel(e)),
-        h('div', { class: 'gm-sub gm-sb', text: 'Stats' }), bar('', 'fam', 'Familiarity', e.fam, 100, String(Math.round(e.fam))), bar('', 'trust', 'Trust', e.trust, 100, String(Math.round(e.trust))), bar('', 'star', 'Respect', e.resp, 100, String(Math.round(e.resp))), bar('aff', 'heart', 'Affection', rom && !(rk < 0 && e.status === 'none' && e.fr < 55) ? e.aff : 0, 100, rom && !(rk < 0 && e.status === 'none' && e.fr < 55) ? String(Math.round(e.aff)) : '—'),
-        h('div', { class: 'gm-ab' }, h('p', { class: 'it', text: [P.trait ? 'A ' + String(P.trait).toLowerCase() + ' ' + (e.occ || 'resident') + ' of the district.' : '', 'Feeling ' + L.moodLabel(e).toLowerCase() + ' today.'].filter(Boolean).join(' ') })));
-    }
+    /* left: ONLY the character himself / herself (everyone you meet lives in Relationships) */
+    const left = pn('gm-chl gm-col', h('div', { class: 'gm-idc' }, h('div', { class: 'gm-frame gm-idf', style: pp ? 'background-image:url("' + pp + '")' : '', text: pp ? '' : (pl.name || '?')[0] }),
+      h('div', { class: 'gm-idn' }, h('h2', { text: pl.name || 'You' }), h('p', { class: 'gm-lv', text: 'Lv. ' + I.level() }))),
+      h('div', { style: 'display:flex;align-items:center;gap:calc(1*var(--u))' }, h('div', { class: 'gm-bar', style: 'flex:1' }, h('b', { style: 'width:' + (sn.at / sn.need * 100) + '%' })), h('span', { style: 'font:600 calc(1.8*var(--u)) Cinzel,serif', text: sn.at + '/' + sn.need + ' XP' })),
+      h('div', { class: 'gm-sub gm-sb', text: 'Profile' }), prof(fem ? 'female' : 'male', 'Gender', fem ? 'Female' : 'Male'), prof('mic', 'Voice', cap(pl.voice || 'steady')), prof('shirt', 'Clothing', o ? o.name : '—'));
+    /* centre: the live 3D stage */
+    const stage = h('div', { class: 'gm-chs' });
+    stage.append(h('div', { class: 'gm-frame gm-fb', style: pp ? 'background-image:url("' + pp + '")' : '', text: pp ? '' : (pl.name || '?')[0] }), h('div', { class: 'gm-tip', text: 'Drag to turn' }));
+    let x0 = null; stage.addEventListener('pointerdown', ev => { x0 = ev.clientX; try { stage.setPointerCapture(ev.pointerId); } catch (q) { } }); stage.addEventListener('pointermove', ev => { if (x0 == null) return; LIVE.spin(ev.clientX - x0); x0 = ev.clientX; }); const up = () => { x0 = null; }; stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    /* right: how you are doing */
+    const right = pn('gm-chr gm-col', h('div', { class: 'gm-chh' }, h('div', { class: 'gm-sub gm-sb', style: 'margin-top:0;flex:1', text: 'Condition' }), h('span', { class: 'uk-i gm-em', html: UK.emblem() })),
+      bar('hp', 'hp', 'Health', D.hp, D.hpMax), bar('sp', 'sp', 'Stamina', sp, 100),
+      h('div', { class: 'gm-sub gm-sb', text: 'Journey' }), prof('fam', 'Friends', String(people.length)), prof('missions', 'Missions', String(qd)), prof('clock', 'Played', mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min'),
+      h('div', { class: 'gm-ab' }, h('p', { class: 'it', text: 'Lives in Shiganshina District, behind Wall Maria.' })));
     c.append(left, stage, right); primary = null;
     el.classList.toggle('chs', true);
-    if (!e) { if (LIVE.start()) stage.classList.add('is3d'); } else LIVE.stop();
+    if (LIVE.start()) stage.classList.add('is3d');
+    fitPanel(left); fitPanel(right);
   }
 
   /* ---- relationships ---- */
@@ -492,9 +489,7 @@
     const step = d => { const i = TABS.findIndex(t => t[0] === tab); GM.go(TABS[(i + d + TABS.length) % TABS.length][0]); };
     el = h('div', { id: 'sv-gm', role: 'dialog', 'aria-label': 'Menu', hidden: true }, bgEl, h('div', { class: 'gm-bgs' }), h('div', { class: 'gm-gr' }),
       h('div', { class: 'gm-hd' }, h('div', { class: 'gm-logo' }, h('span', { html: UK.emblem() }), h('b', null, 'Ashes', h('i', { text: 'of the' }), 'Walls')),
-        h('button', { type: 'button', class: 'gm-lr', 'aria-label': 'Previous section', onclick: () => step(-1) }, 'L1'),
         h('div', { class: 'gm-tabs', role: 'tablist' }, TABS.map(([id, lb]) => h('button', { type: 'button', class: 'gm-tab', role: 'tab', 'data-t': id, onclick: () => GM.go(id) }, ic(id), h('span', { class: 't', text: lb })))),
-        h('button', { type: 'button', class: 'gm-lr', 'aria-label': 'Next section', onclick: () => step(1) }, 'R1'),
         h('div', { class: 'gm-coins' }, ic('coin'), h('b', { text: '0' })), h('button', { type: 'button', class: 'gm-x', 'aria-label': 'Close the menu', onclick: () => GM.close(true) }, ic('close'))),
       body, h('div', { class: 'gm-ft' }, h('span', { html: UK.emblem('em') }), hintEl, h('div', { class: 'gm-prs', style: 'display:flex;gap:calc(1.4*var(--u))' })));
     doc.body.appendChild(el);
@@ -510,6 +505,8 @@
   GM.go = t => { if (!el || tab === t && !el.hidden) return; tab = last = t; panelX = null; render(); };
   GM.open = t => { build(); hookSnap(); tab = last = (t && TABS.some(x => x[0] === t)) ? t : last; panelX = null; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; CAP.scene(url => { sceneUrl = url; }, 360, 203); render(); };
   GM.tab = () => tab;
+  GM.thumb = () => sceneUrl || '';                 // the latest small still of the game (the Save screen's picture)
+  GM.snap = () => { try { CAP.scene(url => { sceneUrl = url; }, 360, 203); } catch (e) { } };
   GM.isOpen = () => !!(el && !el.hidden);
   GM.hide = () => { LIVE.stop(); if (el) { S.map.release(); el.hidden = true; } };
   GM.close = call => { LIVE.stop(); if (el) { S.map.release(); el.hidden = true; } panelX = null; if (call !== false && call && API().resume) API().resume(); };

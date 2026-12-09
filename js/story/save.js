@@ -48,12 +48,12 @@
     snapshot(extra) {
       const st = JSON.parse(JSON.stringify(S.state));
       const p = st.player || {};
-      return { v: S.VERSION, savedAt: Date.now(), name: p.name || '', act: st.act, quest: S.fmt((S.quests.tracked() || {}).text || ''), playSec: Math.round(st.playSec), state: st, extra: extra || null };
+      return { v: S.VERSION, savedAt: Date.now(), name: p.name || '', act: st.act, quest: S.fmt((S.quests.tracked() || {}).text || ''), playSec: Math.round(st.playSec), thumb: (S.gmenu && S.gmenu.thumb && S.gmenu.thumb()) || '', state: st, extra: extra || null };
     },
     async write(slot, extra) { const snap = SV.snapshot(extra); await SV.backend.set(slot, snap); S.emit('save:written', { slot }); return snap; },
     async read(slot) { const s = await SV.backend.get(slot); if (s && s.v > S.VERSION) throw new Error('Save is from a newer version'); return s; },
     async remove(slot) { await SV.backend.del(slot); },
-    async list() { const out = {}; for (const k of SV.SLOTS) { const s = await SV.backend.get(k); if (s) out[k] = { savedAt: s.savedAt, name: s.name, act: s.act, quest: s.quest, playSec: s.playSec }; } return out; },
+    async list() { const out = {}; for (const k of SV.SLOTS) { const s = await SV.backend.get(k); if (s) out[k] = { savedAt: s.savedAt, name: s.name, act: s.act, quest: s.quest, playSec: s.playSec, thumb: s.thumb || '' }; } return out; },
     async latest() { const l = await SV.list(); let best = null; for (const k in l) if (!best || l[k].savedAt > l[best].savedAt) best = k; return best; },
     async exportAll() { const o = {}; for (const k of SV.SLOTS) { const s = await SV.backend.get(k); if (s) o[k] = s; } return JSON.stringify({ game: 'ashes-of-the-walls', v: S.VERSION, saves: o }); },
     async importAll(json) { const o = JSON.parse(json); if (o.game !== 'ashes-of-the-walls') throw new Error('Not an Ashes of the Walls backup'); for (const k in o.saves) if (SV.SLOTS.includes(k)) await SV.backend.set(k, o.saves[k]); }

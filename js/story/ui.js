@@ -46,7 +46,7 @@
     UI.tap = h('div', { class: 'sv-tap', hidden: true }); R.appendChild(UI.tap);
     UI.marks = h('div', { class: 'sv-marks' }); R.appendChild(UI.marks);
     UI.track = h('div', { class: 'sv-track', hidden: true, 'aria-live': 'polite' }, h('span', { class: 'sv-track-q' }), h('span', { class: 'sv-track-o' })); R.appendChild(UI.track);
-    UI.talk = h('button', { class: 'sv-talk', type: 'button', hidden: true, onclick: () => UI._talkCb && UI._talkCb() }, h('span', { class: 'sv-talk-k' }, 'G'), h('span', { class: 'sv-talk-t' })); R.appendChild(UI.talk);
+    UI.talk = h('button', { class: 'sv-talk', type: 'button', hidden: true, onclick: () => UI._talkCb && UI._talkCb() }, h('span', { class: 'sv-talk-k', 'aria-hidden': 'true' }), h('span', { class: 'sv-talk-t' })); R.appendChild(UI.talk);
     UI.btns = h('div', { class: 'sv-hudbtns', hidden: true },
       btn(h('span', { class: 'sv-ico sv-ico-pause' }), () => UI._cb('pause'), { 'aria-label': 'Menu', class: 'sv-hb sv-hb-pause' }),
       btn(h('span', { class: 'sv-ico sv-ico-book' }), () => UI._cb('journal'), { 'aria-label': 'Journal', class: 'sv-hb sv-hb-book' }),
@@ -333,15 +333,22 @@
     s.querySelector('.sv-back').onclick = onBack; UI.show('journal');
   };
   UI.saves = function (mode, slots, onPick, onBack) {      // mode: 'save' | 'load'
-    const s = screens.saves; s.querySelector('h2').textContent = mode === 'save' ? 'Save game' : 'Load game';
+    const s = screens.saves, save = mode === 'save'; s.querySelector('h2').textContent = save ? 'Save Game' : 'Load Game';
+    s.querySelector('.sv-sv-coins b').textContent = (() => { try { return Number(S.items.coins()).toLocaleString('en-US'); } catch (e) { return '0'; } })();
+    const hint = s.querySelector('.sv-sv-hint'); hint.textContent = save ? 'Select a slot to save your progress' : 'Select a slot to load your progress';
     const list = s.querySelector('.sv-slots'); list.textContent = '';
-    const names = { auto: 'Autosave', slot1: 'Slot 1', slot2: 'Slot 2', slot3: 'Slot 3' };
-    for (const k of Object.keys(names)) {
-      const info = slots[k], disabled = (mode === 'save' && k === 'auto') || (mode === 'load' && !info);
-      list.append(h('button', { type: 'button', class: 'sv-slot', disabled, onclick: () => onPick(k) },
-        h('b', { text: names[k] }), info ? h('span', { text: [info.name, info.quest, fmtTime(info.playSec)].filter(Boolean).join(', ') }) : h('span', { class: 'sv-empty', text: 'Empty' }),
-        info ? h('small', { text: fmtDate(info.savedAt) }) : null));
-    }
+    const names = { auto: 'Autosave', slot1: 'Slot 1', slot2: 'Slot 2', slot3: 'Slot 3' }, emb = 'assets/ui/kit/emblem.webp';
+    const card = k => {
+      const info = slots[k], disabled = (save && k === 'auto') || (!save && !info), auto = k === 'auto';
+      const th = info && info.thumb ? h('div', { class: 'sv-sl-th', style: 'background-image:url("' + info.thumb + '")' }) : h('div', { class: 'sv-sl-th ph' }, h('img', { src: emb, alt: '' }));
+      return h('button', { type: 'button', class: 'sv-slot' + (auto ? ' auto' : '') + (info ? '' : ' empty'), disabled, onclick: () => onPick(k) },
+        th, h('span', { class: 'sv-sl-tx' }, h('b', { text: names[k] }),
+          info ? h('span', { class: 'sv-sl-i', text: [info.name, info.quest].filter(Boolean).join(' · ') }) : h('span', { class: 'sv-sl-i sv-empty', text: 'Empty' }),
+          info ? h('small', { text: [fmtTime(info.playSec), fmtDate(info.savedAt)].filter(Boolean).join(' · ') }) : null),
+        auto ? h('span', { class: 'sv-sl-tag', text: 'Auto' }) : null);
+    };
+    const side = h('div', { class: 'sv-sl-side' }, card('auto')), col = h('div', { class: 'sv-sl-col' }, card('slot1'), card('slot2'), card('slot3'));
+    list.append(side, col);
     s.querySelector('.sv-back').onclick = onBack; UI.show('saves');
   };
   UI.endCard = function (o, buttons) {
@@ -370,7 +377,10 @@
         h('div', { class: 'sv-cr-foot' }, btn('Back', null, { class: 'sv-cr-back sv-ghost' }), btn('Randomise look', null, { class: 'sv-cr-dice sv-ghost' }), btn('Continue', null, { class: 'sv-cr-next sv-primary' }))));
     screen('pause', 'sv-pause', h('div', { class: 'sv-panel' }, h('h2', { text: 'Paused' }), h('nav', { class: 'sv-pnav' })));
     screen('journal', 'sv-journal', h('div', { class: 'sv-panel wide' }, h('h2', { text: 'Journal' }), h('div', { class: 'sv-j' }, h('div', { class: 'sv-j-quests' }), h('div', { class: 'sv-j-bonds' })), btn('Back', null, { class: 'sv-back sv-ghost' })));
-    screen('saves', 'sv-saves', h('div', { class: 'sv-panel' }, h('h2'), h('div', { class: 'sv-slots' }), btn('Back', null, { class: 'sv-back sv-ghost' })));
+    screen('saves', 'sv-saves', h('div', { class: 'sv-sv' },
+      h('div', { class: 'sv-sv-hd' }, h('img', { class: 'sv-sv-em', src: 'assets/ui/kit/emblem.webp', alt: '' }), h('h2'), h('div', { class: 'sv-sv-coins' }, h('i'), h('b', { text: '0' }))),
+      h('div', { class: 'sv-slots' }),
+      h('div', { class: 'sv-sv-ft' }, h('span', { class: 'sv-sv-hint' }), h('span', { class: 'sv-sv-k' }, h('i', { class: 'x' }), 'Select'), h('span', { class: 'sv-sv-k' }, h('i', { class: 'x tri' }), 'Confirm'), btn('Back', null, { class: 'sv-back sv-sv-back' }))));
     screen('credits', 'sv-credits', h('div', { class: 'sv-roll-wrap' }, h('div', { class: 'sv-roll' })), btn('Back', null, { class: 'sv-back sv-ghost' }));
     screen('ending', 'sv-ending', h('div', { class: 'sv-panel' }, h('h2'), h('div', { class: 'sv-end-lines' }), h('div', { class: 'sv-end-btns' })));
   }

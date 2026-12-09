@@ -306,13 +306,7 @@
    "m3": {
     "s": "marta",
     "t": "One loaf, still warm. And tell them the debt is forgiven until harvest. I am not made of stone.",
-    "next": "m4",
-    "fx": [
-     {
-      "op": "quest.start",
-      "id": "dreamers"
-     }
-    ]
+    "next": "m4"
    },
    "m4": {
     "s": "player",
@@ -349,102 +343,12 @@
    },
    "m5a": {
     "s": "marta",
-    "t": "Go on, then. And if you see those three children by the plaza, tell them to stay out of the canal.",
+    "t": "Go on, then. And mind the canal on your way. The stones are slick this time of year.",
     "end": true
    },
    "m5b": {
     "s": "marta",
     "t": "Greedy! Half a loaf, then, for whoever’s standing in the sun at the gate. Don’t tell anyone.",
-    "end": true
-   }
-  }
- },
- "kids_canal": {
-  "start": "k1",
-  "nodes": {
-   "k1": {
-    "s": "narr",
-    "t": "Three children sit on the edge of the plaza with a battered book open between them.",
-    "next": "k2"
-   },
-   "k2": {
-    "s": "armin",
-    "t": "…and the sea is salt water. Not a river, not a lake. A whole sea, bigger than all the land inside the walls.",
-    "next": "k3"
-   },
-   "k3": {
-    "s": "eren",
-    "t": "Say it again. Slower. Then tell me why nobody here wants to see it.",
-    "next": "k4"
-   },
-   "k4": {
-    "s": "mikasa",
-    "t": "Because they’re afraid. Eren, you’re being loud again.",
-    "next": "k5"
-   },
-   "k5": {
-    "s": "player",
-    "t": "",
-    "choices": [
-     {
-      "t": "“I’d like to see it too.”",
-      "next": "k6a",
-      "fx": [
-       {
-        "op": "set",
-        "key": "kids_ally",
-        "value": true
-       },
-       {
-        "op": "bond",
-        "id": "eren",
-        "value": 1
-       }
-      ]
-     },
-     {
-      "t": "“The walls are safe. Why leave?”",
-      "next": "k6b"
-     },
-     {
-      "t": "“What’s in the book?”",
-      "next": "k6c"
-     }
-    ]
-   },
-   "k6a": {
-    "s": "eren",
-    "t": "Then you’re one of us. Don’t tell the adults.",
-    "next": "k8"
-   },
-   "k6b": {
-    "s": "mikasa",
-    "t": "Safe isn’t the same as free.",
-    "next": "k7b"
-   },
-   "k7b": {
-    "s": "eren",
-    "t": "Exactly! See? She gets it.",
-    "next": "k8"
-   },
-   "k6c": {
-    "s": "armin",
-    "t": "Drawings. Ships. A place where the water burns orange at sunset. I’ve read it so many times the spine is giving up.",
-    "next": "k8"
-   },
-   "k8": {
-    "s": "narr",
-    "t": "The children go back to their argument, quieter now. For a moment the plaza feels very small.",
-    "end": true
-   }
-  }
- },
- "kids_idle": {
-  "start": "i1",
-  "nodes": {
-   "i1": {
-    "s": "armin",
-    "t": "Shh. I’m at the good part.",
     "end": true
    }
   }
@@ -713,7 +617,7 @@
     "t": "",
     "choices": [
      {
-      "t": "“The children by the plaza. They’re reading about the sea.”",
+      "t": "“The market stalls. Everyone arguing over the price of salt.”",
       "next": "d6a",
       "fx": [
        {
@@ -742,7 +646,7 @@
    },
    "d6a": {
     "s": "anchor",
-    "t": "The sea. Salt water, all the way to the edge of the world. I used to dream about that, too.",
+    "t": "Salt. The whole district runs on it, and still nobody agrees on what it’s worth. I used to dream of the sea it comes from, too.",
     "next": "d7"
    },
    "d6b": {
@@ -955,83 +859,6 @@
    }
   }
  },
- "kids_day2": {
-  "start": "k1",
-  "nodes": {
-   "k1": {
-    "s": "armin",
-    "t": "You were at the gate? Did you see how many soldiers are on the wall?",
-    "next": "k2"
-   },
-   "k2": {
-    "s": "eren",
-    "t": "Doesn’t matter how many. A hundred soldiers sitting on a wall is still just a hundred people sitting.",
-    "next": "k3"
-   },
-   "k3": {
-    "s": "player",
-    "t": "",
-    "choices": [
-     {
-      "t": "“Twice as many as usual, and they’re nervous.”",
-      "next": "k4a",
-      "fx": [
-       {
-        "op": "set",
-        "key": "reported_nervous",
-        "value": true
-       },
-       {
-        "op": "bond",
-        "id": "armin",
-        "value": 1
-       }
-      ]
-     },
-     {
-      "t": "“The usual. Bored, mostly.”",
-      "next": "k4b"
-     },
-     {
-      "t": "“Hannes says the wall hums at night.”",
-      "next": "k4c",
-      "fx": [
-       {
-        "op": "set",
-        "key": "told_hum",
-        "value": true
-       }
-      ]
-     }
-    ]
-   },
-   "k4a": {
-    "s": "armin",
-    "t": "Nervous. Of what? I read that the Garrison hasn’t drawn a blade in anger in a century.",
-    "next": "k5"
-   },
-   "k4b": {
-    "s": "armin",
-    "t": "Bored. That’s what I wrote down too. Oh well.",
-    "next": "k5"
-   },
-   "k4c": {
-    "s": "mikasa",
-    "t": "A humming wall. …Eren, stop grinning, it isn’t a joke.",
-    "next": "k5"
-   },
-   "k5": {
-    "s": "eren",
-    "t": "I don’t care what it hums. One day I’m going to be on the other side, and then I’ll know.",
-    "next": "k6"
-   },
-   "k6": {
-    "s": "armin",
-    "t": "Come on. Your {anchor.rel} will be waiting. It’ll be dark soon.",
-    "end": true
-   }
-  }
- },
  "anchor_evening2": {
   "start": "e1",
   "nodes": {
@@ -1198,7 +1025,7 @@
    },
    "a2": {
     "s": "anchor",
-    "t": "Marta has ribbons set aside for the stall. Go and get them. Then I want you to find those three children, the dreamers.",
+    "t": "Marta has ribbons set aside for the stall. Go and get them. Then meet me at the gate square.",
     "next": "a3"
    },
    "a3": {
@@ -1210,7 +1037,7 @@
       "next": "a4a"
      },
      {
-      "t": "“I’ll bring them something to eat.”",
+      "t": "“I’ll bring something to eat.”",
       "next": "a4b",
       "fx": [
        {
@@ -1250,7 +1077,7 @@
   "nodes": {
    "m1": {
     "s": "marta",
-    "t": "Ribbons! Blue, red, and a green one I’m not sure about. Take them all. Take two loaves for the children. They always look hungry.",
+    "t": "Ribbons! Blue, red, and a green one I’m not sure about. Take them all, and take a loaf for the walk. You always look hungry.",
     "next": "m2"
    },
    "m2": {
@@ -1292,134 +1119,6 @@
    "m4": {
     "s": "marta",
     "t": "The whole district’s out today. It feels like a festival. Funny. It always feels like that just before something.",
-    "end": true
-   }
-  }
- },
- "kids_day3": {
-  "start": "k1",
-  "nodes": {
-   "k1": {
-    "s": "narr",
-    "t": "The three of them are sitting on the plaza steps in the sun. The book is open between them again.",
-    "next": "k2"
-   },
-   "k2": {
-    "s": "armin",
-    "t": "You brought bread! Eren, move your boots, there’s a person here.",
-    "next": "k3"
-   },
-   "k3": {
-    "s": "player",
-    "t": "",
-    "choices": [
-     {
-      "t": "Share the bread out evenly.",
-      "next": "k4a",
-      "fx": [
-       {
-        "op": "set",
-        "key": "shared_bread",
-        "value": true
-       },
-       {
-        "op": "bond",
-        "id": "eren",
-        "value": 1
-       },
-       {
-        "op": "bond",
-        "id": "armin",
-        "value": 1
-       },
-       {
-        "op": "bond",
-        "id": "mikasa",
-        "value": 1
-       }
-      ]
-     },
-     {
-      "t": "Give Mikasa the biggest piece.",
-      "next": "k4b",
-      "fx": [
-       {
-        "op": "bond",
-        "id": "mikasa",
-        "value": 2
-       }
-      ]
-     },
-     {
-      "t": "Hold some back. You may need it.",
-      "next": "k4c"
-     }
-    ]
-   },
-   "k4a": {
-    "s": "mikasa",
-    "t": "Thank you. Everyone has the same. That’s fair.",
-    "next": "k5"
-   },
-   "k4b": {
-    "s": "mikasa",
-    "t": "…Thank you. You’ve noticed I haven’t eaten.",
-    "next": "k5"
-   },
-   "k4c": {
-    "s": "eren",
-    "t": "Cheapskate! Kidding. Everyone does that when they’re scared of running out.",
-    "next": "k5"
-   },
-   "k5": {
-    "s": "armin",
-    "t": "When I get to the sea I’m going to send a message back. A real one, in a bottle. Maybe you’ll find it.",
-    "next": "k6"
-   },
-   "k6": {
-    "s": "eren",
-    "t": "He’s not going alone. None of us is. Right?",
-    "next": "k7"
-   },
-   "k7": {
-    "s": "player",
-    "t": "",
-    "choices": [
-     {
-      "t": "“Right. All of us.”",
-      "next": "k8a",
-      "fx": [
-       {
-        "op": "set",
-        "key": "promised_sea",
-        "value": true
-       },
-       {
-        "op": "bond",
-        "id": "eren",
-        "value": 1
-       }
-      ]
-     },
-     {
-      "t": "“If we survive that long.”",
-      "next": "k8b"
-     }
-    ]
-   },
-   "k8a": {
-    "s": "mikasa",
-    "t": "Then it’s a promise. I don’t forget promises.",
-    "next": "k9"
-   },
-   "k8b": {
-    "s": "eren",
-    "t": "That’s the most depressing thing anyone’s ever said to me. Great. Thanks.",
-    "next": "k9"
-   },
-   "k9": {
-    "s": "narr",
-    "t": "The sun is warm on the stones. For a moment, there is nothing in the world but four people and a loaf of bread.",
     "end": true
    }
   }

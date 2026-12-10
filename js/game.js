@@ -185,7 +185,7 @@ function rotW(w,A,ang){const c=Math.cos(ang),s=Math.sin(ang),x=A[0],y=A[1],z=A[2
 function computeMouth(M,meta,bin){const hi=M.id('Bip001 Head');if(hi<0)return;const out={j:hi,f:{},g:null};
  for(const p of meta.prims){const m=/^Face(\d+)_Mouth$/.exec(p.mat);if(!m)continue;const pf=new Float32Array(bin.slice(p.o[0],p.o[0]+p.n*12));let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z1=-1e9;for(let i=0;i<p.n;i++){const x=pf[i*3],y=pf[i*3+1],z=pf[i*3+2];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z>z1)z1=z}out.f[m[1]]={c:[(x0+x1)/2,(y0+y1)/2,z1+.001],w:Math.max(.012,x1-x0)}}
  if(!Object.keys(out.f).length){let ymin=1e9,ymax=-1e9;const hv=[];for(const p of meta.prims){const pf=new Float32Array(bin.slice(p.o[0],p.o[0]+p.n*12)),jj=new Uint8Array(bin.slice(p.o[3],p.o[3]+p.n*4)),ww=new Uint8Array(bin.slice(p.o[4],p.o[4]+p.n*4));for(let i=0;i<p.n;i++){let w=0;for(let k=0;k<4;k++)if(jj[i*4+k]===hi)w+=ww[i*4+k];if(w>=128){const y=pf[i*3+1];hv.push(pf[i*3],y,pf[i*3+2]);if(y<ymin)ymin=y;if(y>ymax)ymax=y}}}
-  if(hv.length>180){const H=(M.py||.9)/.53,hh=Math.min(ymax-ymin,.14*H),my=ymin+(meta.prims.some(q=>/^CH_crowds_/.test(q.mat))?.12:.27)*hh;let zf=-1e9;for(let i=0;i<hv.length;i+=3)if(Math.abs(hv[i+1]-my)<.05*hh&&hv[i+2]>zf)zf=hv[i+2];let sx=0,sn=0;for(let i=0;i<hv.length;i+=3)if(Math.abs(hv[i+1]-my)<.05*hh&&hv[i+2]>zf-.3*hh){sx+=hv[i];sn++}if(sn)out.g={c:[sx/sn,my,zf+.001],w:.26*hh}}}
+  if(hv.length>180){const H=(M.py||.9)/.53,hh=Math.min(ymax-ymin,.14*H),my=ymin+(meta.prims.some(q=>/^CH_crowds_/.test(q.mat))?.12:meta.prims.some(q=>/^CH_crowd_/.test(q.mat))?.16:.27)*hh/* the monk (CH_crowd_30037, separate skin mesh): measured from his head vertices the nose tip is at 35% of the head range and the mouth about 14-20% above the chin line, so .16; the farmer/tunic atlas bodies use .12; the creator/anime bodies carry a real mouth mesh */;let zf=-1e9;for(let i=0;i<hv.length;i+=3)if(Math.abs(hv[i+1]-my)<.05*hh&&hv[i+2]>zf)zf=hv[i+2];let sx=0,sn=0;for(let i=0;i<hv.length;i+=3)if(Math.abs(hv[i+1]-my)<.05*hh&&hv[i+2]>zf-.3*hh){sx+=hv[i];sn++}if(sn)out.g={c:[sx/sn,my,zf+.001],w:.26*hh}}}
  M.mouth=out}
 async function loadModel(key){const D=window.__MODELS&&window.__MODELS[key];if(!D||!gl)return;const meta=D.meta;
  const bin=await new Response(new Blob([b64u8(D.bin)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
@@ -537,7 +537,8 @@ function heldProc(o){clipPose('L:Unarmed Idle',0,true,o);const g=grab,t=performa
   set('Bip001 '+nm+' UpperArm',sd*(.45+.35*a),-.55+.3*b,.35+.3*a);set('Bip001 '+nm+' Forearm',sd*(.3+.3*a),-.4+.4*b,.8+.2*a);
   const th=(.35+.25*Math.sin(t*8.5+ph)*es)*.6,kn=(.5+.45*Math.max(0,Math.sin(t*8.5+ph+1))*es)*.5;set('Bip001 '+nm+' Thigh',.06*sd,-Math.cos(th),Math.sin(th));set('Bip001 '+nm+' Calf',.04*sd,-Math.cos(th-kn),Math.sin(th-kn)*.6)}
  o.q=[1,0,0,0];o.y=0}
-function swimProc(o){clipPose('L:Unarmed Idle',0,true,o);const ph=swimPh,set=(nm,x,y,z)=>{const i=AN.pi[nm]*3,l=Math.hypot(x,y,z)||1;o.d[i]=x/l;o.d[i+1]=y/l;o.d[i+2]=z/l},mv=Math.min(1,Math.hypot(v[0],v[2])/1.2);
+let SW_A=null;/* swim state of the actor being posed (everybody who is in the water swims: the player's character and anyone else) */
+function swimProc(o){clipPose('L:Unarmed Idle',0,true,o);const ph=SW_A?SW_A.ph:swimPh,set=(nm,x,y,z)=>{const i=AN.pi[nm]*3,l=Math.hypot(x,y,z)||1;o.d[i]=x/l;o.d[i+1]=y/l;o.d[i+2]=z/l},mv=SW_A?SW_A.mv:Math.min(1,Math.hypot(v[0],v[2])/1.2);
  for(const sd of[1,-1]){const nm=sd>0?'L':'R',p=ph+(sd>0?0:Math.PI),r=.5+.5*mv,q=p;
   set('Bip001 '+nm+' UpperArm',.28*sd,Math.cos(q)*r+(1-r)*.2,Math.sin(q)*r);set('Bip001 '+nm+' Forearm',.2*sd,Math.cos(q+.7)*r+(1-r)*.3,Math.sin(q+.7)*r+(1-r)*.2);
   const q2=p*2+(sd>0?0:1.7),th=(.2+.5*mv)*Math.sin(q2)+.12,kn=.65+(.3+.5*mv)*Math.sin(q2-1.1);set('Bip001 '+nm+' Thigh',.05*sd,-Math.cos(th),Math.sin(th));set('Bip001 '+nm+' Calf',.04*sd,-Math.cos(th-kn),Math.sin(th-kn))}
@@ -602,6 +603,7 @@ function actTint(a){return mat=>{const L=a.look;if(!L)return null;const c=actCla
 function actorClip(a,sp){
  if(a.forceClip)return a.forceClip;/* a.forceClip: [clip,rate] chosen by a cinematic */
  if(a.cr&&window.__crowdClip){const r_=window.__crowdClip(a);if(r_)return r_}/* civilians (js/story/crowd.js) pick their own activity clip */
+ if(a.swim)return['SWIM',1];/* in the water everybody swims (never stands still while moving) */
  if(a.pose==='crouch')return['L:Crouch Idle',1];
  if(a.pose==='fall')return[AN.meta.clips['L:Falling Idle']?'L:Falling Idle':'L:Unarmed Idle',1];
  {const r_=window.__actorClip&&window.__actorClip(a,sp);if(r_)return r_}
@@ -614,7 +616,7 @@ function drawActors(dt){
  for(let pass=0;pass<2;pass++)for(const a of ACTORS){if((pass===1)!==!!a.late)continue;/* held and placed props (a.late) draw after the people so a hand-held prop never lags a frame behind the hand */
   const M=MD[a.key];if(!M||a.hidden)continue;
   if(a.isPlayer&&camDist<.7&&!window.__cine)continue;   // the lens is inside the body's reach: draw nothing rather than show the inside of the mesh
-  if(a.isPlayer){const dl=window.__dlgIdle,sp=dl?0:Math.hypot(v[0],v[2]);a.x=H[0];a.z=H[2];a.gy=H[1]-HH;/* in a conversation the world is frozen but the last velocity is still stored: the avatar must stand, not walk on the spot, and turn to face the person he talks to */
+  if(a.isPlayer){const dl=window.__dlgIdle,sp=dl?0:Math.hypot(v[0],v[2]);a.x=H[0];a.z=H[2];a.gy=H[1]-HH;a.swim=swimming;/* in a conversation the world is frozen but the last velocity is still stored: the avatar must stand, not walk on the spot, and turn to face the person he talks to */
     if(dl&&window.__dlgFace){let q=Math.atan2(window.__dlgFace.x-a.x,window.__dlgFace.z-a.z)-a.yaw;while(q>Math.PI)q-=6.2832;while(q<-Math.PI)q+=6.2832;a.yaw+=q*Math.min(1,dt*5)}
     if(sp>.4){const ty=Math.atan2(v[0],v[2]);let d=ty-a.yaw;while(d>Math.PI)d-=6.2832;while(d<-Math.PI)d+=6.2832;a.yaw+=d*Math.min(1,dt*9)}
     /* the gait only plays with real ground under the feet: if the physics flag says grounded but the feet are clearly above the floor (a hop over a step, a ledge, a flicker after a jump with the stick held) the walk is held at zero so nobody strides on air */
@@ -636,12 +638,13 @@ function drawActors(dt){
      if(d<.35){a.pi++;a.wait=w[2]||0;a.speed=0}else{const sp=a.walk||1.1,st=Math.min(d,sp*dt);a.x+=dx/d*st;a.z+=dz/d*st;a.speed=sp;let q=Math.atan2(dx,dz)-a.yaw;while(q>Math.PI)q-=6.2832;while(q<-Math.PI)q+=6.2832;a.yaw+=q*Math.min(1,dt*6)}}}
    else a.speed=0;
    if(a.lookAt){let q=Math.atan2(a.lookAt[0]-a.x,a.lookAt[1]-a.z)-a.yaw;while(q>Math.PI)q-=6.2832;while(q<-Math.PI)q+=6.2832;a.yaw+=q*Math.min(1,dt*4)}
-   a.gy=a.gy===undefined?gh(a.x,a.z):a.gy+(gh(a.x,a.z)-a.gy)*Math.min(1,dt*10)}
+   if(a.carried){a.swim=false}else{a.swim=!!(a.cr||a.npcId)&&gh(a.x,a.z)<WY-.45;a.gy=a.gy===undefined?gh(a.x,a.z):a.gy+((a.swim?WY-.3*(a.scale||1):gh(a.x,a.z))-a.gy)*Math.min(1,dt*10)}}
   if(Math.hypot(a.x-H[0],a.z-H[2])>170&&!a.isPlayer)continue;
   if(!a.static){
    if(!a.an){a.an=new Anim();a.ph=Math.random()*5}
    const [cn,rt]=actorClip(a,a.speed||0);a.an.play(cn,true,rt,a.fade||.25);a.an.rate=rt;if(a.clipT!=null){a.an.t=a.clipT;a.an.rate=0;if(!a.clipBlend)a.an.f=1}/* a.clipT: scrub a clip by time (opening cutscene) */
-   const pz=a.an.get(dt,()=>{});if(!pz)continue;pz.k=1;pz.gw=a.armOut||0;{const tg=cn==='M:Running'?3.6:(a.speed||(/Walk/.test(cn)?1.2:/Jog/.test(cn)?2.6:/Run|Sprint/.test(cn)?3.6:0));/* the creator characters' real ground speed is tiny (child scale), so the run lean/arm form is keyed to the run clip and eased in and out instead of to that number */if(a._ps===undefined)a._ps=tg;a._ps+=(tg-a._ps)*Math.min(1,dt*7);pz.sp=a._ps}if(a.poseFn||a.talking||/^M:Standard_/.test(cn)||/Jump/.test(cn)||!/Idle|Walk|Jog|Run|Sprint|GAIT/.test(cn))pz.ns=1;/* M:Standard_Walk / M:Standard_Run are the reference Mixamo clips: played exactly as captured */if(a.poseFn)a.poseFn(pz,a,M);/* a.poseFn: edit the pose before it is drawn */
+   if(a.swim){const sp_=a.isPlayer?Math.hypot(v[0],v[2]):(a.speed||0);a._sw=(a._sw||0)+dt*(2.6+Math.min(3,sp_*2.2));SW_A={ph:a._sw,mv:Math.min(1,sp_/1.2)}}
+   const pz=a.an.get(dt,()=>{});SW_A=null;if(!pz)continue;pz.k=1;pz.gw=a.armOut||0;{const tg=cn==='M:Running'?3.6:(a.speed||(/Walk/.test(cn)?1.2:/Jog/.test(cn)?2.6:/Run|Sprint/.test(cn)?3.6:0));/* the creator characters' real ground speed is tiny (child scale), so the run lean/arm form is keyed to the run clip and eased in and out instead of to that number */if(a._ps===undefined)a._ps=tg;a._ps+=(tg-a._ps)*Math.min(1,dt*7);pz.sp=a._ps}if(a.poseFn||a.talking||/^M:Standard_/.test(cn)||/Jump/.test(cn)||!/Idle|Walk|Jog|Run|Sprint|GAIT/.test(cn))pz.ns=1;/* M:Standard_Walk / M:Standard_Run are the reference Mixamo clips: played exactly as captured */if(a.poseFn)a.poseFn(pz,a,M);/* a.poseFn: edit the pose before it is drawn */
    if(a.talking){const t=a.ph=(a.ph||0)+dt;const g=Math.sin(t*2.3)*.5+.5;const r=AN.pi['Bip001 R Forearm'];if(r!==undefined&&a.talkGest!==false){const i=r*3;pz.d[i+1]+=g*.45;pz.d[i]-=g*.18}}
    const hs=a.headScale||1,hi=M.hi===undefined?(M.hi=M.id('Bip001 Head')):M.hi;let sv=null;
    if(hs!==1&&hi>=0){sv=M.loc.slice(hi*16,hi*16+12);for(let k=0;k<12;k++)if(k%4<3)M.loc[hi*16+k]*=hs}
@@ -834,11 +837,11 @@ function drawMini(){if(!mini)return;const c=hud.mm,x=miniCtx,w=c.width,h=c.heigh
 function resetTitan(){if(!titan)return;limbs.length=0;Object.assign(titan,{hp:150,max:150,napeHits:0,showT:0,atk:null,x:-11,z:-17,yaw:Math.atan2(11,-21),state:'idle',dead:false,fall:0,dtm:0,swat:0,lunge:0,reach:0,cut:{L:false,R:false,LL:false,LR:false,H:false},dmg:{},cutAge:{},wounds:[],down:false,cd:0,stun:0,notice:0});grab=null;LVHIDE=null}
 function setOn(f){if(f&&!on){if(!A)build();if(!gl)initGL();document.getElementById('mWalk').click();on=true;document.body.classList.remove('viewer');document.body.classList.add('odm');respawn();cam.pos=[H[0]-Math.sin(st.wyaw)*5,H[1]+2,H[2]-Math.cos(st.wyaw)*5];buildMini();document.getElementById('mOdm').setAttribute('aria-pressed','true');document.getElementById('mWalk').setAttribute('aria-pressed','false')}
  else if(!f&&on){on=false;document.body.classList.remove('odm');document.body.classList.add('viewer');document.getElementById('mOdm').setAttribute('aria-pressed','false');E.light=E.light;E.setPreset('golden')}}
-// ---------- time of day: 24 h = 90 real minutes (1 game hour = 3.75 min)
+// ---------- time of day: 24 h = 60 real minutes (1 game hour = 2.5 min); the sky, light and every phase below follow this clock
 const NIGHT={sun:[.3,.55,.35],sunC:[.2,.25,.42],ambS:[.07,.09,.17],ambG:[.04,.04,.07],skyH:[.07,.09,.17],skyZ:[.01,.02,.08],cl0:[.07,.09,.16],cl1:[.18,.2,.3],fogC:[.06,.08,.15],halo:[.25,.3,.45]};
 let DAYP=null,GOLP=null,DUSK=null,MORN=null;
 function tod(dt){if(!DAYP){const cur=E.preset;E.setPreset('day');DAYP=E.light;E.setPreset('golden');GOLP=E.light;DUSK=Object.assign({},GOLP,{sun:[GOLP.sun[0],.2,GOLP.sun[2]],sunC:[2.2,1.25,.75],skyH:[1,.62,.45],fogC:[.9,.62,.5],halo:[1.3,.7,.4],cl1:[1,.65,.5],ambS:[.38,.36,.45]});MORN={};for(const k in DAYP)MORN[k]=DAYP[k].map((x,j)=>GOLP[k][j]*.25+x*.75);E.setPreset(cur)}
- hour=(hour+dt*24/5400)%24;const K_=[[0,NIGHT],[4.6,NIGHT],[5.9,DUSK],[6.7,GOLP],[8.0,MORN],[9.4,DAYP],[15.0,DAYP],[16.4,MORN],[17.6,GOLP],[18.8,DUSK],[20.2,NIGHT],[24,NIGHT]];let i=1;while(i<K_.length-1&&hour>K_[i][0])i++;
+ hour=(hour+dt*24/3600)%24;const K_=[[0,NIGHT],[4.6,NIGHT],[5.9,DUSK],[6.7,GOLP],[8.0,MORN],[9.4,DAYP],[15.0,DAYP],[16.4,MORN],[17.6,GOLP],[18.8,DUSK],[20.2,NIGHT],[24,NIGHT]];let i=1;while(i<K_.length-1&&hour>K_[i][0])i++;
  const a=K_[i-1],b=K_[i],t=Math.max(0,Math.min(1,(hour-a[0])/(b[0]-a[0]))),k=t*t*(3-2*t),L={};for(const key in a[1])L[key]=a[1][key].map((x,j)=>x+(b[1][key][j]-x)*k);
  const az=(hour-12)*Math.PI/12*.85,sx=L.sun[0],sz=L.sun[2],c=Math.cos(az),s_=Math.sin(az);L.sun=[sx*c+sz*s_,L.sun[1],-sx*s_+sz*c];{const Z=window.__storm;if(Z&&(Z.dark>0||Z.flash>0)){const d=(Z.dark||0)*.85,fl=Z.flash||0,mx=(c,t,k)=>c.map((x,j)=>x+(t[j]-x)*k),STM={sunC:[.55,.5,.48],ambS:[.17,.18,.2],ambG:[.1,.09,.08],skyH:[.36,.32,.22],skyZ:[.08,.09,.12],cl0:[.22,.2,.17],cl1:[.46,.38,.26],fogC:[.3,.28,.23],halo:[.5,.4,.25]};for(const k in STM)if(L[k])L[k]=mx(L[k],STM[k],d);if(fl>0){L.sunC=L.sunC.map((x,j)=>x+fl*[2.6,2.2,1.6][j]);L.ambS=L.ambS.map((x,j)=>x+fl*[.75,.65,.45][j]);L.ambG=L.ambG.map((x,j)=>x+fl*[.4,.34,.22][j]);for(const k of['skyH','skyZ','cl0','cl1','fogC','halo'])L[k]=mx(L[k],[1,.82,.5],fl*.75);L.sun=mx(L.sun,[.1,1,.15],fl*.8)}}}E.light=L;E.sunDir=nrm(L.sun);E.preset=(hour>5.5&&hour<8.5)||(hour>16.8&&hour<19.2)?'golden':'day'}
 function hudUpdate(dt){{const pp=window.__hudPortrait||'';if(hud.pfCur!==pp){hud.pfCur=pp;hud.pf&&(hud.pf.style.backgroundImage=pp?'url("'+pp+'")':'')}}if(window.__hudAuto)window.__hudAuto();const sp=len(v);dodgeCD=Math.max(0,dodgeCD-dt);supplyCD=Math.max(0,supplyCD-dt);hud.gb.style.width=gas+'%';hud.gn.textContent=Math.round(gas)+'/100';hud.hb.style.width=(hp/hpMax*100)+'%';hud.hn.textContent=Math.ceil(hp)+'/'+hpMax;

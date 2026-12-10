@@ -38,7 +38,7 @@
     while (out.length < P.roster) {
       const home = order[hi++ % order.length], fid = fam++, sur = pick(d.names.s), g1 = r() < .5 ? 'm' : 'f';
       mk('adult', g1, home, fid, sur, pickOcc()); if (r() < .55 && out.length < P.roster) mk('adult', g1 === 'm' ? 'f' : 'm', home, fid, sur, pickOcc());
-      const kids = r() < .55 ? 1 + (r() < .4 ? 1 : 0) : 0; /* no children anywhere in town: the same number of households' extra members are grown-ups, so the streets stay as full */ for (let k = 0; k < kids && out.length < P.roster; k++) mk('adult', r() < .5 ? 'm' : 'f', home, fid, sur, pickOcc());
+      const kids = r() < .55 ? 1 + (r() < .4 ? 1 : 0) : 0; for (let k = 0; k < kids && out.length < P.roster; k++) mk('child', r() < .5 ? 'm' : 'f', home, fid, sur, 'child');   // the village children of the district stay (only the three at the Old Square were removed)
       if (r() < .2 && out.length < P.roster) mk('elder', r() < .5 ? 'm' : 'f', home, fid, sur, 'elder');
     }
     for (const n of out) { const pool = out.filter(o => o !== n && o.fam !== n.fam && o.plz === n.plz); for (let k = 0; k < 2 && pool.length; k++) { const f = pool.splice(Math.floor(r() * pool.length), 1)[0]; if (n.friends.indexOf(f.id) < 0) n.friends.push(f.id); if (f.friends.indexOf(n.id) < 0) f.friends.push(n.id); } }

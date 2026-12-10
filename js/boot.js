@@ -3,7 +3,7 @@
  * already expects, then starts engine.js -> viewer.js -> game.js in order. */
 (function () {
   'use strict';
-  const VERSION = '0.9.57';
+  const VERSION = '0.9.58';
   window.__APP_VERSION = VERSION;            // bump on every release to bust the GitHub Pages cache
   const $ = id => document.getElementById(id);
   const say = (m, p) => {
@@ -63,7 +63,7 @@
 
     // scripts must run in order: engine -> viewer (starts E.load) -> game -> story layer
     const SCRIPTS = ['js/engine.js', 'js/post.js', 'js/quality.js', 'js/viewer.js', 'js/game.js',
-      'js/story/core.js', 'js/story/audio.js', 'js/story/steps.js', 'js/story/mouth.js', 'js/story/uikit.js', 'js/story/items.js', 'js/story/relations.js', 'js/story/life_ui.js', 'js/story/hud.js', 'js/story/gmenu.js', 'js/story/destiny.js', 'js/story/dialogue.js', 'js/story/world.js', 'js/story/save.js', 'js/story/teen.js', 'js/story/actors.js', 'js/story/crowd_nav.js', 'js/story/crowd_fx.js', 'js/story/crowd.js', 'js/story/voice.js', 'js/story/chat.js', 'js/story/map.js', 'js/story/ui.js', 'js/story/strike.js', 'js/story/creator.js', 'js/story/fx.js', 'js/story/opening.js', 'js/story/menu.js', 'js/story/main.js'];
+      'js/story/core.js', 'js/story/audio.js', 'js/story/steps.js', 'js/story/mouth.js', 'js/story/uikit.js', 'js/story/items.js', 'js/story/relations.js', 'js/story/life_ui.js', 'js/story/hud.js', 'js/story/gmenu.js', 'js/story/destiny.js', 'js/story/dialogue.js', 'js/story/world.js', 'js/story/save.js', 'js/story/teen.js', 'js/story/actors.js', 'js/story/crowd_nav.js', 'js/story/crowd_fx.js', 'js/story/crowd.js', 'js/story/boats.js', 'js/story/voice.js', 'js/story/chat.js', 'js/story/map.js', 'js/story/ui.js', 'js/story/strike.js', 'js/story/creator.js', 'js/story/fx.js', 'js/story/opening.js', 'js/story/menu.js', 'js/story/main.js'];
     for (const f of SCRIPTS) {
       await new Promise((res, rej) => {
         const s = document.createElement('script');

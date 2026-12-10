@@ -37,7 +37,7 @@ for(let step=0;step<(+process.env.STEPS||30*60*6);step++){ // six simulated real
 }
 console.log('sim ms',Date.now()-t0,'states',[...states].join(),'acts',[...acts].join()); console.log('stats',JSON.stringify(C.debug().stats));
 ok(bad===0,'no NaN positions'); ok(states.size>=6,'many behaviour states were visited'); ok(acts.size>=6,'many activities ran');
-ok(A_.length>0,'people spawned ('+A_.length+' actors) and spoke ('+said.length+' lines)'); ok(held.length>0,'props were picked up: '+[...new Set(held)].join());
+ok(A_.length>0&&said.length>0,'people spawned ('+A_.length+' actors) and spoke ('+said.length+' lines)'); ok(held.length>0,'props were picked up: '+[...new Set(held)].join());
 ok([...clips].every(c=>clipsM[c]),'every clip used exists in the baked set: '+[...clips].join());
 // alert
 C.alert(SI.spawn[0],SI.spawn[1],'alarm',400); const react=rosterN.filter(n=>n.reactT).length; ok(react>0,'an alarm reaches the people nearby: '+react);
@@ -67,7 +67,7 @@ for(let i=0;i<30*70;i++)C.update(dt); ok(rosterN.filter(n=>n.inside).length>rost
   for(let step=0;step<30*60*4&&k<route.length;step++){ globalThis.ODM.hour=9; const tg=route[k],dx=tg[0]-px_,dz=tg[1]-pz_,d=Math.hypot(dx,dz); if(d<.5)k++; else{ px_+=dx/d*.12; pz_+=dz/d*.12; globalThis.__st.wyaw=Math.atan2(dx,dz) }
     globalThis.__world.H=()=>[px_,0,pz_]; C.update(dt);
     if(step>30*20&&step%15===0){ samples++; const near=ro.filter(n=>!n.inside&&Math.hypot(n.x-px_,n.z-pz_)<20).length; if(near>=2)ok2++; else empty++; } }
-  ok(samples>200&&ok2/samples>.7,'walking the district by day, 2+ people are within 20 of you '+Math.round(100*ok2/samples)+'% of the time ('+samples+' samples)');
+  ok(samples>200&&ok2/samples>.85,'walking the district by day, 2+ people are within 20 of you '+Math.round(100*ok2/samples)+'% of the time ('+samples+' samples)');
 }
 // nobody lingers in the road: a stroll ends at a door, the person goes in, and comes back out later
 {

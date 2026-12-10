@@ -229,6 +229,7 @@
       for (const id of ['oswin', 'marta', 'hannes']) { const q = at(id); ACT.spawnNpc(id, q.x, q.z, face(q, me)); }
     });
     syncActors();
+    if (S.boats && S.boats.start) S.boats.start();                       // the people on the canal boats (js/story/boats.js)
     if (S.crowd && S.crowd.start) await S.crowd.start();                // the town's civilians (js/story/crowd.js); never blocks or breaks the story if it cannot load
   }
   function syncActors() {                                   // the Anchor stands wherever the story needs them
@@ -467,14 +468,13 @@
     if (S.gmenu.isOpen()) { S.gmenu.go(tab || S.gmenu.tab()); return; }
     if (!S.fsm.is('play')) return; S.fsm.push('paused'); UI.hideAll(); S.gmenu.open(tab);
   }
-  S.sys = { resume: closeOverlay, save: () => { S.gmenu.hide(); openSaves('save'); }, load: () => { S.gmenu.hide(); openSaves('load'); }, stuck: fastTravel, credits: () => { S.gmenu.hide(); UI.credits(S.data.credits, showPauseMenu); },
+  S.sys = { resume: closeOverlay, save: () => { S.gmenu.hide(); openSaves('save'); }, load: () => { S.gmenu.hide(); openSaves('load'); }, credits: () => { S.gmenu.hide(); UI.credits(S.data.credits, showPauseMenu); },
     title: async () => { await doSave('auto').catch(() => {}); S.gmenu.close(); S.fsm.stack.length = 0; showTitle(); } };
   function showPauseMenu() { if (mode === 'story' && S.gmenu) { UI.hideAll(); S.gmenu.open('system'); return; } legacyPauseMenu(); }
   function legacyPauseMenu() {
     const items = [{ text: 'Resume', run: closeOverlay }];
     if (mode === 'story') items.push({ text: 'Map', run: openMapFromPause }, { text: 'Journal', run: () => UI.journal(showPauseMenu) }, { text: 'Life & Relationships', hint: 'Friends, memories, bonds', run: () => { UI.hideAll(); S.lifeUI.open(showPauseMenu); } }, { text: 'Save game', run: () => openSaves('save') }, { text: 'Load game', run: () => openSaves('load') });
     items.push({ text: 'Options', run: () => UI.optionsPanel(showPauseMenu) }, { text: 'Credits', run: () => UI.credits(S.data.credits, showPauseMenu) });
-    if (mode === 'story') items.push({ text: 'I\u2019m stuck', hint: 'Moves you next to your current objective', run: fastTravel });
     items.push({ text: 'Return to title', hint: mode === 'story' ? 'Your progress is autosaved' : '', run: async () => { await doSave('auto').catch(() => {}); S.fsm.stack.length = 0; showTitle(); } });
     UI.pause(items);
   }
@@ -484,11 +484,6 @@
       if (m === 'save') { try { await doSave(slot); UI.toast('Game saved'); } catch (e) { UI.toast('Save failed: ' + e.message); } openSaves('save'); }
       else { UI.hideAll(); S.fsm.stack.length = 0; if (!fromTitle) S.fsm.set('play'); else { await S.menu.leave(true); ACT.clearAll(); } await loadSlot(slot); }
     }, fromTitle ? () => showTitle(true) : showPauseMenu);   // back from the saves list returns to the menu's System page
-  }
-  function fastTravel() {
-    const t = S.quests.tracked(); if (!t || !t.marker) { UI.toast('Nothing to travel to yet.'); return; }
-    const p = pointById(t.marker); if (!p) return; const q = S.world.pos(p), s = G.snap(q.x - 1.8, q.z - 1.8);
-    G.teleport(s.x, s.z, yawTo(s.x, s.z, q.x, q.z), 0.08); closeOverlay();
   }
   async function exportSaves() { try { const a = doc.createElement('a'); a.href = URL.createObjectURL(new Blob([await SV.exportAll()], { type: 'application/json' })); a.download = 'ashes-of-the-walls-saves.json'; a.click(); UI.toast('Backup downloaded'); } catch (e) { UI.toast('Export failed: ' + e.message); } }
   function importSaves() { const i = doc.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { const f = i.files[0]; if (!f) return; try { await SV.importAll(await f.text()); UI.toast('Saves imported'); } catch (e) { UI.toast('Import failed: ' + e.message); } }; i.click(); }

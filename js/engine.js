@@ -296,6 +296,7 @@ const PRESETS={
  day:{sun:[-0.55,0.62,0.50],sunC:[2.7,2.4,1.9],ambS:[.33,.48,.76],ambG:[.38,.32,.20],skyH:[.72,.87,1.0],skyZ:[.09,.34,.92],cl0:[.66,.76,.93],cl1:[1.04,1.03,1],fogC:[.68,.83,.99],halo:[1.1,.96,.72]},
  golden:{sun:[-0.64,0.50,0.52],sunC:[3.1,2.1,1.15],ambS:[.44,.45,.62],ambG:[.44,.32,.20],skyH:[1.0,.76,.48],skyZ:[.24,.44,.82],cl0:[.84,.56,.50],cl1:[1.1,.80,.50],fogC:[.96,.80,.56],halo:[1.35,.88,.48]}
 };
+const BRIDGES=[[547.5,555,3.2],[571.5,575.5,3.2],[708,715.5,3.2],[727,733.5,3.2],[798,802.5,3.2],[816,820,3.2]];
 class Engine{
  constructor(canvas,opts={}){
   this.canvas=canvas;const gl=this.gl=canvas.getContext('webgl2',{antialias:opts.antialias!==undefined?opts.antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:!!opts.preserve});
@@ -388,6 +389,7 @@ class Engine{
  setPreset(name){const P=PRESETS[name]||PRESETS.day;this.light=P;this.sunDir=V3.norm(P.sun);this.preset=name}
  setLight(u){const L=this.light,gl=this.gl;const f=(k,v)=>{if(u[k])gl.uniform3fv(u[k],v)};
   f('u_skyH',L.skyH);f('u_skyZ',L.skyZ);f('u_cl0',L.cl0);f('u_cl1',L.cl1);f('u_sunC',L.sunC);f('u_ambS',L.ambS);f('u_ambG',L.ambG);f('u_fogC',L.fogC);f('u_halo',L.halo);const uf=u['u_for[0]']||u.u_for;if(uf&&this.J&&this.J.forests){const a=new Float32Array(96);this.J.forests.slice(0,24).forEach((q,i)=>{a[i*4]=q[0];a[i*4+1]=q[1];a[i*4+2]=q[2]});gl.uniform4fv(uf,a)}}
+ /* bridge spans along the canal path [from, to, clear height above the water] (measured from the bridge mesh; the 9 m one at 782 is a high footbridge boats never touch) */
  updateBoats(){const J=this.J,gl=this.gl;if(!J.boats||!J.canalPath)return;const cp=J.canalPath,pts=cp.pts,cum=cp.cum,L=cum[cum.length-1],t=this.time;
   const data=new Float32Array(16);gl.bindBuffer(gl.ARRAY_BUFFER,this.instbuf);this.boatXf=[];
   for(const b of J.boats){if(!b.os)b.os=b.g.map(g=>J.dyn[g][b.i]);let s=((b.s0+b.speed*t)%L+L)%L;let i=1;while(i<cum.length-1&&cum[i]<s)i++;const f=(s-cum[i-1])/Math.max(1e-6,cum[i]-cum[i-1]);
@@ -400,8 +402,12 @@ class Engine{
    // R = Ry*Rx(pitch)*Rz(roll)
    const Rx=[[1,0,0],[0,cpi,-spi],[0,spi,cpi]],Rz=[[cr,-sr,0],[sr,cr,0],[0,0,1]],Ry=[[c,0,sn],[0,1,0],[-sn,0,c]];
    const mm=(A,B)=>A.map((r,i)=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));const R=mm(Ry,mm(Rx,Rz));
-   const sink=Math.min(1,Math.min(s,L-s)/22),sk=sink<1?(1-sink)*(1-sink)*6:0;data.set([R[0][0],R[0][1],R[0][2],px,R[1][0],R[1][1],R[1][2],J.waterY+bob-sk,R[2][0],R[2][1],R[2][2],pz,b.tint[0],b.tint[1],b.tint[2],1]);
-   this.boatXf.push({row:b.g[0]==='boat_row',R,px,py:J.waterY+bob-sk,pz,i:b.i,ph:b.ph});for(const o of b.os)gl.bufferSubData(gl.ARRAY_BUFFER,o*64,data)}}
+   const sink=Math.min(1,Math.min(s,L-s)/22),sk=sink<1?(1-sink)*(1-sink)*6:0;const row_=b.g[0]==='boat_row';
+   /* BRIDGES: the deck of every bridge over the canal is 3.2 m above the water, a big boat's roof 4.75 m. Coming up to a bridge the whole upper works (cabin, roof, lamps) is lowered like a collapsed canopy, so every boat, however big, passes UNDER the deck and never through it; the hull itself is below the deck already */
+   let kk=1;if(!row_){for(const br of BRIDGES){const hl=16.5+(br[1]-br[0])/2,mid=(br[0]+br[1])/2;let dd=Math.abs(s-mid);dd=Math.min(dd,L-dd);const w=Math.min(1,Math.max(0,(hl+6-dd)/6)),tk=(br[2]-.45-Math.abs(bob))/4.75;const kb=1+(Math.min(1,tk)-1)*w*w*(3-2*w);if(kb<kk)kk=kb}}
+   b.k_=kk;const base=[R[0][0],R[0][1],R[0][2],px,R[1][0],R[1][1],R[1][2],J.waterY+bob-sk,R[2][0],R[2][1],R[2][2],pz,b.tint[0],b.tint[1],b.tint[2],1];
+   this.boatXf.push({row:row_,R,px,py:J.waterY+bob-sk,pz,i:b.i,ph:b.ph,yaw,s,k:kk,big:!row_,fwd:b.speed<0?-1:1});
+   for(let q=0;q<b.os.length;q++){data.set(base);if(q>0&&kk<1){data[1]*=kk;data[5]*=kk;data[9]*=kk}gl.bufferSubData(gl.ARRAY_BUFFER,b.os[q]*64,data)}}}
  shadowMatrix(center,R,zr){const L=this.sunDir;const eye=V3.add(center,V3.mul(L,zr));
   let up=Math.abs(L[1])>.95?[1,0,0]:[0,1,0];const view=M4.look(eye,center,up);
   // snap center to texel grid

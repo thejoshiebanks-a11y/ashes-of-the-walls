@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.58
+- Clock: 24 game hours now pass in 60 real minutes (was 90); the sky and every morning/afternoon/night phase follow it.
+- "Move me to my objective" and "I'm stuck" teleports are removed.
+- Swimming: anyone in the water (your character, and any person who ends up there) now plays the swim animation instead of standing still while moving.
+- Boats vs bridges: all six bridge spans over the canal were measured from the bridge mesh (deck 3.2 m above the water). Coming up to a bridge a big boat's cabin, roof and lamps are lowered like a collapsed canopy, so it passes under the deck and never through it; the hull is already below the deck. Checked numerically over the whole canal loop (no clash at any position or bob).
+- Boat crews (js/story/boats.js): big barges carry a captain at the helm and deckhands, row boats a rower; they ride the moving, bobbing deck and head the way the boat goes.
+- Children: the normal village children are back in the crowd; only Eren, Mikasa and Armin at the Old Square stay removed.
+- Mouth: the monk / Buddhist / Sangham body (separate skin mesh) had its talking mouth at nose height; measured from his head vertices and moved down to the mouth line.
+- Not done yet in this build: the player's house with interactables, canon Scout characters, farmland, animals, new female NPC bodies (uploaded files are unpacked and analysed; they need their own conversion work).
+
 ## 0.9.57
 - Character page: the left box now holds only your own character (portrait, name, level, XP, gender, voice, clothing); everyone you meet stays in Relationships. Condition and journey stats sit on the right and auto-shrink to fit the phone, so nothing is cut off.
 - Menu: the L1/R1 chips are gone from the header; the Select/Confirm/Back hints sit at the very bottom with safe-area padding and overlap nothing.

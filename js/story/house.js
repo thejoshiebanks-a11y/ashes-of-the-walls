@@ -1,0 +1,224 @@
+/* Ashes of the Walls — the player's house.
+ *  The room is the uploaded bedroom model (assets/house, converted to the engine's static-model format, scale 0.65 of real size so it matches the
+ *  1.3 m doors of the district). It is placed far outside the town at (OX,OY,OZ), reached through a fade from the front door, and made solid with
+ *  a handful of axis-aligned boxes that game.js adds to its ray casts (so walking, the floor and the camera all collide with it).
+ *  Everything in it can be used: bed (sleep / pass time), chair (sit), punching bag (swings when hit), mirror (close-up), shower (bath), toilet,
+ *  and three doors with floating green markers (front door, toilet cabin, shower cabin). */
+(function (root) {
+  'use strict';
+  const S = root.STORY, doc = root.document, UI = () => S.ui;
+  const H = S.house = {};
+  const OX = 500, OY = 30, OZ = 500;                                    // the room's floor centre in world space (nothing else is there)
+  const CFG = S.houseCfg = { ext: { x: -176.5, z: -186.5, yaw: 0, door: { x: -176.5, z: -186.5 } } };   // street side, replaced from world.json
+  const W = (x, y, z) => [OX + x, OY + y, OZ + z];
+  const bx = (nm, x0, x1, y0, y1, z0, z1) => ({ nm, lo: W(x0, y0, z0), hi: W(x1, y1, z1) });
+  /* ---- solid boxes (room-local metres) ---- */
+  const BOXES = [
+    bx('floor', -3, 3, -.4, 0, -3, 3), bx('ceil', -3, 3, 1.5, 1.9, -3, 3),
+    bx('wN', -3, 3, -.4, 1.9, -3, -1.84), bx('wS', -3, 3, -.4, 1.9, 1.87, 3), bx('wW', -3, -1.81, -.4, 1.9, -3, 3), bx('wE', 1.79, 3, -.4, 1.9, -3, 3),
+    bx('bed', -1.82, -.25, 0, .7, .82, 1.64), bx('desk', -1.82, -1.42, 0, .6, -.5, .32), bx('stand', -1.8, -1.5, 0, .5, .68, 1.0),
+    bx('bag', 1.0, 1.32, .12, 1.45, 1.46, 1.84), bx('crate', 1.5, 1.8, 0, .4, 1.28, 1.7),
+    bx('cabL', -1.82, -.14, 0, 1.5, -1.06, -.98), bx('cabR', -.03, 1.0, 0, 1.5, -1.06, -.98), bx('cabMid', -.14, -.03, 0, 1.5, -1.84, -.98), bx('cabE', .98, 1.06, 0, 1.5, -1.84, -.98),
+    bx('toilet', -1.82, -1.25, 0, .5, -1.8, -1.35), bx('sink', 1.12, 1.56, 0, .8, -1.84, -1.55)
+  ];
+  /* ---- places (room-local x,z; yaw = facing; r = reach) ---- */
+  const SPOTS = {
+    bed: { x: -1.0, z: .64, yaw: Math.PI, r: .75, label: 'Sleep' },
+    chair: { x: -1.12, z: -.12, yaw: -Math.PI / 2, r: .55, label: 'Sit down' },
+    bag: { x: .72, z: 1.56, yaw: Math.PI / 2, r: .6, label: 'Hit the punching bag' },
+    mirror: { x: 1.34, z: -1.3, yaw: Math.PI, r: .6, label: 'Look in the mirror' },
+    bath: { x: .2, z: -1.5, yaw: Math.PI, r: .5, label: 'Take a bath', in: 'shower' },
+    toilet: { x: -1.3, z: -1.2, yaw: Math.PI, r: .5, label: 'Use the toilet', in: 'toilet' }
+  };
+  const DOORS = {                                   // marker position, where you appear, label
+    front: { x: 1.62, z: .5, out: true, label: 'Leave the house' },
+    toiletIn: { x: -.5, z: -.82, to: { x: -.5, z: -1.3, yaw: Math.PI }, label: 'Open the toilet door', cab: 'toilet' },
+    toiletOut: { x: -.5, z: -1.2, to: { x: -.5, z: -.62, yaw: 0 }, label: 'Go out', cab: 'toilet', inside: true },
+    showerIn: { x: .75, z: -.82, to: { x: .8, z: -1.3, yaw: Math.PI }, label: 'Open the shower door', cab: 'shower' },
+    showerOut: { x: .8, z: -1.12, to: { x: .75, z: -.62, yaw: 0 }, label: 'Go out', cab: 'shower', inside: true }
+  };
+  H.OX = OX; H.OY = OY; H.OZ = OZ; H.BOXES = BOXES; H.SPOTS = SPOTS; H.DOORS = DOORS;
+  H.inside = false; H.sitting = false; H.busy = false; H._cab = v => { cab = v };
+  let ready = false, loading = null, main = null, bagA = null, doorA = null, doorY = null, markers = null, cab = null, mirrorOn = false;
+  let nT = 0;
+  const bag = { th: 0, w: 0, dx: 1, dz: 0, t: 0, pend: null };
+  const grab = async (u, json) => { const r = await fetch(u + '?v=' + (root.__APP_VERSION || '')); if (!r.ok) throw new Error(u + ' ' + r.status); return json ? r.json() : r.arrayBuffer(); };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const G = () => S.debug && S.debug.G;
+  const hh = () => root.__actors.HH;
+
+  H.load = function () {
+    if (ready) return Promise.resolve(true); if (loading) return loading;
+    return loading = (async () => {
+      const P = 'assets/house/';
+      const [meta, inf, bin] = await Promise.all([grab(P + 'house.meta.json', true), grab(P + 'house.info.json', true), grab(P + 'house.bin', false)]);
+      const tex = await Promise.all(Array.from({ length: inf.tex }, (_, i) => grab(P + 'house.t' + i + '.webp', false)));
+      root.__MODELS = root.__MODELS || {}; root.__MODELS.house = { meta, bin: new Uint8Array(bin), tex: tex.map(t => new Uint8Array(t)) };
+      await root.__actors.loadModel('house'); if (!root.__actors.has('house')) throw new Error('house model could not be built');
+      main = root.__actors.add({ key: 'house', static: true, kind: 'prop', x: OX, z: OZ, yaw: 0, scale: 1 });
+      bagA = root.__actors.add({ key: 'house', static: true, kind: 'prop', x: OX, z: OZ, yaw: 0, scale: 1 });
+      doorA = root.__actors.add({ key: 'house', static: true, kind: 'prop', x: CFG.ext.door.x, z: CFG.ext.door.z, yaw: 0, scale: 1 });
+      for (const a of [main, bagA, doorA]) { a.late = true; a.mat = new Float32Array(16); a.hidden = true; a.y = OY; }
+      main.skipRe = { test: m => m.indexOf('house|n7~') === 0 || m.indexOf('house|nD~') === 0 }; bagA.skipRe = { test: m => m.indexOf('house|n7~') !== 0 };
+      doorA.skipRe = { test: m => m.indexOf('house|nD~') !== 0 }; doorA.hidden = false;
+      setMat(main, 0, 0); setMat(bagA, 0, 0);
+      ready = true; return true;
+    })().catch(e => { loading = null; console.error('[house] load', e); throw e; });
+  };
+  const BAGP = [1.16, 1.51, 1.64];                                          // pivot of the bag (room-local)
+  function setMat(a, ax, az) {                                              // T(O) · T(p) · Rx(ax) · Rz(az) · T(-p)
+    const m = a.mat, cx = Math.cos(ax), sx = Math.sin(ax), cz = Math.cos(az), sz = Math.sin(az), p = BAGP;
+    // explicit rows: x' = cz*x - sz*y ; y' = cx*sz*x + cx*cz*y - sx*z ; z' = sx*sz*x + sx*cz*y + cx*z
+    m[0] = cz; m[1] = cx * sz; m[2] = sx * sz; m[3] = 0;
+    m[4] = -sz; m[5] = cx * cz; m[6] = sx * cz; m[7] = 0;
+    m[8] = 0; m[9] = -sx; m[10] = cx; m[11] = 0;
+    m[12] = OX + p[0] - (m[0] * p[0] + m[4] * p[1] + m[8] * p[2]); m[13] = OY + p[1] - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2]); m[14] = OZ + p[2] - (m[2] * p[0] + m[6] * p[1] + m[10] * p[2]); m[15] = 1;
+  }
+  H.bagHit = function (dx, dz, power) {
+    const l = Math.hypot(dx, dz) || 1; bag.dx = dx / l; bag.dz = dz / l; bag.w += (power || 2.2); if (bag.w > 5) bag.w = 5;
+    try { root.AU && root.AU.hit && root.AU.hit(); } catch (e) { }
+  };
+  function bagStep(dt) {                                                    // damped pendulum, L ~ 0.95 m
+    if (!bagA || bagA.hidden) return;
+    bag.w += (-9.8 / .95 * Math.sin(bag.th) - .55 * bag.w) * dt; bag.th += bag.w * dt;
+    if (Math.abs(bag.th) < 1e-4 && Math.abs(bag.w) < 1e-3) { bag.th = 0; bag.w = 0 }
+    const a = Math.max(-.7, Math.min(.7, bag.th)); setMat(bagA, -a * bag.dz, a * bag.dx);
+  }
+
+  /* ---- entering / leaving ---- */
+  const attach = () => { const L = root.__actors.list; for (const a of [main, bagA, doorA]) if (a && L.indexOf(a) < 0) L.push(a); };   // ACT.clearAll() empties the list on new game / load
+  const setBoxes = on => root.__world.setBoxes(on ? BOXES : []);
+  function put(x, z, yaw) {                                                 // room-local -> player
+    const p = W(x, 0, z); root.ODM.tst.setH([p[0], p[1] + hh() + .03, p[2]]); if (yaw != null) root.__st.wyaw = yaw; root.__st.wpitch = .12;
+    if (G() && G().clearKeys) G().clearKeys();
+  }
+  H.enter = async function (opt) {
+    opt = opt || {}; if (H.busy) return; H.busy = true;
+    try {
+      await H.load(); await UI().fadeTo(true, opt.quick ? 250 : 520);
+      H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; cab = null;
+      if (S.crowd && S.crowd.fx && S.crowd.fx.loadClips) { try { await S.crowd.fx.loadClips(); } catch (e) { } }
+      const sp = opt.at || { x: 1.45, z: .5, yaw: -Math.PI / 2 }; put(sp.x, sp.z, sp.yaw);
+      root.__noTitan = true; ensureMarkers(); await sleep(260); await UI().fadeTo(false, opt.quick ? 250 : 650);
+    } finally { H.busy = false; }
+  };
+  H.exit = async function () {
+    if (H.busy) return; H.busy = true;
+    try {
+      await UI().fadeTo(true, 520); if (H.sitting) standUp(true); mirror(false);
+      setBoxes(false); main.hidden = true; bagA.hidden = true; H.inside = false; root.__interior = 0; cab = null; root.__noOdm = H.prevNoOdm; if (S.flag && S.flag('titans_active')) root.__noTitan = false;
+      const e = CFG.ext; const g = G(); const s = g.snap(e.x, e.z); g.teleport(s.x, s.z, e.yaw, .1); root.__st.wyaw = e.yaw;
+      if (markers) markers.style.display = 'none';
+      await sleep(260); await UI().fadeTo(false, 650);
+    } finally { H.busy = false; }
+    if (H.afterExit) { const f = H.afterExit; H.afterExit = null; try { await f(); } catch (e) { console.error(e); } }
+  };
+  H.spawnInside = async function () {                                       // new game: wake up next to the bed
+    await H.load(); H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; cab = null;
+    ensureMarkers(); put(-1.0, .62, Math.PI * .5);
+  };
+  H.door = async function (d) {
+    if (d.out) return H.exit();
+    if (H.busy) return; H.busy = true;
+    try { await UI().fadeTo(true, 380); cab = d.inside ? null : d.cab; put(d.to.x, d.to.z, d.to.yaw); await sleep(160); await UI().fadeTo(false, 450); } finally { H.busy = false; }
+  };
+
+  /* ---- activities ---- */
+  const act = () => S.actors && S.actors.player;
+  async function passTime(label, hours, msg) {
+    if (H.busy) return; H.busy = true;
+    try {
+      await UI().fadeTo(true, 700);
+      const h = ((root.ODM.hour || 8) + hours) % 24; root.ODM.hour = h; if (S.state && S.state.clock) S.state.clock.hour = h;
+      try { S.state.stamina = 100; if (root.__st && root.__st.rest) root.__st.rest(); } catch (e) { }
+      await sleep(label === 'sleep' ? 1500 : 900); await UI().fadeTo(false, 900); if (msg) UI().toast(msg, 3200);
+    } finally { H.busy = false; }
+  }
+  const hhmm = h => { const m = Math.round((h % 24) * 60); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+  H.sleep = function () {
+    const h = root.ODM.hour || 8; let n = (6.5 - h + 24) % 24; if (n < 2) n += 0; if (n > 12 || n < 1.5) n = 3;       // sleep until morning; a nap by day
+    return passTime('sleep', n, 'You slept until ' + hhmm(h + n) + '.');
+  };
+  H.bath = () => passTime('bath', .4, 'You wash and feel fresh again.');
+  H.toilet = () => passTime('toilet', .1, null);
+  function sitDown() {
+    const a = act(); if (!a) return; H.sitting = true; const p = SPOTS.chair, q = W(-1.18, 0, -.12);
+    root.__st.wyaw = -Math.PI / 2; a.forceClip = ['N:sit', 1]; a.clipT = null; H.sitAt = q;
+  }
+  function standUp(quick) {
+    const a = act(); H.sitting = false; if (a) { a.forceClip = null; a.clipT = null; a.fade = .2 }
+    if (!quick) put(-.75, -.12, Math.PI / 2);
+  }
+  H.punch = function () {
+    const a = act(); if (!a || H.busy || bag.pend) return; const p = SPOTS.bag; put(p.x, p.z, p.yaw); H.punches = (H.punches || 0) + 1;
+    const clip = (H.punchClip && root.__AN && root.__AN.meta.clips[H.punchClip]) ? H.punchClip : 'N:push';
+    a.forceClip = [clip, 2.2]; a.clipT = 0; bag.pend = setTimeout(() => { bag.pend = null; H.bagHit(1, .1, 2.3); }, 330);
+    setTimeout(() => { if (act() === a && !H.sitting) { a.forceClip = null; a.clipT = null; a.fade = .15 } }, 800);
+  };
+  function mirror(on) {
+    mirrorOn = !!on; const c = root.__cine; if (!c) return;
+    if (on) { const f = W(1.34, .6, -.7), t = W(1.34, .5, -1.32); const p = W(1.34, .62, -1.78), tg = W(1.34, .54, -1.3); put(1.34, -1.3, Math.PI); c.on = true; c.pos = p; c.target = tg; c.fov = .72; if (!H._mf) { H._mf = doc.createElement('div'); H._mf.className = 'hz-mirror'; doc.body.appendChild(H._mf) } H._mf.style.display = 'block'; }
+    else { c.on = false; if (H._mf) H._mf.style.display = 'none'; }
+  }
+
+  /* ---- floating green door markers (GTA style) ---- */
+  function ensureMarkers() {
+    if (markers) { markers.style.display = ''; return }
+    if (!doc.getElementById('hz-style')) {
+      const st = doc.createElement('style'); st.id = 'hz-style';
+      st.textContent = '.hz-wrap{position:fixed;inset:0;pointer-events:none;z-index:33}.hz-m{position:absolute;left:0;top:0;width:0;height:0}.hz-m i{position:absolute;left:-17px;top:-30px;width:34px;height:34px;transform:rotate(45deg);border:3px solid #7dff9c;border-radius:6px;background:radial-gradient(circle,rgba(110,255,150,.55),rgba(60,200,100,.16));box-shadow:0 0 18px 4px rgba(90,255,140,.65),inset 0 0 10px rgba(180,255,200,.55);animation:hzb 1.5s ease-in-out infinite}.hz-m b{position:absolute;left:-1px;top:6px;width:2px;height:22px;background:linear-gradient(#7dff9c,rgba(125,255,156,0));opacity:.8}.hz-m s{position:absolute;left:-26px;top:30px;width:52px;height:16px;border:2px solid rgba(125,255,156,.8);border-radius:50%;transform:scale(1,.45);box-shadow:0 0 10px rgba(90,255,140,.6);animation:hzr 1.5s ease-in-out infinite}.hz-m.n i{border-color:#fff;box-shadow:0 0 22px 7px rgba(140,255,170,.95)}@keyframes hzb{0%,100%{transform:translateY(0) rotate(45deg)}50%{transform:translateY(-9px) rotate(45deg)}}@keyframes hzr{0%,100%{opacity:.5}50%{opacity:1}}.hz-mirror{position:fixed;inset:0;pointer-events:none;z-index:31;display:none;box-shadow:inset 0 0 120px 40px rgba(0,0,0,.65);border:14px solid rgba(40,34,28,.92);border-radius:26px}';
+      doc.head.appendChild(st);
+    }
+    markers = doc.createElement('div'); markers.className = 'hz-wrap'; doc.body.appendChild(markers);
+    markers._els = {};
+  }
+  function markerTick(me) {
+    if (!markers) return; const G_ = G(); const W_ = innerWidth, H_ = innerHeight;
+    for (const k in DOORS) {
+      const d = DOORS[k], vis = H.inside && !H.busy && !mirrorOn && (d.inside ? cab === d.cab : cab == null);
+      let e = markers._els[k]; if (!e) { e = markers._els[k] = doc.createElement('div'); e.className = 'hz-m'; e.innerHTML = '<i></i><b></b><s></s>'; markers.appendChild(e); }
+      if (!vis) { e.style.display = 'none'; continue }
+      const p = W(d.x, .95, d.z), pr = G_.project(p[0], p[1], p[2]);
+      if (!pr || pr.cw <= 0) { e.style.display = 'none'; continue }
+      const nx = pr.cx / pr.cw, ny = pr.cy / pr.cw; if (Math.abs(nx) > 1.1 || Math.abs(ny) > 1.1) { e.style.display = 'none'; continue }
+      const near = Math.hypot(me.x - (OX + d.x), me.z - (OZ + d.z)) < 1.0;
+      e.style.display = ''; e.className = 'hz-m' + (near ? ' n' : ''); e.style.transform = 'translate(' + ((nx * .5 + .5) * W_).toFixed(1) + 'px,' + ((1 - (ny * .5 + .5)) * H_).toFixed(1) + 'px)';
+    }
+  }
+
+  /* ---- per-frame: returns the prompt to show (or null) ---- */
+  H.tick = function (me, dt) {
+    if (!H.inside) return null;
+    if (nT++ % 30 === 0) attach();
+    bagStep(dt); markerTick(me);
+    if (H.sitting && H.sitAt) { root.ODM.tst.setH([H.sitAt[0], H.sitAt[1] + hh() - .12, H.sitAt[2]]); root.__st.wyaw = -Math.PI / 2; }
+    if (H.busy) return null;
+    if (mirrorOn) return { label: 'Step back', run: () => mirror(false) };
+    if (H.sitting) return { label: 'Stand up', run: () => standUp() };
+    const lx = me.x - OX, lz = me.z - OZ;
+    let best = null, bd = 9;
+    for (const k in DOORS) { const d = DOORS[k]; if (d.inside ? cab !== d.cab : cab != null) continue; const q = Math.hypot(lx - d.x, lz - d.z); if (q < .62 && q < bd) { bd = q; best = { label: d.label, run: () => H.door(d) }; } }
+    if (best) return best;
+    const mk = (k, run) => { const s = SPOTS[k]; if (s.in ? cab !== s.in : cab != null) return; const q = Math.hypot(lx - s.x, lz - s.z); if (q < s.r && q < bd) { bd = q; best = { label: s.label, run }; } };
+    mk('bed', () => H.sleep()); mk('chair', () => sitDown()); mk('bag', () => H.punch()); mk('mirror', () => mirror(true)); mk('bath', () => H.bath()); mk('toilet', () => H.toilet());
+    return best;
+  };
+  function setDoor() {                                                       // the wooden door on the house next to your street
+    const d = CFG.ext.door, m = doorA.mat, c = Math.cos(d.yaw), n = Math.sin(d.yaw);
+    const e = CFG.ext, h = root.__world.cast([e.x, e.y != null ? e.y + 1.5 : 1.6, e.z], [0, -1, 0], 6); doorY = h ? h.p[1] : 0;   // ground in front of the door (not the eaves above it)
+    m.fill(0); m[0] = c; m[2] = -n; m[5] = 1; m[8] = n; m[10] = c; m[12] = d.x; m[13] = doorY; m[14] = d.z; m[15] = 1; doorA.x = d.x; doorA.z = d.z; doorA.y = doorY; doorA.hidden = false;
+  }
+  let outN = 0;
+  H.outTick = function (me) {                                                // outside: a marker over your front door, and the prompt when you are at it
+    if (!ready || H.inside) { if (markers && markers._els.ext) markers._els.ext.style.display = 'none'; return null }
+    if (outN++ % 30 === 0) attach(); if (doorY == null || outN === 1) setDoor();
+    ensureMarkers(); const d = CFG.ext.door, dist = Math.hypot(me.x - d.x, me.z - d.z), G_ = G();
+    let e = markers._els.ext; if (!e) { e = markers._els.ext = doc.createElement('div'); e.className = 'hz-m'; e.innerHTML = '<i></i><b></b><s></s>'; markers.appendChild(e); }
+    const pr = dist < 70 && !H.busy ? G_.project(d.x - Math.sin(d.yaw) * .1, doorY + 1.72, d.z - Math.cos(d.yaw) * .1) : null;
+    if (!pr || pr.cw <= 0 || Math.abs(pr.cx / pr.cw) > 1.1 || Math.abs(pr.cy / pr.cw) > 1.1) e.style.display = 'none';
+    else { const nx = pr.cx / pr.cw, ny = pr.cy / pr.cw; e.style.display = ''; e.className = 'hz-m' + (dist < 1.9 ? ' n' : ''); e.style.transform = 'translate(' + ((nx * .5 + .5) * innerWidth).toFixed(1) + 'px,' + ((1 - (ny * .5 + .5)) * innerHeight).toFixed(1) + 'px)'; }
+    return dist < 1.9 && !H.busy ? { label: 'Enter your house', run: () => H.enter() } : null;
+  };
+  /* where the exterior front door is: read from world.json (start.house) once data is loaded */
+  H.configure = function (w) { if (w && w.house) { CFG.ext = w.house; } };
+})(window);

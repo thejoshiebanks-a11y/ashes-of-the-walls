@@ -207,7 +207,7 @@
   S.on('quest:obj', () => { refreshTracker(); syncActors(); autosaveSoon(); });
   S.on('quest:complete', () => { refreshTracker(); autosaveSoon(); });
   let asT = 0; const autosaveSoon = () => { clearTimeout(asT); asT = setTimeout(() => { if (mode === 'story' && S.state.player) doSave('auto').catch(() => {}); }, 900); };
-  function capture() { if (!G.ready()) return; const p = G.pos(); S.state.pos = { x: p.x, z: p.z, yaw: root.__st.wyaw }; S.state.clock.hour = root.ODM.hour; }
+  function capture() { if (!G.ready()) return; const p = G.pos(); S.state.pos = (S.house && S.house.inside) ? { x: S.houseCfg.ext.x, z: S.houseCfg.ext.z, yaw: S.houseCfg.ext.yaw } : { x: p.x, z: p.z, yaw: root.__st.wyaw }; S.state.clock.hour = root.ODM.hour; }
   async function doSave(slot) { if (mode !== 'story' || !S.state.player) return; capture(); const r = SV.write(slot); try { S.gmenu && S.gmenu.snap && S.gmenu.snap(); } catch (e) { } return r; }
   doc.addEventListener('visibilitychange', () => { if (doc.hidden && mode === 'story' && S.fsm.is('play', 'paused')) doSave('auto').catch(() => {}); });
 
@@ -283,7 +283,10 @@
     if (nTick % 20 === 0) { syncActors(); ACT.faceTowards(me.x, me.z, 9); }
     const near = S.world.nearest(me.x, me.z);
     const cn = !near && S.crowd && S.crowd.on ? S.crowd.talkTarget() : null;       // a civilian in reach, when no story character is
-    UI.setTalk(near ? 'Talk to ' + nameOf(near.p) : cn ? cn.label : null, near ? () => startTalk(near) : cn ? cn.run : null); UI._near = near;
+    const hz = S.house && S.house.inside ? S.house.tick(me, dt) : null;           // the player's house: bed, chair, bag, mirror, bath, doors (js/story/house.js)
+    if (S.house && S.house.inside) { UI.setTalk(hz ? hz.label : null, hz ? hz.run : null); UI._near = null; UI.syncMarkers([]); return; }
+    const ho = S.house && !S.house.inside ? S.house.outTick(me) : null;       // outside: 'Enter your house' at your front door
+    UI.setTalk(near ? 'Talk to ' + nameOf(near.p) : ho ? ho.label : cn ? cn.label : null, near ? () => startTalk(near) : ho ? ho.run : cn ? cn.run : null); UI._near = near;
     const W = innerWidth, Hh = innerHeight, marks = S.quests.markers(), list = [];
     for (const a of S.world.active()) {
       const p = a.p, q = S.world.pos(p), d = Math.hypot(q.x - me.x, q.z - me.z), obj = marks[p.id];
@@ -432,6 +435,7 @@
     mode = 'story'; root.__noOdm = !S.flag('odm_unlocked'); root.__noTitan = !S.flag('titans_active'); root.__hideAvatar = true;
     setPlayerName((S.state.player && S.state.player.name || 'You').toUpperCase());
     resolvePoints();
+    if (S.house) { S.house.configure(S.data.world); S.house.load().catch(e => console.error('[house]', e)); }
     const w = S.data.world, st = S.state.pos; let x, z, yaw;
     if (isNew || !st) { const s = G.snap(w.start.x, w.start.z), a = S.world.resolved.anchor_home || { x: s.x + 5, z: s.z + 5 }; x = s.x; z = s.z; yaw = yawTo(x, z, a.x, a.z); S.state.clock.hour = w.start.hour; }
     else { x = st.x; z = st.z; yaw = st.yaw; }
@@ -440,12 +444,13 @@
     await spawnCast();
     await settle(1300); S.fsm.set('cutscene'); applyFsm();
     AU.music(S.state.day === 3 ? 'dread' : 'calm'); AU.wind(0.04);
+    if (isNew && S.house) { try { await S.house.spawnInside(); } catch (e) { console.error('[house]', e); } }          // you wake up in your own room
     await UI.fadeTo(false, 900);
     if (isNew) {
       S.quests.start('d1_morning');
       const nm = DAY_NAME[1]; await UI.card(nm[0], nm[1], 3300);
       const done = once('dialogue:end'); S.dialogue.start('prologue_open'); await done;
-      UI.toast('Walk to {anchor}. Tap Talk when the prompt appears.', 4200); await doSave('auto').catch(() => {});
+      UI.toast(S.house && S.house.inside ? 'This is your room. Look around, then leave through the front door.' : 'Walk to {anchor}. Tap Talk when the prompt appears.', 4600); await doSave('auto').catch(() => {});
     }
     S.fsm.set('play'); applyFsm();
   }

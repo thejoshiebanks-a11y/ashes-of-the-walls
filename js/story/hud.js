@@ -7,6 +7,7 @@
 (function (root) {
   'use strict';
   const S = root.STORY, HUD = S.hud = {}; const doc = root.document; if (!doc) return;
+  const meAt = () => (S.house && S.house.inside && S.houseCfg) ? { x: S.houseCfg.ext.x, y: 0, z: S.houseCfg.ext.z } : S.debug.G.pos();   // in your room the tracker measures from your front door
   const h = (tag, p, ...kids) => { const e = doc.createElement(tag); if (p) for (const k in p) { if (k === 'text') e.textContent = p[k]; else if (k === 'class') e.className = p[k]; else if (k === 'html') e.innerHTML = p[k]; else if (p[k] != null) e.setAttribute(k, p[k]); } for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : doc.createTextNode(c)); return e; };
   const EMBLEM = (S.uikit && S.uikit.emblem) ? S.uikit.emblem() : '<svg viewBox="0 0 48 48"><path d="M24 3 42 9v14c0 11-7.600 18.400-18 22C13.600 41.400 6 34 6 23V9z" fill="#10161c" stroke="#c9a45c" stroke-width="2.200"/></svg>';
   const ICO = { hp: '<svg viewBox="0 0 24 24"><path d="M12 20.5C5 15.4 3 12 3 8.6 3 6 5 4 7.500 4c1.800 0 3.400 1 4.500 2.600C13.100 5 14.700 4 16.500 4 19 4 21 6 21 8.600c0 3.400-2 6.800-9 11.900z" fill="#d8584a"/></svg>', sp: '<svg viewBox="0 0 24 24"><path d="M13.500 2 5 13.500h6L10 22l9-12h-6z" fill="#e8c35a"/></svg>', coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#c9a45c" stroke="#f1dc9a" stroke-width="1.600"/><path d="M12 7v10M9.500 9.500h4a1.800 1.800 0 0 1 0 3.600h-3a1.800 1.800 0 0 0 0 3.600h4" fill="none" stroke="#4a3a14" stroke-width="1.500" stroke-linecap="round"/></svg>', pin: '<svg viewBox="0 0 24 24"><path d="M12 21s6.500-6 6.500-11.500a6.500 6.500 0 0 0-13 0C5.500 15 12 21 12 21z" fill="#c9a45c"/><circle cx="12" cy="9.500" r="2.300" fill="#1a130c"/></svg>', gas: '<svg viewBox="0 0 24 24"><path d="M9 3h6v3l1.500 2v12.500h-9V8L9 6z" fill="#9fb4c4"/></svg>', sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.200" fill="#f0c860"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M18.700 5.300l-2.100 2.100M7.400 16.600l-2.100 2.100" stroke="#f0c860" stroke-width="1.800" stroke-linecap="round"/></svg>', moon: '<svg viewBox="0 0 24 24"><path d="M19 14.500A8 8 0 0 1 9.500 5 8 8 0 1 0 19 14.500z" fill="#cfd8e8"/></svg>' };
@@ -56,7 +57,7 @@
   function questInfo() {
     const t = S.quests && S.state ? S.quests.tracked() : null; if (!t) return null; const def = S.quests.def(t.quest);
     let dist = null, pos = null; const pt = t.marker && pointById(t.marker);
-    if (pt) { pos = S.world.pos(pt); const me = root.__E && root.__st && S.debug && S.debug.G && S.debug.G.ready() ? S.debug.G.pos() : null; if (me) dist = Math.hypot(pos.x - me.x, pos.z - me.z); }
+    if (pt) { pos = S.world.pos(pt); const me = root.__E && root.__st && S.debug && S.debug.G && S.debug.G.ready() ? meAt() : null; if (me) dist = Math.hypot(pos.x - me.x, pos.z - me.z); }
     return { kind: def.kind === 'main' ? 'MAIN QUEST' : 'SIDE QUEST', title: def.title.replace(/^Day \d+:\s*/, ''), text: S.fmt(t.text), dist, pos, marker: t.marker };
   }
   function waypoint(info) {
@@ -79,7 +80,7 @@
     if (I) refs.coins.lastChild.textContent = Number(I.coins()).toLocaleString('en-US');
     const showGas = D.gas != null && (D.gas < 99 || (D.dur != null && D.dur < 99)); refs.gas.hidden = !showGas; if (showGas) setBar(refs.gas, D.gas, 100, Math.ceil(D.gas) + ' / 100');
     refs.blade.hidden = !(showGas && D.blades != null); if (!refs.blade.hidden) { const k = D.blades + '|' + Math.round(D.dur || 0); if (refs.bk !== k) { refs.bk = k; refs.blade.textContent = ''; refs.blade.append(h('span', { text: 'Blades' })); for (let i = 0; i < Math.max(D.blades, 0); i++) refs.blade.append(h('i')); refs.blade.append(h('em', { text: Math.round(D.dur || 0) + '%' })); } }
-    { const me = root.__E && S.debug && S.debug.G && S.debug.G.ready() ? S.debug.G.pos() : null; let pl = ''; if (me && S.data && S.data.world) { let bd = 90; for (const w of S.data.world.places || []) { const d = Math.hypot(w.x - me.x, w.z - me.z); if (d < bd) { bd = d; pl = w.name; } } } if (refs.plc !== pl) { refs.plc = pl; refs.loc.querySelector('em').textContent = pl; } }
+    { const me = root.__E && S.debug && S.debug.G && S.debug.G.ready() ? meAt() : null; let pl = ''; if (me && S.data && S.data.world) { let bd = 90; for (const w of S.data.world.places || []) { const d = Math.hypot(w.x - me.x, w.z - me.z); if (d < bd) { bd = d; pl = w.name; } } } if (refs.plc !== pl) { refs.plc = pl; refs.loc.querySelector('em').textContent = pl; } }
     const O = root.ODM, hr = O && typeof O.hour === 'number' ? O.hour : 12; refs.clock.lastChild.textContent = fmtTime(hr); const day = hr >= 6 && hr < 18; if (refs.day !== day) { refs.day = day; refs.clock.firstChild.innerHTML = day ? ICO.sun : ICO.moon; }
     const q = doc.body.classList.contains('sv-s-play') ? questInfo() : null, box = el.querySelector('.hd-quest');
     if (!q) { box.hidden = true; refs.way.hidden = true; return; }

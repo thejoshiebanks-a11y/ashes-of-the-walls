@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.59
+- Your house (js/story/house.js, assets/house/): the uploaded bedroom model is converted to the game's own model format (textures resized, black export layer removed, ceiling cut away for the camera, scaled to the district's 1.3 m doors) and sits in its own space outside the town. New Game now starts there: you wake beside the bed and leave through the front door.
+- Solid room: the engine's ray cast (game.js) now knows extra boxes, so walking, the floor and the camera collide with the walls, bed, desk, bag, cabins and fixtures.
+- Interactable: bed (sleep until morning, or a nap by day; the clock moves), chair (sit / stand up), punching bag (shove animation, the bag swings and settles like a pendulum), mirror (close-up camera with a mirror frame; it is a camera shot, not a true reflection), shower (bath), toilet.
+- Doors: floating green GTA-style markers on the front door (inside and outside), the toilet cabin and the shower cabin; using them fades to black and back in. Outside, a wooden door with frame and stone step is set into the house next to your street ("Enter your house").
+- Interior light: while inside, a warm lamp-lit light replaces the time-of-day light so the room is readable at night.
+- The objective tracker measures from your front door while you are inside; saving inside saves you at your front door.
+- Not in this build yet: canon Scout characters, farmland, animals, new female NPC bodies. The punch uses the available push clip (no boxing clip exists in the animation set).
+
 ## 0.9.58
 - Clock: 24 game hours now pass in 60 real minutes (was 90); the sky and every morning/afternoon/night phase follow it.
 - "Move me to my objective" and "I'm stuck" teleports are removed.

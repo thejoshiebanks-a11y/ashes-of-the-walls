@@ -31,4 +31,21 @@ const w=JSON.parse(fs.readFileSync('data/story/world.json','utf8'));ok(w.house&&
 const main=fs.readFileSync('js/story/main.js','utf8');ok(/S\.house\.spawnInside/.test(main)&&/S\.house\.outTick/.test(main)&&/S\.house\.tick/.test(main),'new game starts in the house; prompts wired');
 ok(/house\.js/.test(fs.readFileSync('js/boot.js','utf8')),'house.js is loaded');
 ok(/Look in the mirror/.test(src2)&&/Take a bath/.test(src2)&&/Hit the punching bag/.test(src2)&&/'Sleep'/.test(src2)&&/Sit down/.test(src2),'all activities offered');
+
+// 0.9.60 boxing clips
+;(function(){
+  const fs=require('fs'),path=require('path'),zlib=require('zlib');
+  const R=p=>path.join(__dirname,'..',p);
+  const J=JSON.parse(fs.readFileSync(R('data/npc_clips.json'),'utf8'));
+  const bin=zlib.inflateSync(fs.readFileSync(R('assets/npc_anims.bin')));
+  let ok=true;const bad=m=>{ok=false;console.log('FAIL boxing: '+m)};
+  if(bin.length!==J.bytes)bad('bytes mismatch');
+  for(const k of ['N:box_combo','N:box_combo2']){const c=J.clips[k];if(!c){bad(k+' missing');continue}
+    if(c.o+c.n*100>bin.length)bad(k+' out of range');
+    const i16=new Int16Array(bin.buffer,bin.byteOffset+c.o,c.n*50);
+    for(let f=0;f<c.n;f++){const q=[0,1,2,3].map(j=>i16[c.n*45+f*4+j]/32767);const l=Math.hypot(...q);if(Math.abs(l-1)>.01)bad(k+' quat '+f+' '+l)}}
+  if(!/N:box_combo/.test(fs.readFileSync(R('js/story/house.js'),'utf8')))bad('house.js does not use the clips');
+  console.log(ok?'boxing clips ok':'boxing clips FAILED');if(!ok)process.exitCode=1;
+})();
+
 console.log(n-f+'/'+n+' ok');process.exit(f?1:0);

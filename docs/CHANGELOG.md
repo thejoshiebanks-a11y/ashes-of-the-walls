@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.60
+- Punching bag now uses your boxing animation: the uploaded boxing capture was converted into two real clips (N:box_combo, N:box_combo2; 2 s, six strikes each: jab, cross, hooks) and added to the NPC clip set (data/npc_clips.json, assets/npc_anims.bin). Each press plays one of the two combos in turn on your character; the bag is struck at the frame where each fist is fully extended and swings with the existing pendulum. Falls back to the old push clip if the clips are missing.
+- Running, walking and all other clips are unchanged (the new clips are appended at the end of the clip file).
+- Honest limit: tested in the real engine in a desktop browser only, never on a phone; the player model is small on screen from the test camera, so the hand/bag contact is judged by timing, not by a close-up.
+
 ## 0.9.59
 - Your house (js/story/house.js, assets/house/): the uploaded bedroom model is converted to the game's own model format (textures resized, black export layer removed, ceiling cut away for the camera, scaled to the district's 1.3 m doors) and sits in its own space outside the town. New Game now starts there: you wake beside the bed and leave through the front door.
 - Solid room: the engine's ray cast (game.js) now knows extra boxes, so walking, the floor and the camera collide with the walls, bed, desk, bag, cabins and fixtures.

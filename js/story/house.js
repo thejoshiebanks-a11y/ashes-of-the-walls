@@ -149,11 +149,26 @@
     const a = act(); H.sitting = false; if (a) { a.forceClip = null; a.clipT = null; a.fade = .2 }
     if (!quick) put(-.75, -.12, Math.PI / 2);
   }
+  /* boxing combo: the player's own skeleton plays the supplied boxing capture (N:box_combo / N:box_combo2, baked from the uploaded boxing animation),
+     scrubbed by time so that each strike lands on the bag exactly at the frame where the fist is fully extended */
+  const COMBO = [
+    { clip: 'N:box_combo', hits: [8, 17, 24, 29, 36, 45] },
+    { clip: 'N:box_combo2', hits: [5, 14, 21, 26, 33, 42] }];
   H.punch = function () {
     const a = act(); if (!a || H.busy || bag.pend) return; const p = SPOTS.bag; put(p.x, p.z, p.yaw); H.punches = (H.punches || 0) + 1;
-    const clip = (H.punchClip && root.__AN && root.__AN.meta.clips[H.punchClip]) ? H.punchClip : 'N:push';
-    a.forceClip = [clip, 2.2]; a.clipT = 0; bag.pend = setTimeout(() => { bag.pend = null; H.bagHit(1, .1, 2.3); }, 330);
-    setTimeout(() => { if (act() === a && !H.sitting) { a.forceClip = null; a.clipT = null; a.fade = .15 } }, 800);
+    const AN = root.__AN, set = COMBO[H.punches % 2], ok = AN && AN.meta.clips[set.clip];
+    if (!ok) { a.forceClip = ['N:push', 2.2]; a.clipT = null; bag.pend = setTimeout(() => { bag.pend = null; H.bagHit(1, .1, 2.3); }, 330); setTimeout(() => { if (act() === a && !H.sitting) { a.forceClip = null; a.clipT = null } }, 800); return; }
+    const len = (AN.meta.clips[set.clip].n - 1) / 30, t0 = performance.now(), hit = set.hits.map(f => f / 30); let k = 0;
+    a.forceClip = [set.clip, 1]; a.clipT = 0; a.clipBlend = 1; a.fade = .18; a.an && (a.an.f = 0);
+    bag.pend = setInterval(() => {
+      const t = (performance.now() - t0) / 1000;
+      if (act() !== a || H.sitting || t >= len) {
+        clearInterval(bag.pend); bag.pend = null;
+        if (act() === a && !H.sitting) { a.forceClip = null; a.clipT = null; a.clipBlend = 0; a.fade = .25 } return;
+      }
+      a.clipT = t;
+      while (k < hit.length && t >= hit[k]) { H.bagHit(1, (k % 2 ? -.12 : .12), k === hit.length - 1 ? 3.2 : 2.1); k++; }
+    }, 16);
   };
   function mirror(on) {
     mirrorOn = !!on; const c = root.__cine; if (!c) return;

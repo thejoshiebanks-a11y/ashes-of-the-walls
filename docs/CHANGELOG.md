@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.63
+- Townswomen: two new rigged donor bodies from the second girls pack (a farm girl in dungarees and a blonde dress girl) now appear in the crowd next to the creator-body women, so women no longer all share the Maid/Gown outfit. Repeats get their own cloth/hair tint and build, at most three of each. Shown walking in the real engine; the Maki Oze and Bell models in that pack have no skeleton and could not be used.
+- tools/convert_model.py: new `--rename vrm` and `--rename rigify` skeleton name maps.
+- tests/crowd.test.js: speech inside the six-minute sim is no longer asserted (it is 0 for most seeds with or without donors).
+
 ## 0.9.62
 - Animals: hens and two rats on the farm, a doberman at the farm gate (faces you and barks when you come close), pigeons in Gate Square and the Old Square that take off and scatter when you approach, an eagle and a flock of birds circling high over the town. All are real skinned, animated models (walk, peck, eat, clean, bark, fly, take off, land).
 - Engine: animals carry their own skeleton, so `js/story/animals.js` poses them each frame and hands skinning matrices to the shader (`a.skinS`; one-line change in the actor draw in game.js). Animals wake when you are near and are removed when you are far.

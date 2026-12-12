@@ -24,6 +24,18 @@ def mixamo_name(n):
     if core == 'Hips': return 'Bip001 Pelvis'
     return 'Bip001 ' + ({'Left': 'L ', 'Right': 'R '}.get(side, '')) + MIXAMO[core]
 
+VRM = {'Hips': 'Pelvis', 'Spine': 'Spine', 'Chest': 'Spine1', 'UpperChest': 'Spine2', 'Neck': 'Neck', 'Head': 'Head', 'Shoulder': 'Clavicle', 'UpperArm': 'UpperArm', 'LowerArm': 'Forearm', 'Hand': 'Hand', 'UpperLeg': 'Thigh', 'LowerLeg': 'Calf', 'Foot': 'Foot', 'ToeBase': 'Toe0'}
+def vrm_name(n):                       # VRoid/VRM: J_Bip_C_Hips_183, J_Bip_L_UpperArm_87
+    m = re.match(r'J_Bip_([CLR])_([A-Za-z]+)_\d+$', n)
+    if not m or m.group(2) not in VRM: return n
+    side = {'L': 'L ', 'R': 'R ', 'C': ''}[m.group(1)]
+    return 'Bip001 ' + side + VRM[m.group(2)]
+RIG = {'spine': 'Pelvis', 'spine.001': 'Spine', 'spine.002': 'Spine1', 'spine.003': 'Spine2', 'neck': 'Neck', 'head': 'Head', 'shoulder': 'Clavicle', 'upper_arm': 'UpperArm', 'forearm': 'Forearm', 'hand': 'Hand', 'thigh': 'Thigh', 'shin': 'Calf', 'foot': 'Foot', 'toe': 'Toe0'}
+def rigify_name(n):                    # Rigify deform bones: E_upper_arm.L_17
+    m = re.match(r'E_(.+?)(?:\.([LR]))?_\d+$', n)
+    if not m or m.group(1) not in RIG: return n
+    return 'Bip001 ' + (m.group(2) + ' ' if m.group(2) else '') + RIG[m.group(1)]
+
 def mat_from_cols(a): return np.array(a, np.float64).reshape(4, 4).T
 
 def convert(path, key, out, max_tex=1024, rename=None, prune=None, unit=None, drop_mat=None, verbose=True):
@@ -32,6 +44,8 @@ def convert(path, key, out, max_tex=1024, rename=None, prune=None, unit=None, dr
     par = g.parents(); idx = {n: i for i, n in enumerate(joints)}
     names = [j['nodes'][n].get('name', 'joint%d' % i) for i, n in enumerate(joints)]
     if rename == 'mixamo': names = [mixamo_name(n) for n in names]
+    elif rename == 'vrm': names = [vrm_name(n) for n in names]
+    elif rename == 'rigify': names = [rigify_name(n) for n in names]
     parents = [idx.get(par.get(n), -1) for n in joints]
     ibm = g.accessor(sk['inverseBindMatrices']).astype(np.float64)
 
@@ -180,6 +194,6 @@ def convert(path, key, out, max_tex=1024, rename=None, prune=None, unit=None, dr
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('--key', required=True); ap.add_argument('--out', default='converted')
-    ap.add_argument('--rename', choices=['mixamo']); ap.add_argument('--prune', action='store_true'); ap.add_argument('--unit', type=float)
+    ap.add_argument('--rename', choices=['mixamo', 'vrm', 'rigify']); ap.add_argument('--prune', action='store_true'); ap.add_argument('--unit', type=float)
     ap.add_argument('--drop-mat'); ap.add_argument('--max-tex', type=int, default=1024)
     a = ap.parse_args(); convert(a.src, a.key, a.out, a.max_tex, a.rename, a.prune, a.unit, a.drop_mat)

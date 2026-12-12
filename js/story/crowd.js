@@ -363,15 +363,16 @@
    * 'donor'   five-ish converted character models from the collected NPC packs (farmer, tunic man, monk, old man): they keep their own painted clothes
    * 'creator' the creator's own boy / girl packs dressed from its catalogue (6 faces or 5 faces x hairs x colours x medieval outfits), so children and young adults look like the anime cast
    * Everything is picked from the person's seeded look number, so a person is the same person on every visit. A body that is not loaded falls back to a fuse body. */
-  const DONOR = { npc_farmer: { g: 'm', ages: ['adult'] }, npc_tunic: { g: 'm', ages: ['adult'] }, npc_monk: { g: 'm', ages: ['adult', 'elder'] } };
+  const DONOR = { npc_farmer: { g: 'm', ages: ['adult'] }, npc_tunic: { g: 'm', ages: ['adult'] }, npc_monk: { g: 'm', ages: ['adult', 'elder'] }, npc_cowgirl: { g: 'f', ages: ['adult'] }, npc_princess: { g: 'f', ages: ['adult'] } };
   const hashU = (v, k) => (Math.imul((v ^ k) >>> 0, 2654435761) >>> 0) / 4294967296;
   /* the three donor characters (the farmer, the man in the green tunic, the monk) keep their own painted clothes and cannot be recoloured, so each exists at most three times in the district and every repeat gets a different colour, height and build (DTINT/DVAR); everybody else wears a creator
      face/hair/outfit/colour combination, and no two people share the same combination (C.dedupe) */
-  const DLIM = { npc_farmer: 3, npc_tunic: 3, npc_monk: 3 };
+  const DLIM = { npc_farmer: 3, npc_tunic: 3, npc_monk: 3, npc_cowgirl: 3, npc_princess: 3 };
   /* every repeat of a donor gets its own variant: a different cloth colour (multiply tint), height, build and head size, so two farmers never look alike */
   const DTINT = [[1, 1, 1], [.72, .8, 1.02], [1.05, .78, .7], [.78, .98, .76], [1.02, .92, .66], [.86, .74, .98], [.66, .66, .72], [1.04, .84, .84]];
   const DVAR = [{ s: 1, w: 1, h: 1 }, { s: 1.06, w: .94, h: .97 }, { s: .94, w: 1.1, h: 1.04 }, { s: 1.03, w: 1.16, h: 1 }, { s: .97, w: .9, h: 1.05 }];
   function donorKey(n) {
+    if (n.g === 'f' && n.age === 'adult' && n.occ !== 'guard') { const f = hashU(n.look, 0x9e37), f2 = hashU(n.look, 0x85eb); if (f < .4) return null; const field = n.occ === 'farmer' || n.occ === 'labourer'; return field ? (f2 < .8 ? 'npc_cowgirl' : 'npc_princess') : (f2 < .5 ? 'npc_cowgirl' : 'npc_princess'); }   // the two rigged farm/dress women from the second girls pack; the rest keep the creator bodies
     if (n.occ === 'guard' || n.age === 'child' || n.g === 'f') return null; const u = hashU(n.look, 0x9e37), u2 = hashU(n.look, 0x85eb);
     if (n.age === 'elder') return u < .3 ? 'npc_monk' : null; if (u < .5) return null;
     const field = n.occ === 'farmer' || n.occ === 'labourer'; return field ? (u2 < .65 ? 'npc_farmer' : 'npc_tunic') : (u2 < .45 ? 'npc_tunic' : u2 < .8 ? 'npc_farmer' : 'npc_monk');

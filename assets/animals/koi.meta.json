@@ -1,0 +1,1 @@
+{"name": "koi", "joints": 1, "parents": [-1], "names": ["root"], "prims": [{"n": 519, "ni": 1566, "mat": "koi|n4~SimplygonCastMaterial", "tex": 0, "o": [128, 6356, 8432, 12584, 14660, 16736]}], "rootW": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], "locOff": 0, "ibmOff": 64}

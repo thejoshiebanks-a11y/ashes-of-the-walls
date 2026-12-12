@@ -280,13 +280,15 @@
     if (S.crowd && S.crowd.on) S.crowd.update(dt);
     footTick(dt);
     const me = G.pos(); S.world.tick(me.x, me.z);
+    if (S.animals && !(S.house && S.house.inside)) { try { S.animals.tick(me, dt); if ((nTick & 31) === 0) S.animals.attach(); } catch (e) { if (!S.animals.err) { S.animals.err = 1; console.error('[animals]', e); } } }
     if (nTick % 20 === 0) { syncActors(); ACT.faceTowards(me.x, me.z, 9); }
     const near = S.world.nearest(me.x, me.z);
     const cn = !near && S.crowd && S.crowd.on ? S.crowd.talkTarget() : null;       // a civilian in reach, when no story character is
     const hz = S.house && S.house.inside ? S.house.tick(me, dt) : null;           // the player's house: bed, chair, bag, mirror, bath, doors (js/story/house.js)
     if (S.house && S.house.inside) { UI.setTalk(hz ? hz.label : null, hz ? hz.run : null); UI._near = null; UI.syncMarkers([]); return; }
     const ho = S.house && !S.house.inside ? S.house.outTick(me) : null;       // outside: 'Enter your house' at your front door
-    UI.setTalk(near ? 'Talk to ' + nameOf(near.p) : ho ? ho.label : cn ? cn.label : null, near ? () => startTalk(near) : ho ? ho.run : cn ? cn.run : null); UI._near = near;
+    const fm = !ho && S.farm ? S.farm.tick(me) : null;                          // the farmland: harvest a ripe bed, buy vegetables at the stall (js/story/farm.js)
+    UI.setTalk(near ? 'Talk to ' + nameOf(near.p) : ho ? ho.label : fm ? fm.label : cn ? cn.label : null, near ? () => startTalk(near) : ho ? ho.run : fm ? fm.run : cn ? cn.run : null); UI._near = near;
     const W = innerWidth, Hh = innerHeight, marks = S.quests.markers(), list = [];
     for (const a of S.world.active()) {
       const p = a.p, q = S.world.pos(p), d = Math.hypot(q.x - me.x, q.z - me.z), obj = marks[p.id];
@@ -436,6 +438,8 @@
     setPlayerName((S.state.player && S.state.player.name || 'You').toUpperCase());
     resolvePoints();
     if (S.house) { S.house.configure(S.data.world); S.house.load().catch(e => console.error('[house]', e)); }
+    if (S.farm) { S.farm.configure(S.data.world); S.farm.load().catch(e => console.error('[farm]', e)); }
+    if (S.animals) S.animals.load().catch(e => console.error('[animals]', e));
     const w = S.data.world, st = S.state.pos; let x, z, yaw;
     if (isNew || !st) { const s = G.snap(w.start.x, w.start.z), a = S.world.resolved.anchor_home || { x: s.x + 5, z: s.z + 5 }; x = s.x; z = s.z; yaw = yawTo(x, z, a.x, a.z); S.state.clock.hour = w.start.hour; }
     else { x = st.x; z = st.z; yaw = st.yaw; }

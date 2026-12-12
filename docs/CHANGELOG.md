@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.62
+- Animals: hens and two rats on the farm, a doberman at the farm gate (faces you and barks when you come close), pigeons in Gate Square and the Old Square that take off and scatter when you approach, an eagle and a flock of birds circling high over the town. All are real skinned, animated models (walk, peck, eat, clean, bark, fly, take off, land).
+- Engine: animals carry their own skeleton, so `js/story/animals.js` poses them each frame and hands skinning matrices to the shader (`a.skinS`; one-line change in the actor draw in game.js). Animals wake when you are near and are removed when you are far.
+- Canal life: koi schools, a crocodile, a coiled anaconda and a shark swim along the canal (they follow the real canal line and stay inside its banks; they wake when you are within 150 m). Koi are rigid and sway; the others use their own animation.
+- Credits: animal models (AnimalMesh 3D, CC-BY-NC), koi (7PLUS, CC-BY) and the bird flock added.
+
+## 0.9.61
+- Farmland: a fenced working farm on the open ground west of the old square (map place "Farmland", drawn as a green ploughed field on the parchment map and shown in the location pill). Eight furrowed beds of wheat, cabbage, carrots and potatoes, a plank stall at the west gate, hay, sacks, a scarecrow, a water trough, a wooden barn and a farm shed (barn and shed from the supplied Farm_land pack, credited; fence, soil, crops, stall and props are generated for the game).
+- It is solid (always-on collision boxes: fence, barn, shed, stall) with a clear gate; the field sits on cells the real collision grid calls free (test).
+- Life on the farm: a stall keeper and two farm hands (harvesting, watering) in ordinary village clothes. Stand at a ripe bed to "Harvest the ..." (the crop shrinks to sprouts and grows back over half a game day, saved with the game); "Buy vegetables" at the stall costs 3 coins for two vegetables.
+- The farm is the source of the produce (potatoes, carrots, cabbage, wheat: new items with icons) that merchants, farmers and housekeepers now hand out as gifts; hand-over lines in English and Japanese.
+- Engine: `__world.setFixed` (always-on boxes) beside the house's `setBoxes`.
+- Credits: farm shed, barn and the boxing animation added.
+
 ## 0.9.60
 - Punching bag now uses your boxing animation: the uploaded boxing capture was converted into two real clips (N:box_combo, N:box_combo2; 2 s, six strikes each: jab, cross, hooks) and added to the NPC clip set (data/npc_clips.json, assets/npc_anims.bin). Each press plays one of the two combos in turn on your character; the bag is struck at the frame where each fist is fully extended and swings with the existing pendulum. Falls back to the old push clip if the clips are missing.
 - Running, walking and all other clips are unchanged (the new clips are appended at the end of the clip file).

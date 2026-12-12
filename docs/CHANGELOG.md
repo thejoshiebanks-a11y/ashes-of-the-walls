@@ -1,11 +1,5 @@
 # Changelog
 
-## 0.9.62
-- Animals: hens and two rats on the farm, a doberman at the farm gate (faces you and barks when you come close), pigeons in Gate Square and the Old Square that take off and scatter when you approach, an eagle and a flock of birds circling high over the town. All are real skinned, animated models (walk, peck, eat, clean, bark, fly, take off, land).
-- Engine: animals carry their own skeleton, so `js/story/animals.js` poses them each frame and hands skinning matrices to the shader (`a.skinS`; one-line change in the actor draw in game.js). Animals wake when you are near and are removed when you are far.
-- Canal life: koi schools, a crocodile, a coiled anaconda and a shark swim along the canal (they follow the real canal line and stay inside its banks; they wake when you are within 150 m). Koi are rigid and sway; the others use their own animation.
-- Credits: animal models (AnimalMesh 3D, CC-BY-NC), koi (7PLUS, CC-BY) and the bird flock added.
-
 ## 0.9.61
 - Farmland: a fenced working farm on the open ground west of the old square (map place "Farmland", drawn as a green ploughed field on the parchment map and shown in the location pill). Eight furrowed beds of wheat, cabbage, carrots and potatoes, a plank stall at the west gate, hay, sacks, a scarecrow, a water trough, a wooden barn and a farm shed (barn and shed from the supplied Farm_land pack, credited; fence, soil, crops, stall and props are generated for the game).
 - It is solid (always-on collision boxes: fence, barn, shed, stall) with a clear gate; the field sits on cells the real collision grid calls free (test).

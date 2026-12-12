@@ -280,7 +280,6 @@
     if (S.crowd && S.crowd.on) S.crowd.update(dt);
     footTick(dt);
     const me = G.pos(); S.world.tick(me.x, me.z);
-    if (S.animals && !(S.house && S.house.inside)) { try { S.animals.tick(me, dt); if ((nTick & 31) === 0) S.animals.attach(); } catch (e) { if (!S.animals.err) { S.animals.err = 1; console.error('[animals]', e); } } }
     if (nTick % 20 === 0) { syncActors(); ACT.faceTowards(me.x, me.z, 9); }
     const near = S.world.nearest(me.x, me.z);
     const cn = !near && S.crowd && S.crowd.on ? S.crowd.talkTarget() : null;       // a civilian in reach, when no story character is
@@ -439,7 +438,6 @@
     resolvePoints();
     if (S.house) { S.house.configure(S.data.world); S.house.load().catch(e => console.error('[house]', e)); }
     if (S.farm) { S.farm.configure(S.data.world); S.farm.load().catch(e => console.error('[farm]', e)); }
-    if (S.animals) S.animals.load().catch(e => console.error('[animals]', e));
     const w = S.data.world, st = S.state.pos; let x, z, yaw;
     if (isNew || !st) { const s = G.snap(w.start.x, w.start.z), a = S.world.resolved.anchor_home || { x: s.x + 5, z: s.z + 5 }; x = s.x; z = s.z; yaw = yawTo(x, z, a.x, a.z); S.state.clock.hour = w.start.hour; }
     else { x = st.x; z = st.z; yaw = st.yaw; }

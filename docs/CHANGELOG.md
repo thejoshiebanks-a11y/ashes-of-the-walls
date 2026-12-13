@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.64
+- Animals: the 0.9.62 animals (farm, canal, pigeons, eagle, dog) are removed completely (`js/story/animals.js`, `assets/animals/`, their test and credits). The title-screen bird flocks and the crow sound that were always in the game stay.
+- House: a real ceiling (planked, with beams) and an upper wall band now close the room, so the sky can no longer be seen from inside. Indoors the camera is a tighter, ceiling-limited orbit that never gets closer than half a metre and never goes through walls; the toilet and the shower use a fixed lens just inside the cabin door, so the character and the camera both go fully in and nothing clips. Cabin entry/exit points were moved clear of the cabin walls.
+- House: sitting is removed (chair spot, `N:sit`). Sleeping now lays the character on his back on the mattress (`a.lie`, one-line pose change in game.js) with the clock running to morning, then he wakes beside the bed.
+- Canon characters: Nanaba, Eld Gin, Hannes, Marco Bott and Mina Carolina added as rigged models; the crowd now contains them as named soldiers/civilians and Hannes is a story NPC with a creator-body fallback. Thomas Wagner could not be built (the supplied file has gear pieces only, no body or face).
+- Creator: the Cow girl farm outfit replaces the Maid outfit for females (old saves with Maid get the Cow girl). Credits updated.
+
 ## 0.9.63
 - Townswomen: two new rigged donor bodies from the second girls pack (a farm girl in dungarees and a blonde dress girl) now appear in the crowd next to the creator-body women, so women no longer all share the Maid/Gown outfit. Repeats get their own cloth/hair tint and build, at most three of each. Shown walking in the real engine; the Maki Oze and Bell models in that pack have no skeleton and could not be used.
 - tools/convert_model.py: new `--rename vrm` and `--rename rigify` skeleton name maps.

@@ -8,7 +8,7 @@ let bad=0;for(const p of meta.prims){const idx=p.o[5],sz=p.n>=65536?4:2;if(idx+p
 ok(bad===0,'every part: indices in range, texture present ('+bad+' problems)');
 ok(meta.prims.some(p=>p.mat.startsWith('house|n7~'))&&meta.prims.some(p=>p.mat.startsWith('house|nD~')),'punching bag and front door parts exist');
 // no black "shell" prim (the export artefact) and nothing above the ceiling line except the bag
-let hi=0;for(const p of meta.prims){if(p.mat.startsWith('house|n7~')||p.mat.startsWith('house|nD~'))continue;const P=new Float32Array(bin.buffer,bin.byteOffset+p.o[0],p.n*3),I=p.n>=65536?new Uint32Array(bin.buffer,bin.byteOffset+p.o[5],p.ni):new Uint16Array(bin.buffer,bin.byteOffset+p.o[5],p.ni);for(let t=0;t<p.ni;t+=3){const c=(P[I[t]*3+1]+P[I[t+1]*3+1]+P[I[t+2]*3+1])/3;if(c>1.381)hi++}}
+let hi=0;for(const p of meta.prims){if(p.mat.startsWith('house|n7~')||p.mat.startsWith('house|nD~')||p.mat.startsWith('house|nC~'))continue;const P=new Float32Array(bin.buffer,bin.byteOffset+p.o[0],p.n*3),I=p.n>=65536?new Uint32Array(bin.buffer,bin.byteOffset+p.o[5],p.ni):new Uint16Array(bin.buffer,bin.byteOffset+p.o[5],p.ni);for(let t=0;t<p.ni;t+=3){const c=(P[I[t]*3+1]+P[I[t+1]*3+1]+P[I[t+2]*3+1])/3;if(c>1.381)hi++}}
 ok(hi===0,'ceiling triangles are cut away for the camera ('+hi+' left)');
 // engine: the ray cast sees boxes
 const game=fs.readFileSync('js/game.js','utf8');ok(/function xbox\(/.test(game)&&/setBoxes/.test(game)&&/if\(XB\.length\)/.test(game),'ray cast knows the house boxes');
@@ -25,12 +25,13 @@ global.window=global;global.document=undefined;global.STORY={};global.window.doc
 const src2=fs.readFileSync('js/story/house.js','utf8');ok(!/function\s*\(\)\s*{\s*$/.test('')&&true,'ok');
 eval(src2.replace("const S = root.STORY, doc = root.document","const S = root.STORY, doc = null"));const H=STORY.house;
 ok(H.BOXES.length>=15&&H.BOXES.every(b=>b.lo.every((v,i)=>v<b.hi[i])),'solid boxes are well formed');
-for(const k of['bed','chair','bag','mirror','bath','toilet'])ok(H.SPOTS[k]&&H.SPOTS[k].label,'interaction: '+k);
+for(const k of['bed','bag','mirror','bath','toilet'])ok(H.SPOTS[k]&&H.SPOTS[k].label,'interaction: '+k);
 ok(H.DOORS.front.out&&H.DOORS.toiletIn.to&&H.DOORS.toiletOut.inside&&H.DOORS.showerIn.to&&H.DOORS.showerOut.inside,'front, toilet and shower doors, in and out');
 const w=JSON.parse(fs.readFileSync('data/story/world.json','utf8'));ok(w.house&&w.house.door&&Math.abs(w.house.x-w.house.door.x)<3,'front door is on the street ('+JSON.stringify(w.house.door)+')');
 const main=fs.readFileSync('js/story/main.js','utf8');ok(/S\.house\.spawnInside/.test(main)&&/S\.house\.outTick/.test(main)&&/S\.house\.tick/.test(main),'new game starts in the house; prompts wired');
 ok(/house\.js/.test(fs.readFileSync('js/boot.js','utf8')),'house.js is loaded');
-ok(/Look in the mirror/.test(src2)&&/Take a bath/.test(src2)&&/Hit the punching bag/.test(src2)&&/'Sleep'/.test(src2)&&/Sit down/.test(src2),'all activities offered');
+ok(/Look in the mirror/.test(src2)&&/Take a bath/.test(src2)&&/Hit the punching bag/.test(src2)&&/'Sleep'/.test(src2)&&!/Sit down|N:sit/.test(src2),'all activities offered, no sitting');
+ok(meta.prims.some(p=>p.mat==='house|nC~ceiling')&&/a\.lie/.test(fs.readFileSync('js/game.js','utf8'))&&/lieDown/.test(src2),'a ceiling mesh closes the room; sleeping lays the body down');
 
 // 0.9.60 boxing clips
 ;(function(){

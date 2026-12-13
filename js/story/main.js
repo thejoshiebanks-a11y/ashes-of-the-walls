@@ -221,7 +221,7 @@
   async function ensureModels(keys) { try { await ACT.ensure(keys); } catch (e) { console.warn('[story] models unavailable, using markers only', e); } }
   async function spawnCast() {
     const pl = S.state.player; ACT.clearAll(); root.__hudPortrait = pl && pl.body === 'teen' && pl.look ? (pl.portrait || 'assets/teen/ui/base_' + ((pl.look.base | 0) % 11) + '.webp') : null;   // the HUD face is a snapshot of the character the player made (old saves fall back to the base thumbnail)
-    const need = new Set(); if (pl && pl.body === 'teen') { need.add('teen'); S.teen.want = [S.teen.keyFor(pl.look)]; } else if (pl && pl.body) need.add(pl.body);   /* an old save's own legacy body still loads, nobody else uses it */ await ensureModels([...need]); try { await S.teen.load(['boy', 'girl']); } catch (e) { console.warn('[story] anime bodies unavailable', e); }
+    const need = new Set(); if (pl && pl.body === 'teen') { need.add('teen'); S.teen.want = [S.teen.keyFor(pl.look)]; } else if (pl && pl.body) need.add(pl.body);   /* an old save's own legacy body still loads, nobody else uses it */ await ensureModels([...need]); try { await S.teen.load(['boy', 'girl']); } catch (e) { console.warn('[story] anime bodies unavailable', e); } await ensureModels(['npc_hannes']);
     tryA(() => {
       const me = G.pos(); ACT.spawnPlayer(pl, me.x, me.z, root.__st.wyaw, true);
       const at = id => { const q = S.world.pos(pointById(id)); return q; }, face = (q, ref) => yawTo(q.x, q.z, ref.x, ref.z);
@@ -280,7 +280,6 @@
     if (S.crowd && S.crowd.on) S.crowd.update(dt);
     footTick(dt);
     const me = G.pos(); S.world.tick(me.x, me.z);
-    if (S.animals && !(S.house && S.house.inside)) { try { S.animals.tick(me, dt); if ((nTick & 31) === 0) S.animals.attach(); } catch (e) { if (!S.animals.err) { S.animals.err = 1; console.error('[animals]', e); } } }
     if (nTick % 20 === 0) { syncActors(); ACT.faceTowards(me.x, me.z, 9); }
     const near = S.world.nearest(me.x, me.z);
     const cn = !near && S.crowd && S.crowd.on ? S.crowd.talkTarget() : null;       // a civilian in reach, when no story character is
@@ -439,7 +438,6 @@
     resolvePoints();
     if (S.house) { S.house.configure(S.data.world); S.house.load().catch(e => console.error('[house]', e)); }
     if (S.farm) { S.farm.configure(S.data.world); S.farm.load().catch(e => console.error('[farm]', e)); }
-    if (S.animals) S.animals.load().catch(e => console.error('[animals]', e));
     const w = S.data.world, st = S.state.pos; let x, z, yaw;
     if (isNew || !st) { const s = G.snap(w.start.x, w.start.z), a = S.world.resolved.anchor_home || { x: s.x + 5, z: s.z + 5 }; x = s.x; z = s.z; yaw = yawTo(x, z, a.x, a.z); S.state.clock.hour = w.start.hour; }
     else { x = st.x; z = st.z; yaw = st.yaw; }

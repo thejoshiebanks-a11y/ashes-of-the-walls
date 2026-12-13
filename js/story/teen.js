@@ -32,7 +32,7 @@
     { id: 'Dragon', name: 'Dragon-guard vest', locked: false, dye: true, legs: true, g: 'm' },
     { id: 'Gown', name: 'Noble gown', locked: false, dye: true, g: 'f' },
     { id: 'Adventurer', name: 'Wayfarer corset', locked: true, flag: 'scout_unlocked', note: 'Unlocks during missions', dye: false, g: 'f' },
-    { id: 'Maid', name: 'Maid dress', locked: false, dye: true, g: 'f' },
+    { id: 'CowGirl', name: 'Cow girl farm outfit', locked: false, dye: true, g: 'f' },
     { id: 'FScout', name: 'Scout Regiment', locked: true, flag: 'scout_unlocked', note: 'Unlocks during missions', g: 'f' },
     { id: 'Tunic', name: 'Hallowed coat', locked: false, dye: true, g: 'f' }];
   T.GEARLOCK = { flag: 'odm_unlocked', note: 'Unlocks after you finish training' };
@@ -84,7 +84,7 @@
       const oh = ['B0', 'B0', 'D0', 'D0', 'Y0', 'Y0', 'L0', 'L0', 'C0', 'C0', 'Bald'][k.hair | 0] || 'B0'; k.hair = Math.max(0, T.HAIR.findIndex(h => h.id === oh || h.f === oh));
       const oo = ['Under', 'Peasant', 'Peasant', 'Ranger', 'Scout'][k.outfit | 0]; k.outfit = Math.max(0, T.OUTFITS.findIndex(o => o.id === oo)); k.v = 4; }
     if (k.v === 3) {                                                                                                                // v3 -> v4: the Shinobi garb left the catalogue; later outfits moved up one place
-      const o3 = ['Under', 'Peasant', 'Ranger', 'Scout', 'Dragon', 'Ninja', 'Gown', 'Adventurer', 'Maid'][k.outfit | 0] || 'Under'; k.outfit = Math.max(0, T.OUTFITS.findIndex(o => o.id === (o3 === 'Ninja' ? 'Peasant' : o3))); k.v = 4; }
+      const o3 = ['Under', 'Peasant', 'Ranger', 'Scout', 'Dragon', 'Ninja', 'Gown', 'Adventurer', 'Maid'][k.outfit | 0] || 'Under'; k.outfit = Math.max(0, T.OUTFITS.findIndex(o => o.id === (o3 === 'Ninja' ? 'Peasant' : o3 === 'Maid' ? 'CowGirl' : o3))); k.v = 4; }
     if (!T.BASES[k.base]) k.base = 0;
     if (!T.FACES[k.face]) k.face = 0; if (!T.HAIR[k.hair]) k.hair = 0; if (!T.OUTFITS[k.outfit]) k.outfit = 0; if (!T.BOXCOL[k.under]) k.under = 0; if (k.eyes >= T.eyesFor(k.base).length || k.eyes < 0 || k.eyes !== (k.eyes | 0)) k.eyes = 0;
     { const g = (T.BASES[k.base].g) || 'm'; if (k.face >= T.facesFor(k.base).length) k.face = 0;
@@ -129,7 +129,7 @@
     const hood = rv > 2 && outfit === 'Ranger' && k.cloak, cloak = rv > 2 && outfit === 'Scout' && k.cloak;
     const clayOutfit = 'Under', gearOn = !!k.gear && T.gearUnlocked();
     a.faceIdx = k.face;
-    a.armOut = T.isFemale(k) ? ({ Gown: .32, Maid: .3, Adventurer: .14, FScout: .05, Tunic: .12 }[outfit] || 0) : 0;      // at rest the arms stand clear of a flared skirt, so the hands never sink into the gown
+    a.armOut = T.isFemale(k) ? ({ Gown: .32, Adventurer: .14, FScout: .05, Tunic: .12 }[outfit] || 0) : 0;      // at rest the arms stand clear of a flared skirt, so the hands never sink into the gown
     a.skipRe = { test: m => {
       if (m === 'Skin_Neck') return false;
       if (m === 'Skin_Body') return rv >= 3 && outfit !== clayOutfit;      // bare body with the boxers; a body pressed in under the cloth for every other outfit

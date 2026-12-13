@@ -80,14 +80,6 @@
     }
     windN.g.gain.cancelScheduledValues(now()); windN.g.gain.linearRampToValueAtTime(Math.max(0.0001, level), now() + 2.5);
   });
-
-  // ---- one-shots
-  A.thud = safe(function (power) {                // distant Titan footstep: sub-bass + rumble
-    const t = now(), p = power == null ? 1 : power, g = ctx.createGain(), o = osc('sine', 62, t, t + 1.6);
-    o.frequency.exponentialRampToValueAtTime(26, t + 0.9); env(g, t, 0.012, 1.3, 0.95 * p); o.connect(g); out(g, 0.5);
-    const n = noise(), lp = ctx.createBiquadFilter(), ng = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 160; env(ng, t, 0.01, 0.8, 0.5 * p);
-    n.connect(lp); lp.connect(ng); out(ng, 0.4); n.start(t); n.stop(t + 1.2);
-  });
   A.crow = safe(function () {
     const t0 = now();
     [0, 0.34, 0.66].forEach((d, i) => {
@@ -95,6 +87,14 @@
       o.frequency.exponentialRampToValueAtTime(480, t + 0.26); v.frequency.value = 55; vg.gain.value = 60; v.connect(vg); vg.connect(o.frequency); v.start(t); v.stop(t + 0.3);
       bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 1.8; env(g, t, 0.02, 0.24, 0.16); o.connect(bp); bp.connect(g); out(g, 0.6);
     });
+  });
+
+  // ---- one-shots
+  A.thud = safe(function (power) {                // distant Titan footstep: sub-bass + rumble
+    const t = now(), p = power == null ? 1 : power, g = ctx.createGain(), o = osc('sine', 62, t, t + 1.6);
+    o.frequency.exponentialRampToValueAtTime(26, t + 0.9); env(g, t, 0.012, 1.3, 0.95 * p); o.connect(g); out(g, 0.5);
+    const n = noise(), lp = ctx.createBiquadFilter(), ng = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 160; env(ng, t, 0.01, 0.8, 0.5 * p);
+    n.connect(lp); lp.connect(ng); out(ng, 0.4); n.start(t); n.stop(t + 1.2);
   });
   A.heartbeat = safe(function () {
     const t = now(); [0, 0.17].forEach((d, i) => { const g = ctx.createGain(), o = osc('sine', 58, t + d, t + d + 0.3); o.frequency.exponentialRampToValueAtTime(40, t + d + 0.2); env(g, t + d, 0.01, 0.22, i ? 0.5 : 0.8); o.connect(g); out(g, 0.15); });

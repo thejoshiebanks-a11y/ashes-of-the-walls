@@ -70,7 +70,7 @@ def main():
     SKIP = ('Bip001', 'role_rang_diaocha_skin', 'role_rang_diaocha_show')
     for b in list(jointset):                                          # keep chain parents (twist/forearm bones) but not the root chain
         x = parent.get(b)
-        while x is not None and models[x].props[2] == 'LimbNode' and nm(models[x]) not in SKIP:
+        while x is not None and models[x].props[2] == 'LimbNode' and nm(models[x]) not in SKIP and not nm(models[x]).endswith(('_skin', '_show')):
             jointset.setdefault(x, None); x = parent.get(x)
     # the bind pose is the clusters' TransformLink (the stored Lcl values are the last animated pose, not the bind)
     G = np.eye(4); link = {}

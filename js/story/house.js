@@ -2,7 +2,7 @@
  *  The room is the uploaded bedroom model (assets/house, converted to the engine's static-model format, scale 0.65 of real size so it matches the
  *  1.3 m doors of the district). It is placed far outside the town at (OX,OY,OZ), reached through a fade from the front door, and made solid with
  *  a handful of axis-aligned boxes that game.js adds to its ray casts (so walking, the floor and the camera all collide with it).
- *  Everything in it can be used: bed (sleep / pass time), chair (sit), punching bag (swings when hit), mirror (close-up), shower (bath), toilet,
+ *  Everything in it can be used: bed (sleep / pass time), bed (lies down to sleep), punching bag (swings when hit), mirror (close-up), shower (bath), toilet,
  *  and three doors with floating green markers (front door, toilet cabin, shower cabin). */
 (function (root) {
   'use strict';
@@ -24,7 +24,6 @@
   /* ---- places (room-local x,z; yaw = facing; r = reach) ---- */
   const SPOTS = {
     bed: { x: -1.0, z: .64, yaw: Math.PI, r: .75, label: 'Sleep' },
-    chair: { x: -1.12, z: -.12, yaw: -Math.PI / 2, r: .55, label: 'Sit down' },
     bag: { x: .72, z: 1.56, yaw: Math.PI / 2, r: .6, label: 'Hit the punching bag' },
     mirror: { x: 1.34, z: -1.3, yaw: Math.PI, r: .6, label: 'Look in the mirror' },
     bath: { x: .2, z: -1.5, yaw: Math.PI, r: .5, label: 'Take a bath', in: 'shower' },
@@ -32,13 +31,13 @@
   };
   const DOORS = {                                   // marker position, where you appear, label
     front: { x: 1.62, z: .5, out: true, label: 'Leave the house' },
-    toiletIn: { x: -.5, z: -.82, to: { x: -.5, z: -1.3, yaw: Math.PI }, label: 'Open the toilet door', cab: 'toilet' },
-    toiletOut: { x: -.5, z: -1.2, to: { x: -.5, z: -.62, yaw: 0 }, label: 'Go out', cab: 'toilet', inside: true },
-    showerIn: { x: .75, z: -.82, to: { x: .8, z: -1.3, yaw: Math.PI }, label: 'Open the shower door', cab: 'shower' },
-    showerOut: { x: .8, z: -1.12, to: { x: .75, z: -.62, yaw: 0 }, label: 'Go out', cab: 'shower', inside: true }
+    toiletIn: { x: -.5, z: -.82, to: { x: -.62, z: -1.42, yaw: Math.PI }, label: 'Open the toilet door', cab: 'toilet' },
+    toiletOut: { x: -.62, z: -1.2, to: { x: -.5, z: -.62, yaw: 0 }, label: 'Go out', cab: 'toilet', inside: true },
+    showerIn: { x: .75, z: -.82, to: { x: .47, z: -1.42, yaw: Math.PI }, label: 'Open the shower door', cab: 'shower' },
+    showerOut: { x: .47, z: -1.2, to: { x: .75, z: -.62, yaw: 0 }, label: 'Go out', cab: 'shower', inside: true }
   };
   H.OX = OX; H.OY = OY; H.OZ = OZ; H.BOXES = BOXES; H.SPOTS = SPOTS; H.DOORS = DOORS;
-  H.inside = false; H.sitting = false; H.busy = false; H._cab = v => { cab = v };
+  H.inside = false; H.busy = false; H._cab = v => { cab = v };
   let ready = false, loading = null, main = null, bagA = null, doorA = null, doorY = null, markers = null, cab = null, mirrorOn = false;
   let nT = 0;
   const bag = { th: 0, w: 0, dx: 1, dz: 0, t: 0, pend: null };
@@ -96,7 +95,7 @@
     opt = opt || {}; if (H.busy) return; H.busy = true;
     try {
       await H.load(); await UI().fadeTo(true, opt.quick ? 250 : 520);
-      H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; cab = null;
+      H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; root.__ceilY = OY + 1.55; cab = null; cabCam(null);
       if (S.crowd && S.crowd.fx && S.crowd.fx.loadClips) { try { await S.crowd.fx.loadClips(); } catch (e) { } }
       const sp = opt.at || { x: 1.45, z: .5, yaw: -Math.PI / 2 }; put(sp.x, sp.z, sp.yaw);
       root.__noTitan = true; ensureMarkers(); await sleep(260); await UI().fadeTo(false, opt.quick ? 250 : 650);
@@ -105,7 +104,7 @@
   H.exit = async function () {
     if (H.busy) return; H.busy = true;
     try {
-      await UI().fadeTo(true, 520); if (H.sitting) standUp(true); mirror(false);
+      await UI().fadeTo(true, 520); mirror(false); cabCam(null); unlie();
       setBoxes(false); main.hidden = true; bagA.hidden = true; H.inside = false; root.__interior = 0; cab = null; root.__noOdm = H.prevNoOdm; if (S.flag && S.flag('titans_active')) root.__noTitan = false;
       const e = CFG.ext; const g = G(); const s = g.snap(e.x, e.z); g.teleport(s.x, s.z, e.yaw, .1); root.__st.wyaw = e.yaw;
       if (markers) markers.style.display = 'none';
@@ -114,13 +113,13 @@
     if (H.afterExit) { const f = H.afterExit; H.afterExit = null; try { await f(); } catch (e) { console.error(e); } }
   };
   H.spawnInside = async function () {                                       // new game: wake up next to the bed
-    await H.load(); H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; cab = null;
+    await H.load(); H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; root.__ceilY = OY + 1.55; cab = null; cabCam(null); unlie();
     ensureMarkers(); put(-1.0, .62, Math.PI * .5);
   };
   H.door = async function (d) {
     if (d.out) return H.exit();
     if (H.busy) return; H.busy = true;
-    try { await UI().fadeTo(true, 380); cab = d.inside ? null : d.cab; put(d.to.x, d.to.z, d.to.yaw); await sleep(160); await UI().fadeTo(false, 450); } finally { H.busy = false; }
+    try { await UI().fadeTo(true, 380); cab = d.inside ? null : d.cab; put(d.to.x, d.to.z, d.to.yaw); cabCam(cab); await sleep(160); await UI().fadeTo(false, 450); } finally { H.busy = false; }
   };
 
   /* ---- activities ---- */
@@ -135,20 +134,28 @@
     } finally { H.busy = false; }
   }
   const hhmm = h => { const m = Math.round((h % 24) * 60); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-  H.sleep = function () {
-    const h = root.ODM.hour || 8; let n = (6.5 - h + 24) % 24; if (n < 2) n += 0; if (n > 12 || n < 1.5) n = 3;       // sleep until morning; a nap by day
-    return passTime('sleep', n, 'You slept until ' + hhmm(h + n) + '.');
+  /* sleeping: the player is laid on the mattress on his back (a.lie, see drawActors) with the relaxed capture, the clock runs to morning, he wakes beside the bed */
+  const LIE = { x: -.5, z: 1.22, y: .69, d: [-1, 0], dy: -.27 };
+  function lieDown() {
+    const a = act(); if (!a) return; H.lying = true; const q = W(LIE.x, 0, LIE.z); H.lyingAt = [q[0], OY + LIE.y, q[2]];
+    a.lie = { d: LIE.d, dy: LIE.dy }; a.forceClip = ['N:relaxed', 1]; a.clipT = null; root.ODM.tst.setH([H.lyingAt[0], H.lyingAt[1] + hh() + .03, H.lyingAt[2]]); if (G() && G().clearKeys) G().clearKeys();
+    root.__st.wyaw = 0; root.__st.wpitch = -1.0;
+  }
+  function unlie() { const a = act(); H.lying = false; if (a && a.lie) { a.lie = null; a.forceClip = null; a.clipT = null; a.fade = .2 } }
+  H.LIE = LIE; H.lieDown = lieDown; H.unlie = unlie;
+  H.sleep = async function () {
+    if (H.busy) return; H.busy = true;
+    try {
+      const h = root.ODM.hour || 8; let n = (6.5 - h + 24) % 24; if (n > 12 || n < 1.5) n = 3;       // sleep until morning; a nap by day
+      await UI().fadeTo(true, 450); lieDown(); await sleep(200); await UI().fadeTo(false, 600); await sleep(1700);
+      await UI().fadeTo(true, 900);
+      const h2 = (h + n) % 24; root.ODM.hour = h2; if (S.state && S.state.clock) S.state.clock.hour = h2;
+      try { S.state.stamina = 100; if (root.__st && root.__st.rest) root.__st.rest(); } catch (e) { }
+      await sleep(1300); unlie(); put(-1.0, .5, Math.PI * .5); await sleep(150); await UI().fadeTo(false, 900); UI().toast('You slept until ' + hhmm(h2) + '.', 3200);
+    } finally { H.busy = false; }
   };
   H.bath = () => passTime('bath', .4, 'You wash and feel fresh again.');
   H.toilet = () => passTime('toilet', .1, null);
-  function sitDown() {
-    const a = act(); if (!a) return; H.sitting = true; const p = SPOTS.chair, q = W(-1.18, 0, -.12);
-    root.__st.wyaw = -Math.PI / 2; a.forceClip = ['N:sit', 1]; a.clipT = null; H.sitAt = q;
-  }
-  function standUp(quick) {
-    const a = act(); H.sitting = false; if (a) { a.forceClip = null; a.clipT = null; a.fade = .2 }
-    if (!quick) put(-.75, -.12, Math.PI / 2);
-  }
   /* boxing combo: the player's own skeleton plays the supplied boxing capture (N:box_combo / N:box_combo2, baked from the uploaded boxing animation),
      scrubbed by time so that each strike lands on the bag exactly at the frame where the fist is fully extended */
   const COMBO = [
@@ -157,19 +164,28 @@
   H.punch = function () {
     const a = act(); if (!a || H.busy || bag.pend) return; const p = SPOTS.bag; put(p.x, p.z, p.yaw); H.punches = (H.punches || 0) + 1;
     const AN = root.__AN, set = COMBO[H.punches % 2], ok = AN && AN.meta.clips[set.clip];
-    if (!ok) { a.forceClip = ['N:push', 2.2]; a.clipT = null; bag.pend = setTimeout(() => { bag.pend = null; H.bagHit(1, .1, 2.3); }, 330); setTimeout(() => { if (act() === a && !H.sitting) { a.forceClip = null; a.clipT = null } }, 800); return; }
+    if (!ok) { a.forceClip = ['N:push', 2.2]; a.clipT = null; bag.pend = setTimeout(() => { bag.pend = null; H.bagHit(1, .1, 2.3); }, 330); setTimeout(() => { if (act() === a) { a.forceClip = null; a.clipT = null } }, 800); return; }
     const len = (AN.meta.clips[set.clip].n - 1) / 30, t0 = performance.now(), hit = set.hits.map(f => f / 30); let k = 0;
     a.forceClip = [set.clip, 1]; a.clipT = 0; a.clipBlend = 1; a.fade = .18; a.an && (a.an.f = 0);
     bag.pend = setInterval(() => {
       const t = (performance.now() - t0) / 1000;
-      if (act() !== a || H.sitting || t >= len) {
+      if (act() !== a || t >= len) {
         clearInterval(bag.pend); bag.pend = null;
-        if (act() === a && !H.sitting) { a.forceClip = null; a.clipT = null; a.clipBlend = 0; a.fade = .25 } return;
+        if (act() === a) { a.forceClip = null; a.clipT = null; a.clipBlend = 0; a.fade = .25 } return;
       }
       a.clipT = t;
       while (k < hit.length && t >= hit[k]) { H.bagHit(1, (k % 2 ? -.12 : .12), k === hit.length - 1 ? 3.2 : 2.1); k++; }
     }, 16);
   };
+  /* the two cabins are narrower than the orbit camera's reach, so inside them the camera is a fixed lens set just inside the door wall, looking over the character's shoulder at the cabin: it can never end up in the wall or in his body */
+  let camCab = false;
+  const CABS = { toilet: { x: -.74, z: -1.1 }, shower: { x: .47, z: -1.1 } };
+  function cabCam(name) {
+    const c = root.__cine; if (!c) return;
+    if (!name) { if (camCab) { c.on = false; camCab = false; } return }
+    const k = CABS[name], p = W(k.x, 1.12, k.z); camCab = true; c.on = true; c.pos = p; c.fov = .95; c.target = W(k.x, .35, k.z - .5); root.__st.wyaw = Math.PI;
+  }
+  function cabAim(me) { const c = root.__cine; if (!c || !camCab || mirrorOn) return; c.target = [c.pos[0] + (me.x - c.pos[0]) * .6, OY + .38, me.z - .05]; }
   function mirror(on) {
     mirrorOn = !!on; const c = root.__cine; if (!c) return;
     if (on) { const f = W(1.34, .6, -.7), t = W(1.34, .5, -1.32); const p = W(1.34, .62, -1.78), tg = W(1.34, .54, -1.3); put(1.34, -1.3, Math.PI); c.on = true; c.pos = p; c.target = tg; c.fov = .72; if (!H._mf) { H._mf = doc.createElement('div'); H._mf.className = 'hz-mirror'; doc.body.appendChild(H._mf) } H._mf.style.display = 'block'; }
@@ -206,16 +222,16 @@
     if (!H.inside) return null;
     if (nT++ % 30 === 0) attach();
     bagStep(dt); markerTick(me);
-    if (H.sitting && H.sitAt) { root.ODM.tst.setH([H.sitAt[0], H.sitAt[1] + hh() - .12, H.sitAt[2]]); root.__st.wyaw = -Math.PI / 2; }
+    if (H.lying && H.lyingAt) root.ODM.tst.setH([H.lyingAt[0], H.lyingAt[1] + hh() + .03, H.lyingAt[2]]);
+    if (cab) cabAim(me);
     if (H.busy) return null;
     if (mirrorOn) return { label: 'Step back', run: () => mirror(false) };
-    if (H.sitting) return { label: 'Stand up', run: () => standUp() };
     const lx = me.x - OX, lz = me.z - OZ;
     let best = null, bd = 9;
     for (const k in DOORS) { const d = DOORS[k]; if (d.inside ? cab !== d.cab : cab != null) continue; const q = Math.hypot(lx - d.x, lz - d.z); if (q < .62 && q < bd) { bd = q; best = { label: d.label, run: () => H.door(d) }; } }
     if (best) return best;
     const mk = (k, run) => { const s = SPOTS[k]; if (s.in ? cab !== s.in : cab != null) return; const q = Math.hypot(lx - s.x, lz - s.z); if (q < s.r && q < bd) { bd = q; best = { label: s.label, run }; } };
-    mk('bed', () => H.sleep()); mk('chair', () => sitDown()); mk('bag', () => H.punch()); mk('mirror', () => mirror(true)); mk('bath', () => H.bath()); mk('toilet', () => H.toilet());
+    mk('bed', () => H.sleep()); mk('bag', () => H.punch()); mk('mirror', () => mirror(true)); mk('bath', () => H.bath()); mk('toilet', () => H.toilet());
     return best;
   };
   function setDoor() {                                                       // the wooden door on the house next to your street

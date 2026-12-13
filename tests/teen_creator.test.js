@@ -12,9 +12,9 @@ t('one anime body, six male bases and five female bases, no teen pack, no "Reali
   const cr = fs.readFileSync(R + '/js/story/creator.js', 'utf8'); assert(!/Realistic/.test(cr) && !/BASE PRESETS/.test(cr)); });
 t('every base has its own face and signature hair, all distinct', () => { assert.strictEqual(new Set(MB.map(b => b.face)).size, 6); assert.strictEqual(new Set(T.BASES.map(b => b.hair)).size, 11); assert(FB.every(b => b.face < 5)); assert.strictEqual(new Set(FB.map(b => b.face)).size, 5); for (const b of T.BASES) { assert(T.FACES[b.face]); assert(T.HAIR.some(h => h.f === b.hair)); } });
 t('catalogue size: 11 bases, 6 faces for men / 7 for women, 18 hair styles, 10 medieval outfits', () => { assert.strictEqual(T.FACES.length, 7); assert.strictEqual(T.facesFor(0).length, 6); assert.strictEqual(T.facesFor(6).length, 7); assert.strictEqual(T.HAIR.length, 18); assert.strictEqual(T.OUTFITS.length, 10); assert.strictEqual(new Set(T.HAIR.filter(h => h.f).map(h => h.f)).size, T.HAIR.filter(h => h.f).length); });
-t('no modern clothing anywhere in the catalogue', () => { for (const o of T.OUTFITS) assert(!/modern|hood(ie|y)|tee|jacket/i.test(o.id + ' ' + o.name), o.name); assert.deepStrictEqual(T.OUTFITS.map(o => o.id), ['Under', 'Peasant', 'Ranger', 'Scout', 'Dragon', 'Gown', 'Adventurer', 'Maid', 'FScout', 'Tunic']); assert(!T.OUTFITS.some(o => o.id === 'Ninja')); });
+t('no modern clothing anywhere in the catalogue', () => { for (const o of T.OUTFITS) assert(!/modern|hood(ie|y)|tee|jacket/i.test(o.id + ' ' + o.name), o.name); assert.deepStrictEqual(T.OUTFITS.map(o => o.id), ['Under', 'Peasant', 'Ranger', 'Scout', 'Dragon', 'Gown', 'Adventurer', 'CowGirl', 'FScout', 'Tunic']); assert(!T.OUTFITS.some(o => o.id === 'Ninja' || o.id === 'Maid'), 'the maid dress left the creator'); });
 t('locks: Underclothes and Village clothes are free; armour and Scout uniform are locked until their flags; ODM gear until training', () => {
-  const free = T.OUTFITS.filter(o => !o.locked).map(o => o.id); assert.deepStrictEqual(free, ['Under', 'Peasant', 'Dragon', 'Gown', 'Maid', 'Tunic']);
+  const free = T.OUTFITS.filter(o => !o.locked).map(o => o.id); assert.deepStrictEqual(free, ['Under', 'Peasant', 'Dragon', 'Gown', 'CowGirl', 'Tunic']);
   assert(T.OUTFITS.filter(o => o.locked).every(o => !T.isUnlocked(o))); assert(!T.gearUnlocked());
   globalThis.STORY.flag = f => f === 'scout_unlocked' || f === 'odm_unlocked'; assert(T.isUnlocked(T.OUTFITS[3]) && !T.isUnlocked(T.OUTFITS[2]) && T.gearUnlocked()); globalThis.STORY.flag = () => 0; });
 t('only the casual outfits take dye; armour and uniform never do', () => {
@@ -74,7 +74,7 @@ console.log(n + ' checks passed');
 
 t('pack girl: one shared body, 3 faces, 5 hairstyles, underclothes and the two medieval outfits; reads back; light enough', () => {
   const dir = R + '/assets/girl/', info = JSON.parse(fs.readFileSync(dir + 'girl.info.json')), meta = JSON.parse(fs.readFileSync(dir + 'girl.meta.json')), bin = zlib.inflateSync(fs.readFileSync(dir + 'girl.bin')), names = meta.prims.map(p => p.mat);
-  for (const r of ['Skin_Body', 'Skin_BodyD', 'Outfit_Under_Bottoms', 'Outfit_Under_Tops', 'Outfit_Gown_Tops', 'Outfit_Adventurer_Tops', 'Outfit_Adventurer_Bottoms', 'Outfit_Adventurer_Shoes', 'Outfit_Adventurer_Lining', 'Outfit_Maid_Tops', 'Outfit_Maid_Bottoms', 'Outfit_Maid_Shoes', 'Outfit_Tunic_Tops', 'Outfit_Tunic_Shoes']) assert(names.includes(r), 'girl lacks ' + r);
+  for (const r of ['Skin_Body', 'Skin_BodyD', 'Outfit_Under_Bottoms', 'Outfit_Under_Tops', 'Outfit_Gown_Tops', 'Outfit_Adventurer_Tops', 'Outfit_Adventurer_Bottoms', 'Outfit_Adventurer_Shoes', 'Outfit_Adventurer_Lining', 'Outfit_CowGirl_Tops', 'Outfit_CowGirl_Bottoms', 'Outfit_CowGirl_Shoes', 'Outfit_Tunic_Tops', 'Outfit_Tunic_Shoes']) assert(names.includes(r), 'girl lacks ' + r);
   for (let f = 0; f < 7; f++) assert(names.includes('Face' + f + '_Skin') && names.includes('Face' + f + '_Iris')); for (const b of FB) assert(names.includes('Hair_' + b.hair) && names.includes('Hair_' + b.hair + 'Back') || b.hair === 'FD0' || b.hair === 'FE0' || b.hair === 'FF0', b.hair);
   assert.strictEqual(info.joints, 24); assert(Math.abs(info.bodyHeight - 1.9486) < 0.01); assert(!names.some(m => /Modern|Gym|Dress_/.test(m)));
   for (let i = 0; i < info.tex; i++) assert(fs.statSync(dir + 'girl.t' + i + '.webp').size > 20);
@@ -92,8 +92,9 @@ t('every thumbnail the creator can ask for exists', () => { const ui = R + '/ass
 t('the Shinobi garb is gone for good; saves that wore it fall back to Village clothes and later outfits keep their own names', () => {
   const a = T.norm({ v: 3, base: 0, outfit: 5, hair: 0, face: 0 }); assert.strictEqual(T.OUTFITS[a.outfit].id, 'Peasant'); assert.strictEqual(a.v, 4);
   const b = T.norm({ v: 3, base: 6, outfit: 6, hair: 8, face: 0 }); assert.strictEqual(T.OUTFITS[b.outfit].id, 'Gown');
-  const c = T.norm({ v: 3, base: 6, outfit: 8, hair: 8, face: 0 }); assert.strictEqual(T.OUTFITS[c.outfit].id, 'Maid');
+  const c = T.norm({ v: 3, base: 6, outfit: 8, hair: 8, face: 0 }); assert.strictEqual(T.OUTFITS[c.outfit].id, 'CowGirl');          // an old save that wore the maid dress now wears the cow girl outfit
+  assert(!JSON.parse(fs.readFileSync(R + '/assets/girl/girl.meta.json')).prims.some(p => /^Outfit_Maid_/.test(p.mat)), 'no maid meshes are left in the girl pack');
 });
-t('women: the Scout Regiment uniform and the Wayfarer corset are locked with the Scout flag; the gown and maid dress are free', () => {
-  const by = id => T.OUTFITS.find(o => o.id === id); assert(by('FScout').locked && by('Adventurer').locked && !by('Gown').locked && !by('Maid').locked); assert.strictEqual(by('FScout').g, 'f');
+t('women: the Scout Regiment uniform and the Wayfarer corset are locked with the Scout flag; the gown and the cow girl outfit are free', () => {
+  const by = id => T.OUTFITS.find(o => o.id === id); assert(by('FScout').locked && by('Adventurer').locked && !by('Gown').locked && !by('CowGirl').locked); assert.strictEqual(by('FScout').g, 'f');
 });

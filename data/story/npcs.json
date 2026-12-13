@@ -19,11 +19,12 @@
   "seed": 31337
  },
  "hannes": {
-  "model": "boy",
-  "kind": "creator",
+  "model": "npc_hannes",
+  "kind": "fuse",
+  "fallback": "creator",
   "head": 1,
-  "width": 1.08,
-  "height": 0.8,
+  "height": 0.83,
+  "cheight": 0.8,
   "g": "m",
   "age": "adult",
   "seed": 4242

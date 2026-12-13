@@ -3,13 +3,13 @@
  "bodyHeight": 1.9486433267593384,
  "bodyYmin": -0.0035507009324036963,
  "joints": 24,
- "prims": 103,
- "tex": 100,
- "verts": 262320,
+ "prims": 101,
+ "tex": 96,
+ "verts": 268276,
  "height": 2.0320140755056912,
  "ymin": -0.0035507009324036963,
  "unit": 1.0,
- "bin_kb": 5465,
+ "bin_kb": 5597,
  "pelvis": [
   1.8316320717809468e-17,
   1.088344719750862,
@@ -334,18 +334,6 @@
    1663,
    2775
   ],
-  "Outfit_Maid_Tops": [
-   909,
-   1524
-  ],
-  "Outfit_Maid_Bottoms": [
-   982,
-   1854
-  ],
-  "Outfit_Maid_Shoes": [
-   654,
-   1000
-  ],
   "Outfit_FScout_Tops": [
    7671,
    8062
@@ -365,6 +353,18 @@
   "Outfit_Tunic_Shoes": [
    82,
    112
+  ],
+  "Outfit_CowGirl_Shoes": [
+   1926,
+   2464
+  ],
+  "Outfit_CowGirl_Bottoms": [
+   2359,
+   3360
+  ],
+  "Outfit_CowGirl_Tops": [
+   4322,
+   6424
   ]
  }
 }

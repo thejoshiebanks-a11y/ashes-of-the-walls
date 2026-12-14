@@ -493,7 +493,7 @@
     if (!C.on) return; dt = Math.min(dt, .1); T += dt; ema += (dt - ema) * .05; ctx.hour = hour();
     const H = root.__world && root.__world.H(); if (H) { px = H[0]; pz = H[2]; pp[0] = px; pp[1] = pz; } for (const n of R) n.d = Math.hypot(n.x - px, n.z - pz);
     if (T - lastSlow > .5) { lastSlow = T; manage(); showPlaced(); schedCheck(); playerReactions(); if (T - lastSoc > 1) { lastSoc = T; social(); } streetLife(); }
-    if (T - (C._gov || 0) > 2.5) { C._gov = T; if (ema > .036 && cap > 6) cap -= 2; else if (ema < .02 && cap < capMax) cap += 1; }               // frame-time governor: fewer visible people when the phone struggles
+    if (T - (C._gov || 0) > 2.5) { C._gov = T; if (ema > .042 && cap > Math.max(8, Math.round(capMax * .45))) cap -= 2; else if (ema < .02 && cap < capMax) cap += 1; }               // frame-time governor: fewer visible people when the phone struggles
     for (const n of R) {
       if (n.inside) continue; try {
         if (n.actor) stepN(n, dt); else { n.acc += dt; const per = n.tier === 1 ? .2 : 1; if (n.acc >= per) { stepN(n, n.acc); n.acc = 0; } }

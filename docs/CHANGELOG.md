@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.65
+- Creator: the female face-grid icon #2 (`assets/teen/ui/ff_1.webp`) is re-rendered from the real engine, so the eye is clean (no white plate, iris centred).
+- Canon characters: the talking mouth now sits on the real mouth for Hannes, Nanaba, Eld Gin, Marco Bott and Mina Carolina (`CANON_MOUTH` anchors in `js/game.js`, measured on each face). Hannes (and every story canon person) now stands with the same upright captured idle and talks with the same captured talking gestures as the townspeople (`js/story/teen.js`).
+- House: the cabins are free to walk in: the body is narrower indoors (`window.__rad`, .17 in the room, .1 in the cabins), the toilet block is smaller; the clothes come off when he enters the shower (boxers stay) and go back on when he walks out; the punching bag now only rebounds a few centimetres, so it never swings back through his body.
+- Water: you can dive. Hold DIVE (or F) to go down to the canal bed, JUMP (or Space) to rise; underwater has teal fog and light, bubbles, and the DIVE button appears while swimming.
+- District: the roster is 176 people (was 132), more are drawn at once (cap 17/28/38) and the frame-time governor now only trims the crowd down to 45% (it used to cut it to 6).
+- Tests: `tests/v065.test.js`; `tests/crowd.test.js` picks a free adult for the door test.
+
 ## 0.9.64
 - Animals: the 0.9.62 animals (farm, canal, pigeons, eagle, dog) are removed completely (`js/story/animals.js`, `assets/animals/`, their test and credits). The title-screen bird flocks and the crow sound that were always in the game stay.
 - House: a real ceiling (planked, with beams) and an upper wall band now close the room, so the sky can no longer be seen from inside. Indoors the camera is a tighter, ceiling-limited orbit that never gets closer than half a metre and never goes through walls; the toilet and the shower use a fixed lens just inside the cabin door, so the character and the camera both go fully in and nothing clips. Cabin entry/exit points were moved clear of the cabin walls.

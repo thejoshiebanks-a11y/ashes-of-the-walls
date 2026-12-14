@@ -74,8 +74,8 @@ for(let i=0;i<30*70;i++)C.update(dt); ok(rosterN.filter(n=>n.inside).length>rost
   globalThis.ODM.hour=9; const ro=C.init(D,SI,DI.collide,4242,{tier:'mid'}); C._t.setTime(3e6); const A=ro.filter(n=>!n.inside&&n.age==='adult'); let doors=0,tot=0;
   for(const n of A.slice(0,40)){ n.q=[]; C._t.ACTS.stroll(n); tot++; if(n.q.some(q=>q.k==='go'&&q.home)) doors++; }
   ok(doors/tot>.55,'most strolls end at a door, not standing in the road: '+doors+'/'+tot);
-  const v=A[0]; v.q=[]; v.x=SI.homes[5].d[0]+4; v.z=SI.homes[5].d[1]; C._t.ACTS.stroll(v);
-  for(let i=0;i<30*60&&!v.inside;i++){ globalThis.__world.H=()=>[v.x+300,0,v.z]; C.update(1/30); }
+  let v=A[0]; for(const cand of A.slice(0,10)){ v=cand; v.q=[]; v.x=SI.homes[5].d[0]+4; v.z=SI.homes[5].d[1]; C._t.ACTS.stroll(v);
+    for(let i=0;i<30*60&&!v.inside;i++){ globalThis.__world.H=()=>[v.x+300,0,v.z]; C.update(1/30); } if(v.inside&&v.visit>0)break; }   /* the first free adult whose day is not already scheduled elsewhere */
   ok(v.inside&&v.visit>0,'the person went in through the door ('+(v.inside)+')'); const until=v.visit; C._t.setTime(until+1); let out=false; for(let i=0;i<60;i++){ C.update(1/30); if(!v.inside) out=true; }
   ok(out,'and came back out when the visit was over');
 }

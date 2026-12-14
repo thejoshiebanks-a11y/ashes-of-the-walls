@@ -19,12 +19,12 @@
     bx('bed', -1.82, -.25, 0, .7, .82, 1.64), bx('desk', -1.82, -1.42, 0, .6, -.5, .32), bx('stand', -1.8, -1.5, 0, .5, .68, 1.0),
     bx('bag', 1.0, 1.32, .12, 1.45, 1.46, 1.84), bx('crate', 1.5, 1.8, 0, .4, 1.28, 1.7),
     bx('cabL', -1.82, -.14, 0, 1.5, -1.06, -.98), bx('cabR', -.03, 1.0, 0, 1.5, -1.06, -.98), bx('cabMid', -.14, -.03, 0, 1.5, -1.84, -.98), bx('cabE', .98, 1.06, 0, 1.5, -1.84, -.98),
-    bx('toilet', -1.82, -1.25, 0, .5, -1.8, -1.35), bx('sink', 1.12, 1.56, 0, .8, -1.84, -1.55)
+    bx('toilet', -1.82, -1.32, 0, .5, -1.8, -1.45), bx('sink', 1.12, 1.56, 0, .8, -1.84, -1.55)
   ];
   /* ---- places (room-local x,z; yaw = facing; r = reach) ---- */
   const SPOTS = {
     bed: { x: -1.0, z: .64, yaw: Math.PI, r: .75, label: 'Sleep' },
-    bag: { x: .72, z: 1.56, yaw: Math.PI / 2, r: .6, label: 'Hit the punching bag' },
+    bag: { x: .64, z: 1.56, yaw: Math.PI / 2, r: .6, label: 'Hit the punching bag' },
     mirror: { x: 1.34, z: -1.3, yaw: Math.PI, r: .6, label: 'Look in the mirror' },
     bath: { x: .2, z: -1.5, yaw: Math.PI, r: .5, label: 'Take a bath', in: 'shower' },
     toilet: { x: -1.3, z: -1.2, yaw: Math.PI, r: .5, label: 'Use the toilet', in: 'toilet' }
@@ -73,6 +73,7 @@
     m[8] = 0; m[9] = -sx; m[10] = cx; m[11] = 0;
     m[12] = OX + p[0] - (m[0] * p[0] + m[4] * p[1] + m[8] * p[2]); m[13] = OY + p[1] - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2]); m[14] = OZ + p[2] - (m[2] * p[0] + m[6] * p[1] + m[10] * p[2]); m[15] = 1;
   }
+  H.bag = bag;
   H.bagHit = function (dx, dz, power) {
     const l = Math.hypot(dx, dz) || 1; bag.dx = dx / l; bag.dz = dz / l; bag.w += (power || 2.2); if (bag.w > 5) bag.w = 5;
     try { root.AU && root.AU.hit && root.AU.hit(); } catch (e) { }
@@ -81,6 +82,7 @@
     if (!bagA || bagA.hidden) return;
     bag.w += (-9.8 / .95 * Math.sin(bag.th) - .55 * bag.w) * dt; bag.th += bag.w * dt;
     if (Math.abs(bag.th) < 1e-4 && Math.abs(bag.w) < 1e-3) { bag.th = 0; bag.w = 0 }
+    if (bag.th < -.07) { bag.th = -.07; if (bag.w < 0) bag.w = -bag.w * .25 }                    // it never swings back through the person who hit it: a short rebound, then it settles
     const a = Math.max(-.7, Math.min(.7, bag.th)); setMat(bagA, -a * bag.dz, a * bag.dx);
   }
 
@@ -95,7 +97,7 @@
     opt = opt || {}; if (H.busy) return; H.busy = true;
     try {
       await H.load(); await UI().fadeTo(true, opt.quick ? 250 : 520);
-      H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; root.__ceilY = OY + 1.55; cab = null; cabCam(null);
+      H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; root.__ceilY = OY + 1.55; cab = null; cabCam(null); root.__rad = .17;
       if (S.crowd && S.crowd.fx && S.crowd.fx.loadClips) { try { await S.crowd.fx.loadClips(); } catch (e) { } }
       const sp = opt.at || { x: 1.45, z: .5, yaw: -Math.PI / 2 }; put(sp.x, sp.z, sp.yaw);
       root.__noTitan = true; ensureMarkers(); await sleep(260); await UI().fadeTo(false, opt.quick ? 250 : 650);
@@ -104,7 +106,7 @@
   H.exit = async function () {
     if (H.busy) return; H.busy = true;
     try {
-      await UI().fadeTo(true, 520); mirror(false); cabCam(null); unlie();
+      await UI().fadeTo(true, 520); mirror(false); cabCam(null); unlie(); dress(); root.__rad = 0;
       setBoxes(false); main.hidden = true; bagA.hidden = true; H.inside = false; root.__interior = 0; cab = null; root.__noOdm = H.prevNoOdm; if (S.flag && S.flag('titans_active')) root.__noTitan = false;
       const e = CFG.ext; const g = G(); const s = g.snap(e.x, e.z); g.teleport(s.x, s.z, e.yaw, .1); root.__st.wyaw = e.yaw;
       if (markers) markers.style.display = 'none';
@@ -113,17 +115,22 @@
     if (H.afterExit) { const f = H.afterExit; H.afterExit = null; try { await f(); } catch (e) { console.error(e); } }
   };
   H.spawnInside = async function () {                                       // new game: wake up next to the bed
-    await H.load(); H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; root.__ceilY = OY + 1.55; cab = null; cabCam(null); unlie();
+    await H.load(); H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; root.__ceilY = OY + 1.55; cab = null; cabCam(null); unlie(); root.__rad = .17;
     ensureMarkers(); put(-1.0, .62, Math.PI * .5);
   };
   H.door = async function (d) {
     if (d.out) return H.exit();
     if (H.busy) return; H.busy = true;
-    try { await UI().fadeTo(true, 380); cab = d.inside ? null : d.cab; put(d.to.x, d.to.z, d.to.yaw); cabCam(cab); await sleep(160); await UI().fadeTo(false, 450); } finally { H.busy = false; }
+    try { await UI().fadeTo(true, 380); cab = d.inside ? null : d.cab; put(d.to.x, d.to.z, d.to.yaw); cabCam(cab); root.__rad = cab ? .1 : .17; if (cab === 'shower') undress(); else dress(); await sleep(160); await UI().fadeTo(false, 450); } finally { H.busy = false; }
   };
 
   /* ---- activities ---- */
   const act = () => S.actors && S.actors.player;
+  /* the shower: the clothes come off at the door (the boxers stay) and go back on when he walks out */
+  let dressed = null;
+  function undress() { const a = act(), pl = S.state && S.state.player; if (!a || !pl || !pl.look || dressed || !S.teen || !S.teen.apply) return; if (!pl.look.outfit) return; dressed = { outfit: pl.look.outfit }; try { S.teen.apply(a, Object.assign({}, pl.look, { outfit: 0 }), pl.wear); } catch (e) { dressed = null; } }
+  function dress() { if (!dressed) return; dressed = null; const a = act(), pl = S.state && S.state.player; try { if (a && pl && pl.look) S.teen.apply(a, pl.look, pl.wear); } catch (e) { } }
+  H.undress = undress; H.dress = dress;
   async function passTime(label, hours, msg) {
     if (H.busy) return; H.busy = true;
     try {

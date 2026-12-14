@@ -1,21 +1,21 @@
 {
  "population": {
-  "roster": 132,
+  "roster": 176,
   "draw": {
-   "low": 58,
-   "mid": 72,
-   "high": 88
+   "low": 64,
+   "mid": 82,
+   "high": 98
   },
   "cap": {
-   "low": 14,
-   "mid": 22,
-   "high": 32
+   "low": 17,
+   "mid": 28,
+   "high": 38
   },
   "sim": {
    "near": 55,
    "mid": 110
   },
-  "nightFraction": 0.12,
+  "nightFraction": 0.2,
   "ws": 0.4333
  },
  "names": {

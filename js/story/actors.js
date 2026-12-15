@@ -99,7 +99,7 @@
   A.removeColossal = () => { if (A.colossal) { root.__actors.remove(A.colossal.id); A.colossal = null; } };
   A.talking = (id, on) => { const a = id === 'anchor' ? A.anchor : A.npcs[id]; if (a) a.talking = !!on; };
   A.faceTowards = (px, pz, range) => {                  // idle NPCs turn to look at a nearby player
-    for (const id in A.npcs) { const a = A.npcs[id]; a.lookAt = Math.hypot(a.x - px, a.z - pz) < (range || 9) ? [px, pz] : null; }
+    for (const id in A.npcs) { const a = A.npcs[id]; a.lookAt = !(a.speed > .2) && Math.hypot(a.x - px, a.z - pz) < (range || 9) ? [px, pz] : null; }   /* a person who is walking off does not turn back to stare at you */
     if (A.anchor) A.anchor.lookAt = Math.hypot(A.anchor.x - px, A.anchor.z - pz) < (range || 9) ? [px, pz] : null;
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = A;

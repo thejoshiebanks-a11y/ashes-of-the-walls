@@ -90,6 +90,12 @@
   });
 
   // ---- one-shots
+  A.punch = safe(function (power) {               // a fist into a leather bag: short low thump + a dull slap
+    const t = now(), p = Math.min(1.4, .45 + (power || 2) * .2), g = ctx.createGain(), o = osc('sine', 150, t, t + .22);
+    o.frequency.exponentialRampToValueAtTime(48, t + .16); env(g, t, .004, .16, .55 * p); o.connect(g); out(g, .08);
+    const n = noise(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = .8; env(ng, t, .002, .07, .3 * p);
+    n.connect(bp); bp.connect(ng); out(ng, .05); n.start(t); n.stop(t + .12);
+  });
   A.thud = safe(function (power) {                // distant Titan footstep: sub-bass + rumble
     const t = now(), p = power == null ? 1 : power, g = ctx.createGain(), o = osc('sine', 62, t, t + 1.6);
     o.frequency.exponentialRampToValueAtTime(26, t + 0.9); env(g, t, 0.012, 1.3, 0.95 * p); o.connect(g); out(g, 0.5);

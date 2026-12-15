@@ -172,7 +172,7 @@
     UI.dialogue.prep(l);                                             // name tab at once, old words gone
     const mine = ++lineSeq; let shown = false;
     if (l.act && l.npc && S.crowd && S.crowd.act) { try { S.crowd.act(l.npc, l.act); } catch (e) { } } else if (l.npc && S.crowd && S.crowd.act && l.speaker.id === 'narr') { try { S.crowd.act(l.npc, null); } catch (e) { } }
-    const speakFlag = on => { try { if (l.speaker.id === 'narr') return; if (l.npc && S.crowd && S.crowd.setTalk) S.crowd.setTalk(l.npc, on); else { ACT.talking(l.speaker.id, on); const sa = ACT.npcs[l.speaker.id]; if (sa) sa.speakOn = on; } } catch (e) { } };
+    const speakFlag = on => { try { if (l.speaker.id === 'narr') return; if (l.npc && S.crowd && S.crowd.setTalk) S.crowd.setTalk(l.npc, on); else { if (on && ACT.npcs[l.speaker.id]) lastStoryNpc = l.speaker.id; ACT.talking(l.speaker.id, on); const sa = ACT.npcs[l.speaker.id]; if (sa) sa.speakOn = on; } } catch (e) { } };
     const showNow = info => { if (shown || mine !== lineSeq || S.dialogue.cur == null) return; shown = true; UI.dialogue.show(l, info); speakFlag(true);
       const secs = (info && info.dur) || (String(l.text || '').length * .055 + .4); setTimeout(() => { if (mine === lineSeq) speakFlag(false); }, secs * 1000 + 1200); };         // safety net only; the real end of the voice (below) stops the gesture at once
     const endNow = () => { if (mine !== lineSeq) return; if (!shown) showNow(); speakFlag(false); };                    // the voice has finished: stop the talking gesture, stand and listen
@@ -189,8 +189,21 @@
   S.on('dialogue:choice', () => { AU.select(); allQuiet(); });
   S.on('rel:status', d => { if (mode === 'story') UI.toast(d.status === 'dating' ? 'You and ' + d.name + ' are together' : d.status === 'engaged' ? 'You and ' + d.name + ' are engaged' : 'You married ' + d.name); });
   S.on('rel:stage', d => { if (mode === 'story') UI.toast(d.stage === 1 ? d.name + ' knows you now' : d.name + ' is now your ' + d.label.toLowerCase()); autosaveSoon(); });
+  /* once a mission talk is over the person is free: they walk off on their own business (a few metres away, a short stop there) and later stroll back to where the story finds them */
+  let lastStoryNpc = null, strollTimer = 0;
+  function sendAway(id) {
+    const a = ACT.npcs && ACT.npcs[id], N = S.nav; if (!a || a.hidden || !N || !N.free) return;
+    const hx = a.x, hz = a.z, rnd = Math.random, base = rnd() * 6.283;
+    for (let t = 0; t < 14; t++) {
+      const ang = base + t * 2.4, d = 7 + rnd() * 7, x = hx + Math.sin(ang) * d, z = hz + Math.cos(ang) * d; let ok = N.free(x, z);
+      for (let k = 1; k < 12 && ok; k++) ok = N.free(hx + (x - hx) * k / 12, hz + (z - hz) * k / 12);
+      if (ok) { a.pi = 0; a.wait = 0; a.path = [[x, z, 9 + rnd() * 8], [hx, hz, 1e9]]; a.lookAt = null; return; }
+    }
+  }
+  S.sendAway = sendAway;
   S.on('dialogue:end', () => {
     if (S.voice) S.voice.stop();
+    if (lastStoryNpc) { const id = lastStoryNpc; lastStoryNpc = null; clearTimeout(strollTimer); strollTimer = setTimeout(() => { try { if (!S.dialogue.active()) sendAway(id); } catch (e) { } }, 1200); }
     const dyn = S.dialogue.cur && S.dialogue.cur.dyn;
     gazeOff(); UI.dialogue.close(); for (const id of [...Object.keys(ACT.npcs), 'anchor']) ACT.talking(id, false); if (resumeState === 'play') { cineOff(); UI.letterbox(false); doc.body.classList.remove('sv-letterbox'); } dShot = null; dActor = null; dlgNpc = null;
     if (S.crowd && S.crowd.endTalk && lastChatNpc) { S.crowd.endTalk(lastChatNpc); lastChatNpc = null; }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.66
+- Canon soldiers: Marco Bott and Mina Carolina are removed (their face textures could not be made clean: a broken chin patch on Marco, a washed face and tilted head on Mina), from the crowd, the pack, the mouth anchors and the credits. Nanaba, Eld Gin and Hannes stay.
+- Punching bag: it swings away and back again and each strike pushes it a different way (jab, hook, cross); the back-swing is limited so it never passes through the person. New short leather-bag punch sound (`audio.js` `A.punch`).
+- Story people (Oswin, Marta, Hannes) are free after a conversation: they walk off a few metres, stop for a while and stroll back to where the story finds them; they no longer turn to stare at you while walking.
+- Townswomen: two new rigged women (medieval witch, maid) join the farm girl and the princess, and the creator-body women now wear Gown, Hallowed coat, Wayfarer corset (witch look) or the farm outfit instead of nearly all farm outfit. The farm outfit is now NPC-only: it is gone from the female creator list (old saves that wear it keep it).
+- District: the roster is 200 people (was 132 in 0.9.64).
+- Credits: witch (BELAZ) and maid (VR Avatars) bodies added; Marco/Mina entries removed.
+
 ## 0.9.65
 - Creator: the female face-grid icon #2 (`assets/teen/ui/ff_1.webp`) is re-rendered from the real engine, so the eye is clean (no white plate, iris centred).
 - Canon characters: the talking mouth now sits on the real mouth for Hannes, Nanaba, Eld Gin, Marco Bott and Mina Carolina (`CANON_MOUTH` anchors in `js/game.js`, measured on each face). Hannes (and every story canon person) now stands with the same upright captured idle and talks with the same captured talking gestures as the townspeople (`js/story/teen.js`).

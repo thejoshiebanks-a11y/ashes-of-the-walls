@@ -24,7 +24,7 @@
   /* ---- places (room-local x,z; yaw = facing; r = reach) ---- */
   const SPOTS = {
     bed: { x: -1.0, z: .64, yaw: Math.PI, r: .75, label: 'Sleep' },
-    bag: { x: .64, z: 1.56, yaw: Math.PI / 2, r: .6, label: 'Hit the punching bag' },
+    bag: { x: .6, z: 1.56, yaw: Math.PI / 2, r: .6, label: 'Hit the punching bag' },
     mirror: { x: 1.34, z: -1.3, yaw: Math.PI, r: .6, label: 'Look in the mirror' },
     bath: { x: .2, z: -1.5, yaw: Math.PI, r: .5, label: 'Take a bath', in: 'shower' },
     toilet: { x: -1.3, z: -1.2, yaw: Math.PI, r: .5, label: 'Use the toilet', in: 'toilet' }
@@ -76,13 +76,13 @@
   H.bag = bag;
   H.bagHit = function (dx, dz, power) {
     const l = Math.hypot(dx, dz) || 1; bag.dx = dx / l; bag.dz = dz / l; bag.w += (power || 2.2); if (bag.w > 5) bag.w = 5;
-    try { root.AU && root.AU.hit && root.AU.hit(); } catch (e) { }
+    try { root.STORY.audio.punch(power); } catch (e) { }
   };
   function bagStep(dt) {                                                    // damped pendulum, L ~ 0.95 m
     if (!bagA || bagA.hidden) return;
     bag.w += (-9.8 / .95 * Math.sin(bag.th) - .55 * bag.w) * dt; bag.th += bag.w * dt;
     if (Math.abs(bag.th) < 1e-4 && Math.abs(bag.w) < 1e-3) { bag.th = 0; bag.w = 0 }
-    if (bag.th < -.07) { bag.th = -.07; if (bag.w < 0) bag.w = -bag.w * .25 }                    // it never swings back through the person who hit it: a short rebound, then it settles
+    if (bag.th < -.15) { bag.th = -.15; if (bag.w < 0) bag.w = -bag.w * .55 }                    // it swings away and back, but the back-swing stops short of the person who hit it
     const a = Math.max(-.7, Math.min(.7, bag.th)); setMat(bagA, -a * bag.dz, a * bag.dx);
   }
 
@@ -168,6 +168,7 @@
   const COMBO = [
     { clip: 'N:box_combo', hits: [8, 17, 24, 29, 36, 45] },
     { clip: 'N:box_combo2', hits: [5, 14, 21, 26, 33, 42] }];
+  const SIDE = [.35, -.4, .5, -.55, .25, 0];                                 // jab / hook / cross: each strike pushes the bag a different way
   H.punch = function () {
     const a = act(); if (!a || H.busy || bag.pend) return; const p = SPOTS.bag; put(p.x, p.z, p.yaw); H.punches = (H.punches || 0) + 1;
     const AN = root.__AN, set = COMBO[H.punches % 2], ok = AN && AN.meta.clips[set.clip];
@@ -181,7 +182,7 @@
         if (act() === a) { a.forceClip = null; a.clipT = null; a.clipBlend = 0; a.fade = .25 } return;
       }
       a.clipT = t;
-      while (k < hit.length && t >= hit[k]) { H.bagHit(1, (k % 2 ? -.12 : .12), k === hit.length - 1 ? 3.2 : 2.1); k++; }
+      while (k < hit.length && t >= hit[k]) { H.bagHit(1, SIDE[k % SIDE.length], k === hit.length - 1 ? 3.4 : (k % 2 ? 2.3 : 1.9)); k++; }
     }, 16);
   };
   /* the two cabins are narrower than the orbit camera's reach, so inside them the camera is a fixed lens set just inside the door wall, looking over the character's shoulder at the cabin: it can never end up in the wall or in his body */

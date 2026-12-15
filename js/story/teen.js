@@ -32,7 +32,7 @@
     { id: 'Dragon', name: 'Dragon-guard vest', locked: false, dye: true, legs: true, g: 'm' },
     { id: 'Gown', name: 'Noble gown', locked: false, dye: true, g: 'f' },
     { id: 'Adventurer', name: 'Wayfarer corset', locked: true, flag: 'scout_unlocked', note: 'Unlocks during missions', dye: false, g: 'f' },
-    { id: 'CowGirl', name: 'Cow girl farm outfit', locked: false, dye: true, g: 'f' },
+    { id: 'CowGirl', name: 'Cow girl farm outfit', locked: false, dye: true, g: 'f', npc: true },
     { id: 'FScout', name: 'Scout Regiment', locked: true, flag: 'scout_unlocked', note: 'Unlocks during missions', g: 'f' },
     { id: 'Tunic', name: 'Hallowed coat', locked: false, dye: true, g: 'f' }];
   T.GEARLOCK = { flag: 'odm_unlocked', note: 'Unlocks after you finish training' };
@@ -48,7 +48,7 @@
     { id: 'FI0', name: 'Feathered bob', f: 'FI0', k: 'FI0Back', g: 'f' }, { id: 'FJ0', name: 'Long silken locks', f: 'FJ0', k: 'FJ0Back', g: 'f' }];
   T.baseOf = L => T.BASES[(L && L.base) | 0] || T.BASES[0];
   T.hairsFor = b => { const f = (T.BASES[b | 0] || T.BASES[0]).g === 'f'; return T.HAIR.map((h, i) => ({ h, i })).filter(x => x.h.bald || (x.h.g === 'f') === f); };
-  T.outfitsFor = b => { const g = (T.BASES[b | 0] || T.BASES[0]).g || 'm'; return T.OUTFITS.map((o, i) => ({ o, i })).filter(x => !x.o.g || x.o.g === g); };
+  T.outfitsFor = (b, all) => { const g = (T.BASES[b | 0] || T.BASES[0]).g || 'm'; return T.OUTFITS.map((o, i) => ({ o, i })).filter(x => (!x.o.g || x.o.g === g) && (all || !x.o.npc)); };   // `npc` outfits (the farm outfit) are worn by townspeople only, the creator never lists them
   T.baseHair = b => Math.max(0, T.HAIR.findIndex(h => h.f === (T.BASES[b | 0] || T.BASES[0]).hair));
   T.FACES = ['Calm', 'Fierce', 'Gentle', 'Bright', 'Sly', 'Soft', 'Ember'].map((n, i) => ({ id: 'Face' + i, name: n }));
   T.facesFor = b => (T.BASES[b | 0] || T.BASES[0]).g === 'f' ? T.FACES.map((f, i) => ({ id: f.id, name: ['Soft', 'Bright', 'Calm', 'Sharp', 'Gentle', 'Jade', 'Ember'][i], i })) : T.FACES.slice(0, 6).map((f, i) => ({ id: f.id, name: f.name, i }));
@@ -89,7 +89,7 @@
     if (!T.FACES[k.face]) k.face = 0; if (!T.HAIR[k.hair]) k.hair = 0; if (!T.OUTFITS[k.outfit]) k.outfit = 0; if (!T.BOXCOL[k.under]) k.under = 0; if (k.eyes >= T.eyesFor(k.base).length || k.eyes < 0 || k.eyes !== (k.eyes | 0)) k.eyes = 0;
     { const g = (T.BASES[k.base].g) || 'm'; if (k.face >= T.facesFor(k.base).length) k.face = 0;
       if (!T.hairsFor(k.base).some(x => x.i === k.hair)) k.hair = T.baseHair(k.base);
-      if (!T.outfitsFor(k.base).some(x => x.i === k.outfit)) k.outfit = 0; }
+      if (!T.outfitsFor(k.base, true).some(x => x.i === k.outfit)) k.outfit = 0; }
     return k; };
 
   /* ---------- loading (each base is its own pack in assets/<key>/, fetched on demand) ---------- */

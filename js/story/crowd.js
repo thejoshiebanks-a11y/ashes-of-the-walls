@@ -17,7 +17,7 @@
 
   /* ================= pure: roster, schedule, state machine (unit-tested) ================= */
   /* the canon soldiers of the Eldian cast that walk the district as named people (models from the Atreyugam3r10 / AoTWA collections) */
-  C.CANON = [{ key: 'npc_nanaba', name: 'Nanaba', g: 'f', h: 1.75, pers: 'stern' }, { key: 'npc_eld', name: 'Eld Gin', g: 'm', h: 1.82, pers: 'gruff' }, { key: 'npc_marco', name: 'Marco Bott', g: 'm', h: 1.78, pers: 'kind' }, { key: 'npc_mina', name: 'Mina Carolina', g: 'f', h: 1.62, pers: 'kind' }];
+  C.CANON = [{ key: 'npc_nanaba', name: 'Nanaba', g: 'f', h: 1.75, pers: 'stern' }, { key: 'npc_eld', name: 'Eld Gin', g: 'm', h: 1.82, pers: 'gruff' }];
   C.makeRoster = function (d, si, seed) {
     const r = mul(seed || 1), P = d.population, pick = a => a[Math.floor(r() * a.length)], out = [];
     const sp = si.spawn || [0, 0], order = si.homes.map((h, i) => i).sort((a, b) => Math.hypot(si.homes[a].x - sp[0], si.homes[a].z - sp[1]) - Math.hypot(si.homes[b].x - sp[0], si.homes[b].z - sp[1])).slice(0, 170);
@@ -369,17 +369,17 @@
    * 'donor'   five-ish converted character models from the collected NPC packs (farmer, tunic man, monk, old man): they keep their own painted clothes
    * 'creator' the creator's own boy / girl packs dressed from its catalogue (6 faces or 5 faces x hairs x colours x medieval outfits), so children and young adults look like the anime cast
    * Everything is picked from the person's seeded look number, so a person is the same person on every visit. A body that is not loaded falls back to a fuse body. */
-  const DONOR = { npc_farmer: { g: 'm', ages: ['adult'] }, npc_tunic: { g: 'm', ages: ['adult'] }, npc_monk: { g: 'm', ages: ['adult', 'elder'] }, npc_cowgirl: { g: 'f', ages: ['adult'] }, npc_princess: { g: 'f', ages: ['adult'] }, npc_nanaba: { g: 'f', ages: ['adult'] }, npc_eld: { g: 'm', ages: ['adult'] }, npc_marco: { g: 'm', ages: ['adult'] }, npc_mina: { g: 'f', ages: ['adult'] } };
+  const DONOR = { npc_farmer: { g: 'm', ages: ['adult'] }, npc_tunic: { g: 'm', ages: ['adult'] }, npc_monk: { g: 'm', ages: ['adult', 'elder'] }, npc_cowgirl: { g: 'f', ages: ['adult'] }, npc_princess: { g: 'f', ages: ['adult'] }, npc_witch: { g: 'f', ages: ['adult'] }, npc_maid: { g: 'f', ages: ['adult'] }, npc_nanaba: { g: 'f', ages: ['adult'] }, npc_eld: { g: 'm', ages: ['adult'] } };
   const hashU = (v, k) => (Math.imul((v ^ k) >>> 0, 2654435761) >>> 0) / 4294967296;
   /* the three donor characters (the farmer, the man in the green tunic, the monk) keep their own painted clothes and cannot be recoloured, so each exists at most three times in the district and every repeat gets a different colour, height and build (DTINT/DVAR); everybody else wears a creator
      face/hair/outfit/colour combination, and no two people share the same combination (C.dedupe) */
-  const DLIM = { npc_farmer: 3, npc_tunic: 3, npc_monk: 3, npc_cowgirl: 3, npc_princess: 3 };
+  const DLIM = { npc_farmer: 3, npc_tunic: 3, npc_monk: 3, npc_cowgirl: 3, npc_princess: 3, npc_witch: 3, npc_maid: 3 };
   /* every repeat of a donor gets its own variant: a different cloth colour (multiply tint), height, build and head size, so two farmers never look alike */
   const DTINT = [[1, 1, 1], [.72, .8, 1.02], [1.05, .78, .7], [.78, .98, .76], [1.02, .92, .66], [.86, .74, .98], [.66, .66, .72], [1.04, .84, .84]];
   const DVAR = [{ s: 1, w: 1, h: 1 }, { s: 1.06, w: .94, h: .97 }, { s: .94, w: 1.1, h: 1.04 }, { s: 1.03, w: 1.16, h: 1 }, { s: .97, w: .9, h: 1.05 }];
   function donorKey(n) {
     if (n.canon) return n.canon;
-    if (n.g === 'f' && n.age === 'adult' && n.occ !== 'guard') { const f = hashU(n.look, 0x9e37), f2 = hashU(n.look, 0x85eb); if (f < .4) return null; const field = n.occ === 'farmer' || n.occ === 'labourer'; return field ? (f2 < .8 ? 'npc_cowgirl' : 'npc_princess') : (f2 < .5 ? 'npc_cowgirl' : 'npc_princess'); }   // the two rigged farm/dress women from the second girls pack; the rest keep the creator bodies
+    if (n.g === 'f' && n.age === 'adult' && n.occ !== 'guard') { const f = hashU(n.look, 0x9e37), f2 = hashU(n.look, 0x85eb); if (f < .4) return null; const field = n.occ === 'farmer' || n.occ === 'labourer'; return field ? (f2 < .55 ? 'npc_cowgirl' : f2 < .75 ? 'npc_princess' : f2 < .87 ? 'npc_maid' : 'npc_witch') : (f2 < .22 ? 'npc_cowgirl' : f2 < .45 ? 'npc_princess' : f2 < .7 ? 'npc_maid' : 'npc_witch'); }   // the two rigged farm/dress women from the second girls pack; the rest keep the creator bodies
     if (n.occ === 'guard' || n.age === 'child' || n.g === 'f') return null; const u = hashU(n.look, 0x9e37), u2 = hashU(n.look, 0x85eb);
     if (n.age === 'elder') return u < .3 ? 'npc_monk' : null; if (u < .5) return null;
     const field = n.occ === 'farmer' || n.occ === 'labourer'; return field ? (u2 < .65 ? 'npc_farmer' : 'npc_tunic') : (u2 < .45 ? 'npc_tunic' : u2 < .8 ? 'npc_farmer' : 'npc_monk');
@@ -402,7 +402,7 @@
     const base = f ? 6 + ((rr() * 5) | 0) : 0, elder = n.age === 'elder', kid = n.age === 'child', faces = T.facesFor(base), oid = id => T.OUTFITS.findIndex(o => o.id === id);
     let hairs = T.hairsFor(base).filter(x => !x.h.bald || (elder && !f && rr() < .35)); if (kid && !f) hairs = hairs.filter(x => !x.h.bald);
     const rich = n.occ === 'merchant' || n.occ === 'shopkeeper', guard = n.occ === 'guard';
-    const outfit = guard ? oid('Ranger') : f ? oid(kid || !rich ? (rr() < .72 ? 'CowGirl' : 'Gown') : (rr() < .8 ? 'Gown' : 'CowGirl')) : oid(!kid && rr() < .3 ? 'Dragon' : 'Peasant');
+    const outfit = guard ? oid('Ranger') : f ? oid(kid ? pk(['CowGirl', 'Gown', 'Tunic'], [3, 2.2, 1.6]) : pk(!rich ? ['CowGirl', 'Gown', 'Tunic', 'Adventurer'] : ['Gown', 'Tunic', 'Adventurer', 'CowGirl'], !rich ? [3, 2.2, 1.6, 1.4] : [3, 2.2, 1.6, .8])) : oid(!kid && rr() < .3 ? 'Dragon' : 'Peasant');
     const hairCol = elder ? pk([8, 7, 8, 1, 3], [5, 3, 5, 1, 1]) : pk([0, 1, 2, 3, 4, 5, 6, 7, 9, 10], [5, 4, 4, 3, 2, 1.2, 1.4, .6, .4, .4]);
     return Object.assign({}, T.DEF, { v: 4, base, face: pk(faces).i, hair: pk(hairs).i, hairCol, eyes: pk([0, 1, 2, 3, 4, 5], [5, 4, 2, 1, 1, 1]), skin: pk([0, 1, 2, 3, 4], [4, 4, 2, 1, .6]), outfit, under: 0, gear: 0, cloak: 0, showCrest: 0,
       top: guard ? 0 : pk([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), pants: guard ? 0 : pk([0, 2, 3, 9, 5, 4], [2, 2, 2, 1, 1, 1]), boots: guard ? 0 : pk([0, 2, 3], [1, 2, 2]), accent: guard ? 0 : pk([0, 1, 2, 7, 10]), shade: rr(), height: rr(), build: elder ? rr() * .5 : kid ? rr() * .5 : rr(), head: rr(), bodyType: 1 });

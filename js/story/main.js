@@ -232,14 +232,15 @@
   const pointById = id => S.world.points().find(p => p.id === id);
   const nameOf = p => p.label || (p.char === 'anchor' ? S.speaker('anchor').name : (S.data.characters[p.char] || {}).name || p.id);
   async function ensureModels(keys) { try { await ACT.ensure(keys); } catch (e) { console.warn('[story] models unavailable, using markers only', e); } }
+  const CAST = ['oswin', 'marta', 'hannes', 'nanaba', 'eld'];                  // the story people who stand at their points while the story needs them
   async function spawnCast() {
     const pl = S.state.player; ACT.clearAll(); root.__hudPortrait = pl && pl.body === 'teen' && pl.look ? (pl.portrait || 'assets/teen/ui/base_' + ((pl.look.base | 0) % 11) + '.webp') : null;   // the HUD face is a snapshot of the character the player made (old saves fall back to the base thumbnail)
-    const need = new Set(); if (pl && pl.body === 'teen') { need.add('teen'); S.teen.want = [S.teen.keyFor(pl.look)]; } else if (pl && pl.body) need.add(pl.body);   /* an old save's own legacy body still loads, nobody else uses it */ await ensureModels([...need]); try { await S.teen.load(['boy', 'girl']); } catch (e) { console.warn('[story] anime bodies unavailable', e); } await ensureModels(['npc_hannes']);
+    const need = new Set(); if (pl && pl.body === 'teen') { need.add('teen'); S.teen.want = [S.teen.keyFor(pl.look)]; } else if (pl && pl.body) need.add(pl.body);   /* an old save's own legacy body still loads, nobody else uses it */ await ensureModels([...need]); try { await S.teen.load(['boy', 'girl']); } catch (e) { console.warn('[story] anime bodies unavailable', e); } await ensureModels(['npc_hannes', 'npc_eld', 'npc_nanaba']);
     tryA(() => {
       const me = G.pos(); ACT.spawnPlayer(pl, me.x, me.z, root.__st.wyaw, true);
       const at = id => { const q = S.world.pos(pointById(id)); return q; }, face = (q, ref) => yawTo(q.x, q.z, ref.x, ref.z);
       const ah = at('anchor_home'); ACT.spawnAnchor(pl, ah.x, ah.z, face(ah, me));
-      for (const id of ['oswin', 'marta', 'hannes']) { const q = at(id); ACT.spawnNpc(id, q.x, q.z, face(q, me)); }
+      for (const id of CAST) { const q = at(id); ACT.spawnNpc(id, q.x, q.z, face(q, me)); }
     });
     syncActors();
     if (S.boats && S.boats.start) S.boats.start();                       // the people on the canal boats (js/story/boats.js)
@@ -252,7 +253,7 @@
     /* story people stand at their spot ONLY while the story needs them (the point's `show` rule); once you are done with them they are simply gone from it,
        and one who is still in view stays until you have walked away, so nobody ever vanishes in front of you or mid-conversation */
     const me = G.pos(), talking = S.dialogue && S.dialogue.active();
-    for (const id of ['oswin', 'marta', 'hannes']) {
+    for (const id of CAST) {
       const a = ACT.npcs && ACT.npcs[id], p = pointById(id); if (!a || !p) continue;
       const want = !!S.world.convFor(p), q = S.world.pos(p), far = Math.hypot(me.x - q.x, me.z - q.z) > 14;
       if (want) a.hidden = false; else if (!talking && far) a.hidden = true;
@@ -299,8 +300,10 @@
     const hz = S.house && S.house.inside ? S.house.tick(me, dt) : null;           // the player's house: bed, chair, bag, mirror, bath, doors (js/story/house.js)
     if (S.house && S.house.inside) { UI.setTalk(hz ? hz.label : null, hz ? hz.run : null); UI._near = null; UI.syncMarkers([]); return; }
     const ho = S.house && !S.house.inside ? S.house.outTick(me) : null;       // outside: 'Enter your house' at your front door
+    const hz2 = S.horse && S.horse.ready() && (S.horse.mounted() || !ho) ? S.horse.prompt(me) : null;       // horses: mount, dismount, feed, brush (js/story/horse.js)
     const fm = !ho && S.farm ? S.farm.tick(me) : null;                          // the farmland: harvest a ripe bed, buy vegetables at the stall (js/story/farm.js)
-    UI.setTalk(near ? 'Talk to ' + nameOf(near.p) : ho ? ho.label : fm ? fm.label : cn ? cn.label : null, near ? () => startTalk(near) : ho ? ho.run : fm ? fm.run : cn ? cn.run : null); UI._near = near;
+    const mh = S.horse && S.horse.mounted && S.horse.mounted(); if (mh) { UI.setTalk(hz2 ? hz2.label : null, hz2 ? hz2.run : null); UI._near = null; UI.syncMarkers([]); return; }
+    UI.setTalk(near ? 'Talk to ' + nameOf(near.p) : hz2 ? hz2.label : ho ? ho.label : fm ? fm.label : cn ? cn.label : null, near ? () => startTalk(near) : hz2 ? hz2.run : ho ? ho.run : fm ? fm.run : cn ? cn.run : null); UI._near = near;
     const W = innerWidth, Hh = innerHeight, marks = S.quests.markers(), list = [];
     for (const a of S.world.active()) {
       const p = a.p, q = S.world.pos(p), d = Math.hypot(q.x - me.x, q.z - me.z), obj = marks[p.id];
@@ -451,6 +454,7 @@
     resolvePoints();
     if (S.house) { S.house.configure(S.data.world); S.house.load().catch(e => console.error('[house]', e)); }
     if (S.farm) { S.farm.configure(S.data.world); S.farm.load().catch(e => console.error('[farm]', e)); }
+    if (S.horse) { S.horse.clear(); S.horse.spawn().catch(e => console.error('[horse]', e)); }
     const w = S.data.world, st = S.state.pos; let x, z, yaw;
     if (isNew || !st) { const s = G.snap(w.start.x, w.start.z), a = S.world.resolved.anchor_home || { x: s.x + 5, z: s.z + 5 }; x = s.x; z = s.z; yaw = yawTo(x, z, a.x, a.z); S.state.clock.hour = w.start.hour; }
     else { x = st.x; z = st.z; yaw = st.yaw; }

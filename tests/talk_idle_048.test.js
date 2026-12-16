@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), R = path.join(__dirname, '..'); let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok', m); }, src = f => fs.readFileSync(path.join(R, f), 'utf8');
 const npcs = JSON.parse(src('data/story/npcs.json'));
-ok(Object.entries(npcs).every(([k, n]) => (n.kind !== 'fuse' && !/fuse/.test(n.model)) || (k === 'hannes' && n.model === 'npc_hannes' && n.fallback === 'creator')), 'no story NPC uses a realistic fuse body (only canon Hannes, with an anime-body fallback)');
+ok(Object.entries(npcs).every(([k, n]) => (n.kind !== 'fuse' && !/fuse/.test(n.model)) || (['hannes', 'eld', 'nanaba'].includes(k) && n.model === 'npc_' + k && n.fallback === 'creator')), 'no story NPC uses a realistic fuse body (only the canon soldiers Hannes, Eld and Nanaba, each with an anime-body fallback)');
 ok(Object.entries(npcs).filter(([k, n]) => n.kind === 'creator').length >= 2 && ['marta', 'oswin'].every(k => npcs[k].kind === 'creator' && npcs[k].g && npcs[k].seed) && npcs.hannes.fallback === 'creator' && npcs.hannes.g && npcs.hannes.seed, 'marta and oswin are anime creator bodies; hannes is the canon model with an anime fallback');
 const act = src('js/story/actors.js'); ok(!/key = an\.gender === 'm' \? 'fuse_man'/.test(act) && /A\.creatorBody/.test(act) && /id: 'anchor'/.test(act), 'the family anchor is an anime body too');
 const crowd = src('js/story/crowd.js'); ok(!/key: n\.g === 'f' \? 'fuse_woman'/.test(crowd) && /return cre\(ck\) \? \{ key: ck, kind: 'creator' \} : null/.test(crowd), 'the crowd never falls back to a fuse body');

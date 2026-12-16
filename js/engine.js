@@ -27,7 +27,7 @@ function frustumPlanes(m){const p=[];const r=i=>[m[i],m[4+i],m[8+i],m[12+i]];con
 function boxVisible(pl,b){for(const q of pl){const x=q[0]>0?b[3]:b[0],y=q[1]>0?b[4]:b[1],z=q[2]>0?b[5]:b[2];if(q[0]*x+q[1]*y+q[2]*z+q[3]<0)return false}return true}
 
 const SKY_GLSL=`
-uniform vec4 u_for[24];uniform vec3 u_skyH;uniform vec3 u_skyZ;uniform vec3 u_cl0;uniform vec3 u_cl1;uniform vec3 u_sunC;uniform vec3 u_ambS;uniform vec3 u_ambG;uniform vec3 u_fogC;uniform vec3 u_halo;
+uniform vec4 u_for[24];uniform vec3 u_skyH;uniform vec3 u_skyZ;uniform vec3 u_cl0;uniform vec3 u_cl1;uniform vec3 u_sunC;uniform vec3 u_ambS;uniform vec3 u_ambG;uniform vec3 u_fogC;uniform float u_cov;uniform vec3 u_halo;
 float hash12(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash12(i),hash12(i+vec2(1,0)),f.x),mix(hash12(i+vec2(0,1)),hash12(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vnoise(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return s;}
@@ -54,7 +54,7 @@ vec3 skyColor(vec3 d,vec3 sun,float t){
       vec2 p=d.xz/(d.y+h0)*sc+vec2(t*(L==0?.003:.006),t*.0015)+vec2(L==0?3.1:0.);
       vec2 w=vec2(fbm(p*.7+7.3),fbm(p*.7+1.9))-.5;p+=w*.9;                // domain warp: billows instead of blobs
       float n=fbm(p*1.25);
-      float cover=L==0?.50:.47-low*.04;
+      float cover=(L==0?.50:.47-low*.04)-u_cov*.44;
       float cl=smoothstep(cover,cover+.20,n);
       float n2=fbm((p+sdir*.16)*1.25);                                    // same field nudged toward the sun: difference = lit side
       float lit=clamp((n-n2)*7.+.5,0.,1.);
@@ -387,7 +387,7 @@ class Engine{
     for(const c of list){this.setInstPtr(c.o);gl.drawElementsInstanced(gl.TRIANGLES,gg.in,gl.UNSIGNED_INT,gg.i*4,c.n);tris+=gg.in/3*c.n;this.calls++}}}
   return tris}
  setPreset(name){const P=PRESETS[name]||PRESETS.day;this.light=P;this.sunDir=V3.norm(P.sun);this.preset=name}
- setLight(u){const L=this.light,gl=this.gl;const f=(k,v)=>{if(u[k])gl.uniform3fv(u[k],v)};
+ setLight(u){const L=this.light,gl=this.gl;if(u.u_cov)gl.uniform1f(u.u_cov,this.cov||0);const f=(k,v)=>{if(u[k])gl.uniform3fv(u[k],v)};
   f('u_skyH',L.skyH);f('u_skyZ',L.skyZ);f('u_cl0',L.cl0);f('u_cl1',L.cl1);f('u_sunC',L.sunC);f('u_ambS',L.ambS);f('u_ambG',L.ambG);f('u_fogC',L.fogC);f('u_halo',L.halo);const uf=u['u_for[0]']||u.u_for;if(uf&&this.J&&this.J.forests){const a=new Float32Array(96);this.J.forests.slice(0,24).forEach((q,i)=>{a[i*4]=q[0];a[i*4+1]=q[1];a[i*4+2]=q[2]});gl.uniform4fv(uf,a)}}
  /* bridge spans along the canal path [from, to, clear height above the water] (measured from the bridge mesh; the 9 m one at 782 is a high footbridge boats never touch) */
  updateBoats(){const J=this.J,gl=this.gl;if(!J.boats||!J.canalPath)return;const cp=J.canalPath,pts=cp.pts,cum=cp.cum,L=cum[cum.length-1],t=this.time;
@@ -440,7 +440,7 @@ class Engine{
   {const P=this.progs.sky;gl.useProgram(P.p);gl.depthMask(false);gl.uniformMatrix4fv(P.u.u_ivp,false,M4.inv(vp));gl.uniform3fv(P.u.u_cam,cam.pos);gl.uniform3fv(P.u.u_sun,this.sunDir);gl.uniform1f(P.u.u_time,this.time);this.setLight(P.u);
    gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindVertexArray(this.vao);gl.depthMask(true)}
   const bindCommon=(P)=>{const u=P.u;gl.useProgram(P.p);gl.uniformMatrix4fv(u.u_vp,false,vp);gl.uniformMatrix4fv(u.u_sh0,false,this.cascades===1?this.sm[1].m:this.sm[0].m);gl.uniformMatrix4fv(u.u_sh1,false,this.sm[1].m);
-   gl.uniform3fv(u.u_cam,cam.pos);gl.uniform3fv(u.u_sun,this.sunDir);gl.uniform1f(u.u_time,this.time);gl.uniform1f(u.u_fogK,this.fogK+(this.uwFog||0));gl.uniform1f(u.u_shadow,this.shadowOn?1:0);if(u.u_over)gl.uniform1f(u.u_over,this.over||0);if(u.u_grade)gl.uniform1f(u.u_grade,this.grade===undefined?1:this.grade);this.setLight(u);
+   gl.uniform3fv(u.u_cam,cam.pos);gl.uniform3fv(u.u_sun,this.sunDir);gl.uniform1f(u.u_time,this.time);gl.uniform1f(u.u_fogK,this.fogK+(this.uwFog||0)+(this.wxFog||0));gl.uniform1f(u.u_shadow,this.shadowOn?1:0);if(u.u_over)gl.uniform1f(u.u_over,this.over||0);if(u.u_grade)gl.uniform1f(u.u_grade,this.grade===undefined?1:this.grade);this.setLight(u);
    gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,(this.cascades===1?this.sm[1]:this.sm[0]).t);gl.uniform1i(u.u_sm0,4);
    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,this.sm[1].t);gl.uniform1i(u.u_sm1,5);return u};
   {const P=this.progs.main,u=bindCommon(P);

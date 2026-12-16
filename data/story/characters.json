@@ -16,5 +16,17 @@
   "faction": "civilian",
   "tier": 3,
   "mono": "O"
+ },
+ "nanaba": {
+  "name": "Nanaba",
+  "faction": "survey",
+  "tier": 2,
+  "mono": "N"
+ },
+ "eld": {
+  "name": "Eld",
+  "faction": "survey",
+  "tier": 2,
+  "mono": "E"
  }
 }

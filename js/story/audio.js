@@ -395,5 +395,57 @@
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.9, t + 0.35); g.gain.setValueAtTime(0.9, t + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); out(g, 0.5);
   });
   A.gust = safe(function (dur) { dur = dur || 2; const t = now(), n = noise(true), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = 'bandpass'; bp.Q.value = 0.9; bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(1600, t + dur * 0.5); bp.frequency.exponentialRampToValueAtTime(400, t + dur); sweepEnv(g, t, dur * 0.4, 0.1, dur * 0.5, 0.35); n.connect(bp); bp.connect(g); out(g, 0.3); n.start(t); n.stop(t + dur + 0.1); });
+
+  /* ---- v0.9.67: survival, weather and horse sounds (all synthesised) ---- */
+  A.hurt = safe(function (power) {                // a body blow / hard landing: dull thump + grunt of breath
+    const p = Math.min(1.5, .5 + (power || 1) * .5), t = now(), g = ctx.createGain(), o = osc('sine', 110, t, t + .25);
+    o.frequency.exponentialRampToValueAtTime(45, t + .22); env(g, t, .003, .2, .8 * p); o.connect(g); out(g, .1); 
+    const n = noise(), lp = ctx.createBiquadFilter(), ng = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1100; env(ng, t, .002, .12, .45 * p); n.connect(lp); lp.connect(ng); out(ng, .1); n.start(t); n.stop(t + .2);
+  });
+  A.gasp = safe(function (amt) {                  // a breath: filtered noise swelling in
+    const t = now(), d = .35 + (amt || .5) * .3, n = noise(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(900, t); bp.frequency.linearRampToValueAtTime(1700, t + d); bp.Q.value = .7;
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.22 + (amt || .5) * .2, t + d * .5); g.gain.exponentialRampToValueAtTime(.0001, t + d); n.connect(bp); bp.connect(g); out(g, .12); n.start(t); n.stop(t + d + .05);
+  });
+  A.splash = safe(function (power) {              // body into water: wet burst, falling bandpass
+    const p = Math.min(1.3, .4 + (power || 1) * .25), t = now(), n = noise(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = 'bandpass'; bp.Q.value = .8; bp.frequency.setValueAtTime(2600, t); bp.frequency.exponentialRampToValueAtTime(380, t + .5);
+    env(g, t, .01, .5, .55 * p); n.connect(bp); bp.connect(g); out(g, .3); n.start(t); n.stop(t + .6);
+  });
+  A.bubbles = safe(function () {                  // a few rising pops under the surface
+    const t = now(); for (let i = 0; i < 4; i++) { const d = i * .09 + Math.random() * .05, f = 380 + Math.random() * 500, g = ctx.createGain(), o = osc('sine', f, t + d, t + d + .1); o.frequency.exponentialRampToValueAtTime(f * 1.9, t + d + .08); env(g, t + d, .004, .08, .16); o.connect(g); out(g, .1); }
+  });
+  A.drown = safe(function () {                    // choking, muffled: low-passed noise burst with a gargle
+    const t = now(), n = noise(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 520; l.frequency.value = 18; lg.gain.value = .25; l.connect(lg); lg.connect(g.gain); l.start(t); l.stop(t + .6);
+    env(g, t, .02, .55, .4); n.connect(lp); lp.connect(g); out(g, .1); n.start(t); n.stop(t + .6);
+  });
+  let rainN = null;
+  A.rain = safe(function (level, muffle) {        // continuous rain bed (level 0 = off); muffle 0..1 for indoors / underwater
+    if (!rainN) {
+      const n = noise(true), hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 700; lp.type = 'lowpass'; lp.frequency.value = 9000; g.gain.value = .0001;
+      n.connect(hp); hp.connect(lp); lp.connect(g); g.connect(sfxBus); n.start(); rainN = { g, lp };
+    }
+    const t = now(); rainN.g.gain.cancelScheduledValues(t); rainN.g.gain.linearRampToValueAtTime(Math.max(.0001, level * .55 * (1 - (muffle || 0) * .8)), t + 1.2); rainN.lp.frequency.linearRampToValueAtTime(9000 - (muffle || 0) * 7600, t + 1.2);
+  });
+  A.thunder = safe(function (dist) {              // rolling thunder after the flash; dist 0..1 (far = softer, lower)
+    const d = Math.max(0, Math.min(1, dist == null ? .5 : dist)), t = now() + d * 1.6, n = noise(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(420 - d * 200, t); lp.frequency.exponentialRampToValueAtTime(70, t + 3);
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(1.1 - d * .5, t + .25); g.gain.setValueAtTime(.8 - d * .35, t + .7); g.gain.exponentialRampToValueAtTime(.0001, t + 3.4); n.connect(lp); lp.connect(g); out(g, .6); n.start(t); n.stop(t + 3.5);
+  });
+  A.hoof = safe(function (pow, pitch) {           // one hoof on packed earth / cobble: tock + clack
+    const t = now(), p = Math.min(1.2, .35 + (pow || .5) * .6), f = 150 * (pitch || 1), g = ctx.createGain(), o = osc('triangle', f, t, t + .09); o.frequency.exponentialRampToValueAtTime(f * .55, t + .08);
+    env(g, t, .002, .08, .5 * p); o.connect(g); out(g, .1);
+    const n = noise(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = 2300 * (pitch || 1); bp.Q.value = 2; env(ng, t, .001, .035, .28 * p); n.connect(bp); bp.connect(ng); out(ng, .08); n.start(t); n.stop(t + .06);
+  });
+  A.snort = safe(function () {                    // a horse blowing through its nostrils
+    const t = now(), n = noise(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(700, t); bp.frequency.linearRampToValueAtTime(2200, t + .35); bp.Q.value = 1.1;
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.5, t + .06); g.gain.exponentialRampToValueAtTime(.0001, t + .45); n.connect(bp); bp.connect(g); out(g, .2); n.start(t); n.stop(t + .5);
+  });
+  A.neigh = safe(function () {                    // a whinny: wavering sawtooth through a vowel band, falling pitch
+    const t = now(), d = 1.15, mix = ctx.createGain(), g = ctx.createGain(), o = osc('sawtooth', 640, t, t + d), o2 = osc('square', 645, t, t + d), bp = ctx.createBiquadFilter(), l = ctx.createOscillator(), lg = ctx.createGain();
+    o.frequency.setValueAtTime(520, t); o.frequency.linearRampToValueAtTime(980, t + .22); o.frequency.exponentialRampToValueAtTime(330, t + d); o2.frequency.setValueAtTime(525, t); o2.frequency.linearRampToValueAtTime(990, t + .22); o2.frequency.exponentialRampToValueAtTime(333, t + d);
+    l.frequency.value = 24; lg.gain.value = 26; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + d); bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 1.4; o.connect(mix); o2.connect(mix); mix.connect(bp); bp.connect(g);
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.22, t + .08); g.gain.setValueAtTime(.2, t + d * .6); g.gain.exponentialRampToValueAtTime(.0001, t + d); out(g, .4);
+  });
+  A.levelUp = safe(function () {                  // a short rising two-note chime
+    const t = now(); [523, 784, 1047].forEach((f, i) => { const g = ctx.createGain(), o = osc('sine', f, t + i * .09, t + i * .09 + .5); env(g, t + i * .09, .005, .45, .22); o.connect(g); out(g, .35); });
+  });
   if (typeof module !== 'undefined' && module.exports) module.exports = A;
 })(typeof window !== 'undefined' ? window : globalThis);

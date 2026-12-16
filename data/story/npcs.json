@@ -28,5 +28,27 @@
   "g": "m",
   "age": "adult",
   "seed": 4242
+ },
+ "nanaba": {
+  "model": "npc_nanaba",
+  "kind": "fuse",
+  "fallback": "creator",
+  "head": 1,
+  "height": 0.8,
+  "cheight": 0.78,
+  "g": "f",
+  "age": "adult",
+  "seed": 5151
+ },
+ "eld": {
+  "model": "npc_eld",
+  "kind": "fuse",
+  "fallback": "creator",
+  "head": 1,
+  "height": 0.84,
+  "cheight": 0.82,
+  "g": "m",
+  "age": "adult",
+  "seed": 6262
  }
 }

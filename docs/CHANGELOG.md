@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.67
+- Survival (js/story/vitals.js): health with damage from falls (rolling softens them), drowning and defeat; natural recovery; stamina drained by sprinting, ODM, blades and swimming (underwater drains fastest, then health); exhaustion and injury effects; five attributes (vigor, stamina, endurance, strength, agility) that rise by use; damage numbers, red flash, status chips, XP bar. Death plays a fall animation and an overlay, then you wake at the gate.
+- Calendar and weather (js/story/weather.js): date from 28 Nov 845 (Day 1) with seasons; weather (clear, cloudy, rain, thunderstorm, fog, snow) by season, smooth 30 s blends, rain/snow particles, lightning with delayed thunder, rain sound, sky cloud cover and fog; new Calendar tab in the menu (K), date and weather in the clock pill. Story days 1-3 are driven by the story; Day 4 (the breach) is 1 Dec.
+- Horses (js/story/horse.js): six horses with real coats (chestnut, grey, bay, black, palomino, piebald) at the farm stable, one ridden by a Scout; approach, mount, ride (walk, trot, gallop, brake, turn), dismount; hoof sounds; riding levels, bond, feeding and brushing. The rider has a seated pose on the saddle.
+- The three days (js/story/days.js + data): new missions Cellar stores, A steady hand, The returning patrol (Nanaba, Hannes, Eld), Earn your wings, The last good day; Nanaba and Eld join the cast; the evening meeting waits until dusk; day-phase notices.
+- Credits: horse (henrysteve973, CC-BY 4.0).
+
 ## 0.9.66
 - Canon soldiers: Marco Bott and Mina Carolina are removed (their face textures could not be made clean: a broken chin patch on Marco, a washed face and tilted head on Mina), from the crowd, the pack, the mouth anchors and the credits. Nanaba, Eld Gin and Hannes stay.
 - Punching bag: it swings away and back again and each strike pushes it a different way (jab, hook, cross); the back-swing is limited so it never passes through the person. New short leather-bag punch sound (`audio.js` `A.punch`).

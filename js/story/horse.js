@@ -1,0 +1,306 @@
+/* Ashes of the Walls — horses (v0.9.67).
+   Model: the "Horse" glb (CC-BY, see data/story/credits.json), 100 bones, its own 20 baked clips (assets/horse_anim.bin + data/horse_clips.json, made by tools/horse_anim.py).
+   The horse is not a humanoid, so it is not posed by the game's Bip001 animation system: this file samples its clips, blends them, builds the 100 skin matrices itself and hands them to the actor
+   (a.skinS + a.mat, the engine's own "static actor with a ready skin" path). The rider is the ordinary player / soldier actor, put on the saddle with a procedural seated pose ('RIDE' in game.js).
+   What is here:
+   · four horses in the farm paddock and one under a Survey Corps scout (Jean) who patrols the Keep road; they graze, look around, snort, wander a little and keep out of your way when you run at them;
+   · mount / dismount (one prompt, one arc over the saddle), walk → trot → gallop with acceleration, braking, turning with bank, a smooth stop (the run-stop clip), slopes and walls;
+   · a chase camera that pulls back and rises with the speed, hoof beats that follow the gait, snorts and whinnies;
+   · riding skill (5 levels: novice … master) that raises the top speed, bond with each horse, and care (feed a hungry horse produce from the farm, brush it after a hard ride);
+   · stamina: the rider tires slowly on a gallop and the horse tires faster; a tired horse slows to a trot until it has rested.
+   Pure rules (gaits, speeds, levels, clip choice) are exported on S.horse for the tests. */
+(function (root) {
+  'use strict';
+  const S = root.STORY, Hs = S.horse = {}; const doc = root.document;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = a => { while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a += 6.2832; return a; };
+  const SC = .4333;                                                          // the town's people scale (a 1.7 m soldier is 0.74 here): a horse is built to the same scale
+
+  /* ---------------- pure rules ---------------- */
+  Hs.LEVELS = ['Novice', 'Rider', 'Skilled', 'Expert', 'Master'];
+  Hs.NEED = [0, 60, 150, 300, 520];                                          // riding xp to reach each level
+  Hs.levelFor = xp => { let l = 0; for (let i = 0; i < Hs.NEED.length; i++) if (xp >= Hs.NEED[i]) l = i; return l; };
+  Hs.topSpeed = (lv, bond) => [5.4, 6.0, 6.5, 7.0, 7.4][clamp(lv | 0, 0, 4)] * (1 + .06 * clamp(bond || 0, 0, 1));   // gallop top speed (m/s); the player sprints at 4.9
+  Hs.WALK = 2.0; Hs.TROT = 4.0;                                              // gait limits (m/s)
+  Hs.gait = v => v < .15 ? 'stand' : v < Hs.WALK ? 'walk' : v < Hs.TROT ? 'trot' : 'gallop';
+  const NAT = { walk: 1.15, gallop: 3.6 };                                   // the clips' own ground speed at this scale (m/s), so the legs do not skate
+  Hs.clipFor = (v, turn, hasStop) => {                                       // [clip, rate] for a speed and a turn rate (rad/s, + = left)
+    const g = Hs.gait(v), side = Math.abs(turn) > .7 ? (turn > 0 ? '_l' : '_r') : '';
+    if (g === 'stand') return ['idle', 1];
+    if (g === 'walk') return ['walk' + side, clamp(v / NAT.walk, .55, 2.0)];
+    return ['gallop' + side, clamp(v / NAT.gallop, .62, 2.05)];
+  };
+  Hs.accel = (v, tv, brake, dt) => { const a = tv > v ? (v < Hs.WALK ? 2.6 : v < Hs.TROT ? 2.0 : 1.5) : (brake ? 9.5 : 3.0); return v + clamp(tv - v, -a * dt, a * dt); };
+  Hs.turnRate = v => 2.9 - clamp(v / 7, 0, 1) * 1.65;                       // rad/s: nimble when slow, wide at a gallop
+  Hs.energyUse = (v, bond) => v > Hs.TROT ? .035 * (1 - .25 * (bond || 0)) : v > Hs.WALK ? .006 : 0;
+  Hs.xpFor = (dist, v) => dist * (v > Hs.TROT ? .045 : v > Hs.WALK ? .028 : .012);
+
+  /* ---------------- data ---------------- */
+  let CL = null, ANIM = null, IBM = null, MODEL = null, ready = false, loading = null; const horses = []; Hs.horses = horses;
+  const J = 100;
+  const sv = () => { const s = S.state; if (!s.horse) s.horse = { xp: 0, bond: {}, fed: {}, deaths: 0, km: 0 }; return s.horse; };
+  Hs.level = () => Hs.levelFor(sv().xp);
+  const inflate = async buf => new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+  async function load() {
+    if (ready) return; if (loading) return loading;
+    loading = (async () => {
+      await S.actors.ensure(['horse', 'jean']); const v = '?v=' + (root.__APP_VERSION || '');
+      CL = await (await fetch('data/horse_clips.json' + v)).json(); const ab = await (await fetch('assets/horse_anim.bin' + v)).arrayBuffer(); ANIM = await inflate(ab);
+      const m = root.__MODELS && root.__MODELS.horse; if (!m) throw new Error('horse model missing'); const mb = await inflate(m.bin.buffer.slice(m.bin.byteOffset, m.bin.byteOffset + m.bin.byteLength)); MODEL = m.meta;
+      IBM = new Float32Array(mb, m.meta.ibmOff, J * 16); for (const k in CL.clips) { const c = CL.clips[k]; c.Q = new Int16Array(ANIM, c.qo, c.frames * J * 4); c.T = new Float32Array(ANIM, c.to, c.frames * c.tj.length * 3); c.tm = {}; c.tj.forEach((j, i) => c.tm[j] = i); }
+      ready = true;
+    })(); return loading;
+  }
+
+  /* ---------------- matrices (column-major) ---------------- */
+  const mul = (o, oo, a, ao, b, bo) => { for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[oo + c * 4 + r] = a[ao + r] * b[bo + c * 4] + a[ao + 4 + r] * b[bo + c * 4 + 1] + a[ao + 8 + r] * b[bo + c * 4 + 2] + a[ao + 12 + r] * b[bo + c * 4 + 3]; };
+  const fromTQ = (o, oo, t, q) => { const x = q[0], y = q[1], z = q[2], w = q[3];
+    o[oo] = 1 - 2 * (y * y + z * z); o[oo + 1] = 2 * (x * y + z * w); o[oo + 2] = 2 * (x * z - y * w); o[oo + 3] = 0;
+    o[oo + 4] = 2 * (x * y - z * w); o[oo + 5] = 1 - 2 * (x * x + z * z); o[oo + 6] = 2 * (y * z + x * w); o[oo + 7] = 0;
+    o[oo + 8] = 2 * (x * z + y * w); o[oo + 9] = 2 * (y * z - x * w); o[oo + 10] = 1 - 2 * (x * x + y * y); o[oo + 11] = 0; o[oo + 12] = t[0]; o[oo + 13] = t[1]; o[oo + 14] = t[2]; o[oo + 15] = 1; };
+
+  /* ---------------- clip sampling + blending ---------------- */
+  const tq = new Float32Array(J * 4), tt = new Float32Array(J * 3);
+  function sample(name, time, loop, oq, ot) {                                // joint rotations (J*4) and translations (J*3) of a clip at a time
+    const c = CL.clips[name] || CL.clips.idle1, n = c.frames, fps = CL.fps; let f = time * fps; if (loop) { f %= (n - 1); if (f < 0) f += n - 1 } else f = clamp(f, 0, n - 1);
+    const i0 = Math.floor(f), i1 = Math.min(n - 1, loop && i0 + 1 >= n - 1 + 0 ? 0 : i0 + 1), u = f - i0, q = c.Q, nt = c.tj.length;
+    for (let j = 0; j < J; j++) {
+      const a = (i0 * J + j) * 4, b = (i1 * J + j) * 4; let x = q[a] / 32767, y = q[a + 1] / 32767, z = q[a + 2] / 32767, w = q[a + 3] / 32767; let X = q[b] / 32767, Y = q[b + 1] / 32767, Z = q[b + 2] / 32767, W = q[b + 3] / 32767;
+      if (x * X + y * Y + z * Z + w * W < 0) { X = -X; Y = -Y; Z = -Z; W = -W } x += (X - x) * u; y += (Y - y) * u; z += (Z - z) * u; w += (W - w) * u; const l = 1 / (Math.hypot(x, y, z, w) || 1);
+      oq[j * 4] = x * l; oq[j * 4 + 1] = y * l; oq[j * 4 + 2] = z * l; oq[j * 4 + 3] = w * l;
+      const ti = c.tm[j]; if (ti === undefined) { ot[j * 3] = CL.restT[j][0]; ot[j * 3 + 1] = CL.restT[j][1]; ot[j * 3 + 2] = CL.restT[j][2] }
+      else { const A = (i0 * nt + ti) * 3, B = (i1 * nt + ti) * 3, T = c.T; ot[j * 3] = T[A] + (T[B] - T[A]) * u; ot[j * 3 + 1] = T[A + 1] + (T[B + 1] - T[A + 1]) * u; ot[j * 3 + 2] = T[A + 2] + (T[B + 2] - T[A + 2]) * u }
+    }
+  }
+  const L4 = new Float32Array(16);
+  function pose(h) {                                                         // h.an = {cur, t, rate, prev, pt, f}; fills h.W (world joint matrices) and the actor's skin
+    const A = h.an, q0 = h.q0, t0 = h.t0, q1 = h.q1, t1 = h.t1;
+    sample(A.cur, A.t, A.loop, q0, t0);
+    if (A.f < 1 && A.prev) { sample(A.prev, A.pt, true, q1, t1); const w = A.f * A.f * (3 - 2 * A.f); for (let j = 0; j < J; j++) { let x = q1[j * 4], y = q1[j * 4 + 1], z = q1[j * 4 + 2], ww = q1[j * 4 + 3], X = q0[j * 4], Y = q0[j * 4 + 1], Z = q0[j * 4 + 2], W = q0[j * 4 + 3]; if (x * X + y * Y + z * Z + ww * W < 0) { X = -X; Y = -Y; Z = -Z; W = -W } x += (X - x) * w; y += (Y - y) * w; z += (Z - z) * w; ww += (W - ww) * w; const l = 1 / (Math.hypot(x, y, z, ww) || 1); q0[j * 4] = x * l; q0[j * 4 + 1] = y * l; q0[j * 4 + 2] = z * l; q0[j * 4 + 3] = ww * l; for (let k = 0; k < 3; k++) t0[j * 3 + k] += (t1[j * 3 + k] - t0[j * 3 + k]) * w } }
+    const P = MODEL.parents, Wm = h.W, S_ = h.skin;
+    for (let j = 0; j < J; j++) { fromTQ(L4, 0, [t0[j * 3], t0[j * 3 + 1], t0[j * 3 + 2]], [q0[j * 4], q0[j * 4 + 1], q0[j * 4 + 2], q0[j * 4 + 3]]); if (P[j] < 0) Wm.set(L4, j * 16); else mul(Wm, j * 16, Wm, P[j] * 16, L4, 0); mul(S_, j * 16, Wm, j * 16, IBM, j * 16) }
+  }
+  function play(h, name, loop, rate, fd) {
+    const A = h.an; if (A.cur === name && A.loop === loop) { A.rate = rate; return } A.prev = A.cur; A.pt = A.t; A.cur = name; A.t = 0; A.loop = loop; A.rate = rate; A.f = A.prev ? 0 : 1; A.fd = fd || .25;
+  }
+  function advance(h, dt) { const A = h.an; A.t += dt * A.rate; if (A.f < 1) A.f = Math.min(1, A.f + dt / A.fd); if (A.prev) A.pt += dt * (A.rate || 1); if (!A.loop) { const c = CL.clips[A.cur]; A.done = A.t >= (c.dur || 1) - .03 } else A.done = false; }
+
+  /* ---------------- placement ---------------- */
+  /* the model is Z-up and faces -Y in its own frame; the game wants Y-up facing +Z: x' = x, y' = z, z' = -y */
+  function place(h) {
+    const sy = Math.sin(h.yaw), cy = Math.cos(h.yaw), cp = Math.cos(h.pitch), sp = Math.sin(h.pitch), cr = Math.cos(h.roll), sr = Math.sin(h.roll);
+    let fx = sy * cp, fy = sp, fz = cy * cp, ux = -sy * sp, uy = cp, uz = -cy * sp, rx = cy, ry = 0, rz = -sy;                // forward, up (pitched), right
+    const nux = ux * cr + rx * sr, nuy = uy * cr + ry * sr, nuz = uz * cr + rz * sr, nrx = rx * cr - ux * sr, nry = ry * cr - uy * sr, nrz = rz * cr - uz * sr; ux = nux; uy = nuy; uz = nuz; rx = nrx; ry = nry; rz = nrz;
+    const m = h.mat, s = SC; m[0] = rx * s; m[1] = ry * s; m[2] = rz * s; m[3] = 0; m[4] = -fx * s; m[5] = -fy * s; m[6] = -fz * s; m[7] = 0; m[8] = ux * s; m[9] = uy * s; m[10] = uz * s; m[11] = 0; m[12] = h.x; m[13] = h.y + h.bob; m[14] = h.z; m[15] = 1;
+  }
+  const mp = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+  /* a point fixed to a bone (given in model space at rest) in world space now */
+  const SEAT = [-.047, -.2, 1.5];                                            // the saddle, in the model's rest frame (just behind the withers, on top of the back)
+  let seatLocal = null;
+  const boneWorld = (h, j, local) => { const w = h.W, o = j * 16; return [w[o] * local[0] + w[o + 4] * local[1] + w[o + 8] * local[2] + w[o + 12], w[o + 1] * local[0] + w[o + 5] * local[1] + w[o + 9] * local[2] + w[o + 13], w[o + 2] * local[0] + w[o + 6] * local[1] + w[o + 10] * local[2] + w[o + 14]]; };
+  const SEAT_JOINT = 4;
+  function seatPos(h) {
+    if (!seatLocal) {                                                       // SEAT is given in the idle pose's model frame; bind it to joint 4 through that pose
+      const rq = new Float32Array(J * 4), rt = new Float32Array(J * 3), Wm = new Float32Array(J * 16), L = new Float32Array(16), P = MODEL.parents; sample('idle1', 0, false, rq, rt);
+      for (let j = 0; j <= SEAT_JOINT; j++) { fromTQ(L, 0, [rt[j * 3], rt[j * 3 + 1], rt[j * 3 + 2]], [rq[j * 4], rq[j * 4 + 1], rq[j * 4 + 2], rq[j * 4 + 3]]); if (P[j] < 0) Wm.set(L, j * 16); else mul(Wm, j * 16, Wm, P[j] * 16, L, 0) }
+      const o = SEAT_JOINT * 16, dx = SEAT[0] - Wm[o + 12], dy = SEAT[1] - Wm[o + 13], dz = SEAT[2] - Wm[o + 14];      // local = R^T (p - t) (rigid)
+      seatLocal = [Wm[o] * dx + Wm[o + 1] * dy + Wm[o + 2] * dz, Wm[o + 4] * dx + Wm[o + 5] * dy + Wm[o + 6] * dz, Wm[o + 8] * dx + Wm[o + 9] * dy + Wm[o + 10] * dz]
+    }
+    return mp(h.mat, ...boneWorld(h, SEAT_JOINT, seatLocal));
+  }
+  Hs.seatPos = seatPos; Hs._dbg = () => ({ ibm4: Array.from(IBM.slice(64, 80)), seatLocal });
+
+  /* ---------------- horses ---------------- */
+  const NAMES = ['Ember', 'Thistle', 'Marrow', 'Sable', 'Willow', 'Cinder'];
+  function groundAt(x, z) { return root.__world.gh(x, z) }
+  /* real-life coats: body colour, mane/tail colour (null = the model's own piebald paint) */
+  const COATS = {
+    Ember:   { body: [.66, .34, .14], hair: [.55, .28, .12] },                  // chestnut, self-coloured mane
+    Thistle: { body: [.74, .74, .76], hair: [.58, .58, .62] },                  // grey
+    Marrow:  { body: [.50, .26, .13], hair: [.10, .09, .09] },                  // bay: black mane, tail and points
+    Sable:   { body: [.10, .095, .095], hair: [.12, .11, .11] },                // black
+    Willow:  { body: [.88, .68, .42], hair: [1.15, 1.08, .95] },                  // palomino: flaxen mane
+    Cinder:  null                                                                 // the model's own paint (pinto)
+  };
+  const SKIN_ONLY = /^(Horse)$/, HAIR = /^Hair/;
+  function coatFn(name) { const c = COATS[name]; if (!c) return null; return m => SKIN_ONLY.test(m) ? [c.body[0], c.body[1], c.body[2], 3] : HAIR.test(m) ? [c.hair[0], c.hair[1], c.hair[2], 1] : null }
+  function make(o) {
+    const h = { id: o.id, name: o.name, x: o.x, z: o.z, y: groundAt(o.x, o.z), yaw: o.yaw || 0, pitch: 0, roll: 0, bob: 0, v: 0, tv: 0, turn: 0, hs: 0, energy: 1, sweat: 0, mode: 'idle', modeT: 3 + Math.random() * 3, home: { x: o.x, z: o.z, r: o.r || 4 }, rider: null, npc: o.npc || null,
+      an: { cur: null, t: 0, rate: 1, loop: true, prev: null, pt: 0, f: 1, fd: .25 }, q0: new Float32Array(J * 4), t0: new Float32Array(J * 3), q1: new Float32Array(J * 4), t1: new Float32Array(J * 3), W: new Float32Array(J * 16), skin: new Float32Array(J * 16), mat: new Float32Array(16), beat: 0, tgtYaw: o.yaw || 0, snortT: 6 + Math.random() * 10, ph: 0, seed: Math.random() };
+    h.a = root.__actors.add({ key: 'horse', kind: 'rig', x: o.x, z: o.z, yaw: 0, scale: SC, static: true, skinS: h.skin, mat: h.mat, y: h.y, npcId: 'horse_' + o.id });
+    h.a.tintFn = coatFn(o.name); h.a.static = true; h.a.skinS = h.skin; h.a.mat = h.mat; h.a.noShadow = true; play(h, 'idle1', true, 1, .01); pose(h); place(h); horses.push(h); return h;
+  }
+  Hs.nearest = (x, z, maxd) => { let b = null, bd = maxd || 1e9; for (const h of horses) { if (h.rider) continue; const d = Math.hypot(h.x - x, h.z - z); if (d < bd) { bd = d; b = h } } return b; };
+  const bond = h => clamp(sv().bond[h.id] || 0, 0, 1);
+
+  /* obstacles: three rays ahead at the horse's height */
+  function blocked(h, dx, dz, d) {
+    const W = root.__world; if (!W || !W.cast) return false; const L = Math.hypot(dx, dz) || 1, fx = dx / L, fz = dz / L, rx = fz, rz = -fx, y = h.y + .3, wd = .2;
+    for (const s of [0, -wd, wd]) { const o = [h.x + rx * s, y, h.z + rz * s], r = W.cast(o, [fx, 0, fz], d + .45); if (r && r.t < d + .35) return true } return false;
+  }
+  function canStep(h, nx, nz) {                                              // not into the water, not up or down a wall
+    const g0 = h.y, g1 = groundAt(nx, nz); return g1 > -1.2 && Math.abs(g1 - g0) < .5 + h.v * .03;
+  }
+
+  /* ---------------- sounds ---------------- */
+  const au = (n, a, b) => { try { const A = S.audio; if (A && A[n]) A[n](a, b) } catch (e) { } };
+  function hoofSound(h, dt, g) {
+    const rate = g === 'walk' ? 4 / 1.0 * h.an.rate : g === 'gallop' ? 3.2 / .96 * h.an.rate : 0; if (!rate) { h.beat = 0; return }
+    h.beat += rate * dt; if (h.beat >= 1) { h.beat -= 1; const farm = S.farm && S.farm.C && Math.hypot(h.x - S.farm.C.x, h.z - S.farm.C.z) < 30, d = Math.hypot(h.x - Hs._px, h.z - Hs._pz); if (d < 55) { const p = clamp(1 - d / 55, 0, 1); au('hoof', (g === 'gallop' ? 1 : .55) * p * (h.rider === 'player' ? 1 : .75), farm ? .8 : 1.05 + .08 * (h.seed - .5)) } }
+  }
+
+  /* ---------------- behaviour: wild/idle horses, NPC rider ---------------- */
+  function idleAI(h, dt, me) {
+    h.modeT -= dt; const dm = me ? Math.hypot(me.x - h.x, me.z - h.z) : 99;
+    if (h.npc) return npcAI(h, dt, me);
+    h.snortT -= dt; if (h.snortT <= 0 && h.mode !== 'walk') { h.snortT = 14 + Math.random() * 20; if (dm < 40) au(Math.random() < .7 ? 'snort' : 'neigh') }
+    if (me && dm < 2.6 && me.sp > 3 && h.mode !== 'shy') { h.mode = 'shy'; h.modeT = 2.2; h.tgtYaw = Math.atan2(h.x - me.x, h.z - me.z) + (Math.random() - .5) * .8; if (dm < 1.6) au('snort') }          // a runner is coming straight at it: it steps aside
+    if (h.mode === 'shy') { h.tv = 1.9; if (h.modeT <= 0) { h.mode = 'idle'; h.modeT = 3 } }
+    else if (h.mode === 'walk') { const dx = h.tx - h.x, dz = h.tz - h.z, d = Math.hypot(dx, dz); h.tgtYaw = Math.atan2(dx, dz); h.tv = d > .5 ? 1.0 : 0; if (d < .5 || h.modeT <= 0) { h.mode = 'idle'; h.modeT = 4 + Math.random() * 6 } }
+    else if (h.modeT <= 0) { const r = Math.random(); if (r < .45) { h.mode = 'graze'; h.modeT = 7 + Math.random() * 8 } else if (r < .72) { h.mode = 'idle'; h.modeT = 4 + Math.random() * 5; h.idleClip = ['idle1', 'idle2', 'idle3'][Math.floor(Math.random() * 3)] } else { const a = Math.random() * 6.28, rr = Math.random() * h.home.r; h.tx = h.home.x + Math.cos(a) * rr; h.tz = h.home.z + Math.sin(a) * rr; if (root.STORY.nav && S.nav.free && !S.nav.free(h.tx, h.tz)) { h.mode = 'idle'; h.modeT = 3 } else { h.mode = 'walk'; h.modeT = 12 } } }
+    if (h.mode !== 'walk' && h.mode !== 'shy') h.tv = 0;
+    if (me && dm < 6 && h.mode !== 'walk' && h.mode !== 'shy') { const want = Math.atan2(me.x - h.x, me.z - h.z); h.tgtYaw = want; if (h.mode === 'graze' && dm < 3.2) { h.mode = 'idle'; h.modeT = 4; h.idleClip = 'idle1' } }     // it looks up and turns its head to you
+  }
+  function npcAI(h, dt, me) {                                                // the scout's patrol: walk the road, stop and look about, turn back
+    const n = h.npc; if (!n.path) return; const w = n.path[n.i % n.path.length];
+    if (n.wait > 0) { n.wait -= dt; h.tv = 0; if (n.wait <= 0) h.mode = 'walk'; return }
+    const dx = w[0] - h.x, dz = w[1] - h.z, d = Math.hypot(dx, dz); h.mode = 'walk'; h.tgtYaw = Math.atan2(dx, dz);
+    const stuck = (h._stuck = (h.v < .2 && d > 2 ? (h._stuck || 0) + dt : 0)) > 4;
+    if (d < 2.2 || stuck) { n.i++; n.wait = w[2] || 3 + Math.random() * 4; h.tv = 0; h.mode = 'idle'; return }
+    h.tv = d > 12 && n.fast ? 3.4 : 1.7; if (me && Math.hypot(me.x - h.x, me.z - h.z) < 3) h.tv = Math.min(h.tv, .9);
+  }
+
+  /* ---------------- locomotion shared by every horse ---------------- */
+  function move(h, dt, brake) {
+    const dy = wrap(h.tgtYaw - h.yaw), tr = Hs.turnRate(h.v), tv = Math.abs(dy) > 1.9 && h.v > 1.5 ? Math.min(h.tv, 1.4) : h.tv;       // a sharp reversal slows first
+    const step = clamp(dy, -tr * dt, tr * dt); h.yaw = wrap(h.yaw + step); const tn = step / dt; h.turn += (tn - h.turn) * Math.min(1, dt * 6);
+    const was = h.v; h.v = Hs.accel(h.v, tv, brake, dt); if (h.v < .05 && tv === 0) h.v = 0;
+    if (h.v > .01) {
+      const dx = Math.sin(h.yaw) * h.v * dt, dz = Math.cos(h.yaw) * h.v * dt, L = h.v * dt;
+      if (blocked(h, dx, dz, L)) { h.v = Math.max(0, h.v - 12 * dt); if (h.v < .6) h.v = 0 } else if (canStep(h, h.x + dx, h.z + dz)) { h.x += dx; h.z += dz; h.dist = (h.dist || 0) + L } else h.v = Math.max(0, h.v - 10 * dt);
+    }
+    const g = groundAt(h.x, h.z); h.y += (g - h.y) * Math.min(1, dt * 14);
+    const gf = groundAt(h.x + Math.sin(h.yaw) * .45, h.z + Math.cos(h.yaw) * .45), gb = groundAt(h.x - Math.sin(h.yaw) * .45, h.z - Math.cos(h.yaw) * .45); h.pitch += (clamp(Math.atan2(gf - gb, .9), -.35, .35) - h.pitch) * Math.min(1, dt * 6);
+    const bank = clamp(-h.turn * h.v * .028, -.2, .2); h.roll += (bank - h.roll) * Math.min(1, dt * 5);
+    h.bob = 0; return was;
+  }
+  function animate(h, dt, stopping) {
+    const g = Hs.gait(h.v);
+    if (h.stopT > 0) { h.stopT -= dt; if (h.stopT <= 0) h.stopT = 0 }
+    if (g === 'stand' && h.v < .15) {
+      if (h.mode === 'graze' && !h.rider) play(h, 'eat', true, 1, .5); else if (h.rider) play(h, 'idle2', true, .9, .35); else play(h, h.idleClip || 'idle1', true, 1, .45);
+    } else { const [c, r] = Hs.clipFor(h.v, h.turn); play(h, c, true, r, .22) }
+    if (stopping) { /* slowing from a gallop: keep the gait, it eases out with the speed */ }
+    advance(h, dt); pose(h); place(h);
+    h.a.x = h.x; h.a.z = h.z; h.a.y = h.y; h.a.yaw = h.yaw; hoofSound(h, dt, g);
+  }
+
+  /* ---------------- the rider (player or soldier) ---------------- */
+  const mountState = { on: false, t: 0, h: null, dir: 1, from: null, phase: 0 };
+  let me = null;                                                             // latest player info {x,z,sp}
+  function setRide(a, h, k) {                                                // k: 0 on the ground … 1 seated; also the gait feed for the pose
+    a.ride = a.ride || { yaw: h.yaw, ph: 0, v: 0, lean: 0, turn: 0, pull: 0, k: 0, lift: 0 }; const R = a.ride; R.yaw = h.yaw; R.v = h.v; R.turn = h.turn; R.k = k; R.lean = clamp(h.v / 7, 0, 1); R.pull = h.braking ? 1 : 0; R.bob = h.v > Hs.TROT ? 1 : h.v > Hs.WALK ? .55 : .15;
+    R.ph += (h.v > .2 ? (h.an.rate * (h.v > Hs.WALK ? 6.5 : 4.2)) : 0) * (1 / 60);
+  }
+  function seatRider(a, h, k, side) {                                        // puts the actor's pelvis on the saddle (k = 1) or on the way up from the ground at the horse's side
+    const s = seatPos(h); h.seat = s; a.fly = .0001;
+    const sd = side || 1, ox = Math.cos(h.yaw) * sd * (.5 * SC * 1.8) * (1 - k), oz = -Math.sin(h.yaw) * sd * (.5 * SC * 1.8) * (1 - k);
+    a._seat = [s[0] + ox, (h.y + .34) + (s[1] - (h.y + .34)) * k + Math.sin(k * Math.PI) * .2, s[2] + oz];
+    setRide(a, h, k); a.yaw = h.yaw; a.x = h.x; a.z = h.z; a.gy = h.y;
+    a.onPose = (act, M, mm) => { const pi = M.pelvis !== undefined ? M.pelvis : (M.pelvis = M.id('Bip001 Pelvis')); if (pi < 0 || !act._seat) return; const w = M.W[pi], px = mm[0] * w[12] + mm[4] * w[13] + mm[8] * w[14] + mm[12], py = mm[1] * w[12] + mm[5] * w[13] + mm[9] * w[14] + mm[13], pz = mm[2] * w[12] + mm[6] * w[13] + mm[10] * w[14] + mm[14], lift = (act.scale || 1) * .02; mm[12] += act._seat[0] - px; mm[13] += act._seat[1] + lift - py; mm[14] += act._seat[2] - pz };
+  }
+  function freeRider(a) { if (!a) return; a.ride = null; a.fly = 0; a._seat = null; a.onPose = null }
+
+  /* ---------------- player mount / ride ---------------- */
+  let camK = 1, camH = .3;
+  const cam = (k, hh, dt) => { camK += (k - camK) * Math.min(1, dt * 2.2); camH += (hh - camH) * Math.min(1, dt * 2.2); root.__camK = camK; root.__camH = camH };
+  Hs.mounted = () => mountState.on ? mountState.h : null;
+  Hs.mount = h => {
+    const G = S.debug && S.debug.G; if (!h || mountState.on || !G) return false; const p = G.pos(); const ms = mountState; ms.on = true; ms.h = h; ms.t = 0; ms.dir = 1; h.rider = 'player'; h.mode = 'ridden'; h.tv = 0;
+    const dx = p.x - h.x, dz = p.z - h.z; ms.side = (Math.cos(h.yaw) * dx - Math.sin(h.yaw) * dz) >= 0 ? 1 : -1; root.__mounted = true; Hs.player = S.actors.player; const rpl = S.actors.player; if (rpl) { rpl.ride = null }
+    h.wantOff = false; ms.tT = ms.gT = 0; ms.tE = ms.gE = 0; au('snort'); h.braking = false; S.emit('horse:mount', { id: h.id }); return true;
+  };
+  Hs.dismount = (force) => { const ms = mountState; if (!ms.on || !ms.h) return false; ms.h.wantOff = true; if (force) { ms.h.v = 0 } return true };
+  function doDismount() { const ms = mountState, h = ms.h; ms.dir = -1; ms.t = Math.min(ms.t, 1) }
+  Hs.prompt = function (m) {                                                 // the one action button
+    if (!ready || !m) return null; const ms = mountState;
+    if (ms.on) { if (ms.t < 1 && ms.dir > 0) return null; const h = ms.h; return { label: h.wantOff ? 'Slowing to dismount…' : 'Dismount  ·  ' + h.name, run: () => Hs.dismount() } }
+    const h = Hs.nearest(m.x, m.z, 2.0); if (!h || h.npc) return null;
+    const hungry = h.energy < .55 && foodItem(), sweaty = h.sweat > .5;
+    if (hungry) return { label: 'Feed ' + h.name + '  ·  ' + foodName(hungry), run: () => feed(h, hungry) };
+    if (sweaty) return { label: 'Brush ' + h.name, run: () => brush(h) };
+    return { label: 'Mount ' + h.name + '  ·  ' + Hs.LEVELS[Hs.level()], run: () => Hs.mount(h) };
+  };
+  const FOODS = ['carrot', 'wheat', 'cabbage', 'potato'];
+  const foodItem = () => { const I = S.items; if (!I || !I.count) return null; for (const f of FOODS) if (I.count(f) > 0) return f; return null };
+  const foodName = f => ({ carrot: 'a carrot', wheat: 'wheat', cabbage: 'a cabbage', potato: 'a potato' })[f] || f;
+  function feed(h, f) {
+    const I = S.items; if (!I || !I.remove || !I.remove(f, 1)) return; h.energy = Math.min(1, h.energy + .45); const b = sv().bond; b[h.id] = clamp((b[h.id] || 0) + .08, 0, 1); au('snort'); if (S.ui && S.ui.toast) S.ui.toast(h.name + ' eats ' + foodName(f) + ' — bond ' + Math.round(b[h.id] * 100) + '%'); if (S.vit) S.vit.train('vig', 1); S.emit('horse:fed', { id: h.id });
+  }
+  function brush(h) { h.sweat = 0; const b = sv().bond; b[h.id] = clamp((b[h.id] || 0) + .06, 0, 1); au('snort'); if (S.ui && S.ui.toast) S.ui.toast(h.name + ' stands calm and well-groomed — bond ' + Math.round(b[h.id] * 100) + '%') }
+
+  function playerTick(dt, I) {                                               // I: {K, sv, T, yaw}
+    const ms = mountState, h = ms.h, G = S.debug.G, a = S.actors.player; if (!a) return;
+    const K = I.K || {}, T = I.T || {}, sk = I.sv || [0, 0], fwd = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) - sk[1], side = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + sk[0];
+    ms.t += dt * ms.dir / .8;                                                // the swing over the saddle takes 0.8 s
+    if (ms.dir > 0 && ms.t >= 1) ms.t = 1; if (ms.dir < 0 && ms.t <= 0) { /* feet on the ground */
+      const sd = ms.side || 1, ox = Math.cos(h.yaw) * sd * .42, oz = -Math.sin(h.yaw) * sd * .42; root.ODM.tst.setH([h.x + ox, groundAt(h.x + ox, h.z + oz) + (root.__actors.HH || 1.6) + .05, h.z + oz]); h.rider = null; h.mode = 'idle'; h.modeT = 3; h.wantOff = false; freeRider(a); ms.on = false; ms.h = null; root.__mounted = false; if (S.hud) S.hud.setRiding && S.hud.setRiding(false); if (S.vit) S.vit.rt.riding = false; Hs._relCam = true; return }
+    const k = clamp(ms.t, 0, 1), ease = k * k * (3 - 2 * k);
+    /* steering: the stick (or WASD) is read relative to the camera; the horse turns toward it, slower the faster it goes */
+    const mag = clamp(Math.hypot(fwd, side), 0, 1), sprint = K.ShiftLeft || K.ShiftRight || T.gas, brk = K.KeyX || T.brake || h.wantOff;
+    const top = Hs.topSpeed(Hs.level(), bond(h)), tired = h.energy < .12, cap = tired ? Hs.TROT - .2 : sprint ? top : Hs.TROT - .15;
+    let tv = 0;
+    if (ms.dir > 0 && ease >= .9 && !brk) {
+      if (mag > .1) { const cy = I.yaw, wx = (fwd * Math.sin(cy) + side * Math.cos(cy)), wz = (fwd * Math.cos(cy) - side * Math.sin(cy)); h.tgtYaw = Math.atan2(wx, wz); tv = Hs.WALK * .3 + (cap - Hs.WALK * .3) * Math.pow(mag, 1.3) * (mag > .94 ? 1 : .86); if (mag < .38) tv = Math.min(tv, Hs.WALK - .1) }
+    }
+    h.braking = !!brk && h.v > .5; if (brk) tv = 0; h.tv = tv;
+    const was = move(h, dt, !!brk);
+    h.stopT = 0;
+    /* energy, sweat, bond and riding experience */
+    const use = Hs.energyUse(h.v, bond(h)); h.energy = clamp(h.energy - use * dt + (h.v < Hs.WALK ? .012 * dt * (1 + bond(h)) : 0), 0, 1); if (h.v > Hs.TROT) h.sweat = clamp(h.sweat + dt * .03, 0, 1);
+    const dd = h.v * dt; const sx = sv(); const g = Hs.xpFor(dd, h.v); sx.xp += g; sx.km += dd; if (Hs.levelFor(sx.xp) > (Hs._lv || 0) && Hs._lv != null) { if (S.ui && S.ui.toast) S.ui.toast('Riding: ' + Hs.LEVELS[Hs.levelFor(sx.xp)] + ' — faster gallop'); au('levelUp') } Hs._lv = Hs.levelFor(sx.xp);
+    sx.bond[h.id] = clamp((sx.bond[h.id] || 0) + dd * .00004, 0, 1);
+    if (h.v > Hs.TROT - .2) { ms.tT = (ms.tT || 0) + dt; if (ms.tT > 2.5 && !ms.tE) { ms.tE = 1; S.emit('horse:trot') } } if (h.v > 5) { ms.gT = (ms.gT || 0) + dt; if (ms.gT > 3 && !ms.gE) { ms.gE = 1; S.emit('horse:gallop') } }                // quest events
+    if (S.hud && S.hud.spend && h.v > Hs.TROT) S.hud.spend(.8 * dt);                // the rider tires slowly
+    if (S.vit) { S.vit.rt.riding = true; if (h.v > Hs.TROT) S.vit.train('agi', dt * .25) }
+    if (h.wantOff && h.v < .5 && ms.dir > 0) doDismount();
+    if (!h.wantOff && h.energy <= .01 && h.v > Hs.TROT) { /* spent: it drops to a trot by itself (cap above) */ }
+    animate(h, dt, h.braking);
+    seatRider(a, h, ease, ms.side || 1);
+    /* the player body follows the saddle so the camera, the collision probe and everything else read the right place */
+    const q = a._seat; root.ODM.tst.setH([q[0], q[1] + .25, q[2]]);
+    cam(1.55 + clamp(h.v / 7, 0, 1) * .75, .75 + clamp(h.v / 7, 0, 1) * .28, dt);
+  }
+
+  /* ---------------- per-frame (called from game.js before the physics step) ---------------- */
+  let acc = 0, spawned = false, last = 0;
+  Hs.tick = function (dt, I) {
+    if (!ready || !horses.length) return; dt = Math.min(.05, dt); const G = S.debug && S.debug.G; if (!G) return; const p = G.pos(); me = { x: p.x, z: p.z, sp: (I && I.sp) || 0 }; Hs._px = p.x; Hs._pz = p.z;
+    const ms = mountState;
+    for (const h of horses) {
+      if (ms.on && ms.h === h) continue;
+      const d = Math.hypot(h.x - p.x, h.z - p.z), far = d > 120, hid = d > 150; h.a.hidden = hid; if (far) continue;
+      if (d > 60) { h._sk = (h._sk || 0) + 1; if (h._sk % 3) continue }
+      idleAI(h, dt, me); const brk = h.tv === 0 && h.v > 1; move(h, dt, brk); animate(h, dt, brk); if (h.npc && h.npc.actor) { const a = h.npc.actor; seatRider(a, h, 1, 1); a.hidden = hid; a.speed = 0 }
+      if (h.sweat > 0 && h.v < .3) h.sweat = Math.max(0, h.sweat - dt * .004); if (h.energy < 1 && h.v < Hs.WALK) h.energy = Math.min(1, h.energy + dt * (h.mode === 'graze' ? .02 : .006));
+    }
+    if (ms.on) playerTick(dt, I || {}); else if (Hs._relCam) { cam(1, .3, dt); if (Math.abs(camK - 1) < .02) { Hs._relCam = false; root.__camK = undefined; root.__camH = undefined } }
+    if (!ms.on) { const a = S.actors.player; if (a && a.ride) freeRider(a) }
+  };
+
+  /* ---------------- spawning ---------------- */
+  const SPAWN = [{ lx: -8.5, lz: -2.2, yaw: 1.2 }, { lx: -5.5, lz: 2.0, yaw: 4.2 }, { lx: -8.0, lz: 5.8, yaw: 2.6 }, { lx: -14.5, lz: -1.4, yaw: .6 }, { lx: -11.6, lz: 3.4, yaw: 5.2 }];
+  Hs.spawn = async function () {
+    if (spawned) return; spawned = true; try { await load() } catch (e) { console.warn('[horse] load', e); spawned = false; return }
+    const C = (S.farm && S.farm.C) || { x: -97, z: -255.5 }, v = sv(); SPAWN.forEach((s, i) => make({ id: 'h' + i, name: NAMES[i], x: C.x + s.lx, z: C.z + s.lz, yaw: s.yaw, r: 3.2 }));
+    /* the scout: Jean of the Survey Corps on the Keep road */
+    const road = Hs.PATROL, h = make({ id: 'scout', name: NAMES[5], x: road[0][0], z: road[0][1], yaw: Math.PI, r: 2, npc: { path: road, i: 1, wait: 2, fast: true } });
+    const a = root.__actors.has('jean') ? root.__actors.add({ key: 'jean', kind: 'aot', x: h.x, z: h.z, yaw: h.yaw, scale: S.actors.scaleFor((root.__actors.bodyHeight && root.__actors.bodyHeight('jean')) || 1.75, .74), idle: 'J:idle', npcId: 'scout_jean', skipRe: /weapon|sword|quiver|bow|heixian|jianto|gongjian|xinhao|juren|wuqi/i }) : null;
+    if (a) { h.npc.actor = a; a.ride = { yaw: h.yaw, ph: 0, v: 0, lean: 0, turn: 0, pull: 0, k: 1 }; seatRider(a, h, 1, 1) }
+    Hs._lv = Hs.level();
+  };
+  Hs.PATROL = [[6, -66, 4], [6, -96, 5], [6, -118, 3], [6, -96, 4]];
+  Hs.clear = () => { for (const h of horses) { try { root.__actors.remove(h.a.id) } catch (e) { } if (h.npc && h.npc.actor) { try { root.__actors.remove(h.npc.actor.id) } catch (e) { } } } horses.length = 0; spawned = false; mountState.on = false; mountState.h = null; root.__mounted = false; root.__camK = undefined; root.__camH = undefined };
+  Hs.ready = () => ready; Hs.state = () => ({ ready, n: horses.length, mounted: !!mountState.on, lv: Hs.level(), xp: sv().xp });
+  root.__horse = Hs;
+  if (typeof module !== 'undefined' && module.exports) module.exports = Hs;
+})(typeof window !== 'undefined' ? window : globalThis);

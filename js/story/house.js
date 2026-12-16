@@ -77,6 +77,7 @@
   H.bagHit = function (dx, dz, power) {
     const l = Math.hypot(dx, dz) || 1; bag.dx = dx / l; bag.dz = dz / l; bag.w += (power || 2.2); if (bag.w > 5) bag.w = 5;
     try { root.STORY.audio.punch(power); } catch (e) { }
+    try { S.emit('bag:hit', { power }) } catch (e) { }
   };
   function bagStep(dt) {                                                    // damped pendulum, L ~ 0.95 m
     if (!bagA || bagA.hidden) return;
@@ -137,6 +138,7 @@
       await UI().fadeTo(true, 700);
       const h = ((root.ODM.hour || 8) + hours) % 24; root.ODM.hour = h; if (S.state && S.state.clock) S.state.clock.hour = h;
       try { S.state.stamina = 100; if (root.__st && root.__st.rest) root.__st.rest(); } catch (e) { }
+      try { if (S.vit && S.vit.rest) S.vit.rest(label === 'sleep' ? 'sleep' : 'rest') } catch (e) { }
       await sleep(label === 'sleep' ? 1500 : 900); await UI().fadeTo(false, 900); if (msg) UI().toast(msg, 3200);
     } finally { H.busy = false; }
   }
@@ -158,6 +160,7 @@
       await UI().fadeTo(true, 900);
       const h2 = (h + n) % 24; root.ODM.hour = h2; if (S.state && S.state.clock) S.state.clock.hour = h2;
       try { S.state.stamina = 100; if (root.__st && root.__st.rest) root.__st.rest(); } catch (e) { }
+      try { if (S.vit && S.vit.rest) S.vit.rest(n >= 5 ? 'sleep' : 'nap') } catch (e) { }
       await sleep(1300); unlie(); put(-1.0, .5, Math.PI * .5); await sleep(150); await UI().fadeTo(false, 900); UI().toast('You slept until ' + hhmm(h2) + '.', 3200);
     } finally { H.busy = false; }
   };

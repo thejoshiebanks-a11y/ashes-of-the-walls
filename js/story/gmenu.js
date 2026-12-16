@@ -7,7 +7,7 @@
   'use strict';
   const S = root.STORY, GM = S.gmenu = {}; const doc = root.document; if (!doc) return;
   const UK = S.uikit || { ico: {}, i: () => '', item: () => '', ps: () => '', emblem: () => '', scene: () => '', CSS: '', GRAIN: 'none' };
-  const TABS = [['map', 'Map'], ['missions', 'Missions'], ['inventory', 'Inventory'], ['character', 'Character'], ['relationships', 'Relationships'], ['system', 'System']];
+  const TABS = [['map', 'Map'], ['missions', 'Missions'], ['inventory', 'Inventory'], ['character', 'Character'], ['relationships', 'Relationships'], ['calendar', 'Calendar'], ['system', 'System']];
   const h = (tag, p, ...kids) => { const e = doc.createElement(tag); if (p) for (const k in p) { if (k === 'text') e.textContent = p[k]; else if (k === 'class') e.className = p[k]; else if (k === 'html') e.innerHTML = p[k]; else if (k.startsWith('on')) e.addEventListener(k.slice(2), p[k]); else if (p[k] != null && p[k] !== false) e.setAttribute(k, p[k] === true ? '' : p[k]); } for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : doc.createTextNode(c)); return e; };
   const ic = (k, cls) => h('span', { class: 'uk-i ' + (cls || ''), html: UK.ico[k] || '' });
   const cap = s => String(s).replace(/^./, x => x.toUpperCase());
@@ -74,6 +74,19 @@
 
   /* ---------------------------------------------------------------- styles ---------------------------------------------------------------- */
   const CSS = `
+#sv-gm .gm-kl{flex:0 0 calc(46*var(--u))}#sv-gm .gm-kr{flex:1 1 auto}#sv-gm .gm-kl,#sv-gm .gm-kr{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}#sv-gm .gm-kl::-webkit-scrollbar,#sv-gm .gm-kr::-webkit-scrollbar{display:none}
+#sv-gm .gm-cd{display:flex;flex-direction:column;gap:calc(.3*var(--u))}#sv-gm .gm-cd .big{font:700 calc(3.6*var(--u)) 'Cinzel',serif;letter-spacing:.06em;color:var(--g2)}#sv-gm .gm-cd .dt{font-size:calc(2.3*var(--u))}
+#sv-gm .gm-cd .sn{display:inline-block;align-self:flex-start;margin-top:calc(.5*var(--u));padding:calc(.3*var(--u)) calc(1.2*var(--u));border-radius:calc(2*var(--u));border:1px solid #fff5;font:600 calc(1.7*var(--u)) 'Cinzel',serif;letter-spacing:.12em;text-transform:uppercase}
+#sv-gm .gm-cd .sn.winter{color:#cfe3ff;border-color:#7ea8d8}#sv-gm .gm-cd .sn.spring{color:#b6e8a0;border-color:#6aa85a}#sv-gm .gm-cd .sn.summer{color:#ffe08a;border-color:#c9a45c}#sv-gm .gm-cd .sn.autumn{color:#f0b07a;border-color:#b8703a}
+#sv-gm .gm-cw{display:flex;align-items:center;gap:calc(1.6*var(--u));margin-top:calc(1.2*var(--u))}#sv-gm .gm-cw b{font:700 calc(4*var(--u)) 'Cinzel',serif;display:block}#sv-gm .gm-cw small{font-size:calc(1.9*var(--u));opacity:.85}
+#sv-gm .wi svg{width:100%;height:100%;display:block}#sv-gm .wi{display:inline-block;width:calc(3*var(--u));height:calc(3*var(--u));color:var(--g2)}#sv-gm .wi.big{width:calc(7*var(--u));height:calc(7*var(--u))}
+#sv-gm .gm-fc{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(.8*var(--u))}#sv-gm .gm-fi{display:flex;flex-direction:column;align-items:center;gap:calc(.3*var(--u));padding:calc(.8*var(--u)) 0;border-radius:calc(.8*var(--u));background:rgba(0,0,0,.28);font-size:calc(1.8*var(--u))}#sv-gm .gm-fi b{font:700 calc(2*var(--u)) 'Cinzel',serif}
+#sv-gm .gm-mh{display:flex;align-items:center;justify-content:space-between;gap:calc(1.4*var(--u))}#sv-gm .gm-mh b{font:700 calc(3*var(--u)) 'Cinzel',serif;letter-spacing:.08em}
+#sv-gm .gm-mg{display:grid;grid-template-columns:repeat(7,1fr);gap:calc(.6*var(--u))}#sv-gm .gm-mg .wd{font:600 calc(1.7*var(--u)) 'Cinzel',serif;text-align:center;color:var(--g2);font-style:normal;letter-spacing:.1em}
+#sv-gm .gm-mg .ce{position:relative;min-height:calc(4.6*var(--u));border-radius:calc(.7*var(--u));background:rgba(0,0,0,.26);border:1px solid rgba(255,255,255,.08);color:inherit;padding:calc(.4*var(--u));display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;font:inherit;cursor:default}
+#sv-gm .gm-mg .ce.e{background:none;border:none}#sv-gm .gm-mg .ce b{font:700 calc(2*var(--u)) 'Cinzel',serif}#sv-gm .gm-mg .ce.past{opacity:.45}#sv-gm .gm-mg .ce .wi{position:absolute;right:calc(.4*var(--u));top:calc(.4*var(--u));width:calc(2.2*var(--u));height:calc(2.2*var(--u))}
+#sv-gm .gm-mg .ce small{font:600 calc(1.3*var(--u)) 'Cinzel',serif;color:#e8c35a;letter-spacing:.06em}#sv-gm .gm-mg .ce.story{border-color:rgba(232,195,90,.55)}#sv-gm .gm-mg .ce.today{background:rgba(201,164,92,.32);border:2px solid #e8c35a;box-shadow:0 0 calc(1.4*var(--u)) rgba(232,195,90,.45)}
+
 #sv-gm{--u:clamp(3.6px,1.55vh,9px);--g:#c9a45c;--g2:#e8c46a;--iv:#efe3c6;--dim:#a8987a;--pn:linear-gradient(rgba(38,27,17,.9),rgba(22,15,9,.93));position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;color:var(--iv);font-family:'Spectral',Georgia,serif;font-size:calc(2*var(--u));background:#120c07;-webkit-user-select:none;user-select:none;overflow:hidden;animation:gmIn .26s ease-out}
 @keyframes gmIn{from{opacity:0;transform:scale(1.015)}to{opacity:1;transform:none}}@keyframes gmTab{from{opacity:0;transform:translateY(calc(1.2*var(--u)))}to{opacity:1;transform:none}}
 #sv-gm[hidden]{display:none}#sv-gm *{box-sizing:border-box}#sv-gm button{font-family:inherit;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -385,13 +398,53 @@
     let x0 = null; stage.addEventListener('pointerdown', ev => { x0 = ev.clientX; try { stage.setPointerCapture(ev.pointerId); } catch (q) { } }); stage.addEventListener('pointermove', ev => { if (x0 == null) return; LIVE.spin(ev.clientX - x0); x0 = ev.clientX; }); const up = () => { x0 = null; }; stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
     /* right: how you are doing */
     const right = pn('gm-chr gm-col', h('div', { class: 'gm-chh' }, h('div', { class: 'gm-sub gm-sb', style: 'margin-top:0;flex:1', text: 'Condition' }), h('span', { class: 'uk-i gm-em', html: UK.emblem() })),
-      bar('hp', 'hp', 'Health', D.hp, D.hpMax), bar('sp', 'sp', 'Stamina', sp, 100),
+      bar('hp', 'hp', 'Health', D.hp, D.hpMax), bar('sp', 'sp', 'Stamina', sp, S.hud && S.hud.max ? S.hud.max() : 100), attrRows(h, ic),
       h('div', { class: 'gm-sub gm-sb', text: 'Journey' }), prof('fam', 'Friends', String(people.length)), prof('missions', 'Missions', String(qd)), prof('clock', 'Played', mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min'),
       h('div', { class: 'gm-ab' }, h('p', { class: 'it', text: 'Lives in Shiganshina District, behind Wall Maria.' })));
     c.append(left, stage, right); primary = null;
     el.classList.toggle('chs', true);
     if (LIVE.start()) stage.classList.add('is3d');
     fitPanel(left); fitPanel(right);
+  }
+
+
+  /* ---- attributes (vitals.js): five modest skills raised by doing ---- */
+  function attrRows(h, ic) {
+    const V = S.vit; if (!V) return h('span');
+    const box = h('div', { class: 'gm-at' }, h('div', { class: 'gm-sub gm-sb', text: 'Attributes' }));
+    V.ATTRS.forEach(([k, lb, d]) => { const a = V.state().a[k], need = V.need(a.lv); box.append(h('div', { class: 'gm-pf', title: d }, h('em', { text: lb, style: 'flex:0 0 calc(10.5*var(--u));white-space:nowrap' }), h('div', { class: 'gm-bar', style: 'flex:1;min-width:calc(6*var(--u));margin:0 calc(1*var(--u))' }, h('b', { style: 'width:' + (a.lv >= V.MAXLV ? 100 : Math.min(100, a.xp / need * 100)) + '%' })), h('b', { text: String(a.lv) }))); });
+    const inj = V.isInjured(); if (inj) box.append(h('p', { class: 'dim it', style: 'font-size:calc(1.7*var(--u))', text: 'Injured — a bandage, a tonic or a night’s sleep will mend it.' }));
+    return box;
+  }
+  /* ---- calendar ---- */
+  let calView = null;
+  function calendarTab(c) {
+    const C = S.cal, Wx = S.weather; if (!C || !Wx) { c.append(pn('gm-col', title('Calendar'), h('p', { class: 'dim it', text: 'The calendar is not ready yet.' }))); primary = null; return; }
+    const n = C.n(), now = C.date(n), hr = root.ODM && typeof root.ODM.hour === 'number' ? root.ODM.hour : 8, wx = Wx.now;
+    if (!calView) calView = { y: now.y, m: now.m }; const view = calView;
+    const night = hr < 5 || hr >= 20.5, icon = (night && wx.kind === 'clear') ? 'night' : wx.kind;
+    const SEAS = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
+    const storyDay = d => d >= 0 && d < 3 ? 'Day ' + (d + 1) : null;
+    const wk = (day, b) => Wx.at(day, b * 6 + 3);
+    /* left: today */
+    const fc = h('div', { class: 'gm-fc' });
+    for (let i = 0; i < 4; i++) { const t = (Math.floor(hr / 3) + 1 + i) * 3, dayN = n + Math.floor(t / 24), hh = t % 24, w = Wx.at(dayN, hh); fc.append(h('div', { class: 'gm-fi' }, h('span', { text: Wx.fmtHour(hh) }), h('span', { class: 'wi', html: Wx.icon((hh < 5 || hh >= 20.5) && w.kind === 'clear' ? 'night' : w.kind) }), h('b', { text: Math.round(w.temp) + '°' }))); }
+    const days = h('div', { class: 'gm-fc' });
+    for (let i = 1; i <= 3; i++) { const d = C.date(n + i), w = Wx.at(n + i, 13); days.append(h('div', { class: 'gm-fi' }, h('span', { text: C.DAYS[d.wd].slice(0, 3) + ' ' + d.d }), h('span', { class: 'wi', html: Wx.icon(w.kind) }), h('b', { text: Math.round(w.temp) + '°' }))); }
+    const left = pn('gm-kl gm-col', title('Today'),
+      h('div', { class: 'gm-cd' }, h('b', { class: 'big', text: C.DAYS[now.wd] }), h('span', { class: 'dt', text: now.d + ' ' + C.MONTHS[now.m] + ', Year ' + now.y }), h('span', { class: 'sn ' + now.season, text: SEAS[now.season] + (storyDay(n) ? '  ·  ' + storyDay(n) : '') })),
+      h('div', { class: 'gm-cw' }, h('span', { class: 'wi big', html: Wx.icon(icon) }), h('div', null, h('b', { text: Wx.fmtHour(hr) }), h('small', { text: Wx.phase(hr) + '  ·  ' + Wx.label(wx.kind) + '  ·  ' + Math.round(wx.temp) + '°C' }))),
+      h('div', { class: 'gm-sub gm-sb', text: 'Coming hours' }), fc, h('div', { class: 'gm-sub gm-sb', text: 'Coming days' }), days);
+    /* right: the month, with the days before and after */
+    const grid = C.grid(view.y, view.m), head = h('div', { class: 'gm-mh' }, h('button', { type: 'button', class: 'gm-btn', 'aria-label': 'Previous month', onclick: () => { view.m--; if (view.m < 0) { view.m = 11; view.y--; } render(); } }, '‹'), h('b', { text: C.MONTHS[view.m] + ' ' + view.y }), h('button', { type: 'button', class: 'gm-btn', 'aria-label': 'Next month', onclick: () => { view.m++; if (view.m > 11) { view.m = 0; view.y++; } render(); } }, '›'));
+    const tbl = h('div', { class: 'gm-mg' }); C.DAYS.forEach(d => tbl.append(h('i', { class: 'wd', text: d.slice(0, 2) })));
+    grid.forEach(row => row.forEach(cell => {
+      if (!cell) { tbl.append(h('i', { class: 'ce e' })); return; }
+      const w = Wx.at(cell.n, 13), cls = 'ce' + (cell.n === n ? ' today' : cell.n < n ? ' past' : '') + (storyDay(cell.n) ? ' story' : '');
+      tbl.append(h('button', { type: 'button', class: cls, title: C.long(C.date(cell.n)) + ' — ' + (cell.n <= n + 3 && cell.n >= n ? Wx.label(w.kind) : ''), onclick: () => { } }, h('b', { text: String(cell.d) }), (cell.n >= n && cell.n <= n + 3) || cell.n === n ? h('span', { class: 'wi', html: Wx.icon(w.kind) }) : null, storyDay(cell.n) ? h('small', { text: storyDay(cell.n) }) : null));
+    }));
+    const right = pn('gm-kr gm-col', title('Calendar'), head, tbl, h('p', { class: 'dim it', style: 'font-size:calc(1.7*var(--u))', text: 'Days pass at midnight. Weather follows the season; a sky is shown for today and the three days ahead.' }));
+    c.append(left, right); primary = { label: 'Today', ps: 'cross', run: () => { calView = null; render(); } };
   }
 
   /* ---- relationships ---- */
@@ -460,7 +513,7 @@
   }
 
   /* ---------------------------------------------------------------- shell ---------------------------------------------------------------- */
-  const HINT = { map: 'View the world map and your current location.', missions: 'Select a mission to view details.', inventory: 'View and manage your items.', character: 'View your character details.', relationships: 'Select a person and an option.', system: 'Adjust game settings to your preference.' };
+  const HINT = { map: 'View the world map and your current location.', missions: 'Select a mission to view details.', inventory: 'View and manage your items.', character: 'View your character details.', relationships: 'Select a person and an option.', calendar: 'The date, the hour, the season and the sky ahead.', system: 'Adjust game settings to your preference.' };
   /* each section sits in its own real place in the town: stills rendered by the game's own engine (assets/ui/env_*.jpg) */
   function setEnv() {
     if (!bgEl) return; const u = 'assets/ui/env_' + tab + '.jpg'; if (bgEl.dataset.u === u) return; bgEl.dataset.u = u; const im = new Image();
@@ -472,7 +525,7 @@
     if (!el) return; const keep = []; body.querySelectorAll('.gm-col,.gm-rc,.gm-info').forEach(x => keep.push(x.scrollTop));
     if (tab !== 'map') S.map.release(); if (tab !== 'character') { LIVE.stop(); el.classList.remove('chs'); } body.textContent = ''; primary = null;
     el.querySelectorAll('.gm-tab').forEach(b => b.classList.toggle('on', b.dataset.t === tab)); el.querySelector('.gm-coins b').textContent = Number(S.items.coins()).toLocaleString('en-US');
-    ({ map: mapTab, missions: missionsTab, inventory: inventoryTab, character: characterTab, relationships: relTab, system: systemTab })[tab](body);
+    ({ map: mapTab, missions: missionsTab, inventory: inventoryTab, character: characterTab, relationships: relTab, calendar: calendarTab, system: systemTab })[tab](body);
     body.querySelectorAll('.gm-col,.gm-rc,.gm-info').forEach((x, i) => { if (keep[i]) x.scrollTop = keep[i]; });
     hintEl.textContent = HINT[tab]; foot();
   }
@@ -494,7 +547,7 @@
       body, h('div', { class: 'gm-ft' }, h('span', { html: UK.emblem('em') }), hintEl, h('div', { class: 'gm-prs', style: 'display:flex;gap:calc(1.4*var(--u))' })));
     doc.body.appendChild(el);
     doc.addEventListener('keydown', ev => {
-      if (!GM.isOpen()) return; const c = ev.code, k = { KeyM: 'map', KeyJ: 'missions', KeyI: 'inventory', KeyC: 'character', KeyL: 'relationships' }[c];
+      if (!GM.isOpen()) return; const c = ev.code, k = { KeyM: 'map', KeyJ: 'missions', KeyI: 'inventory', KeyC: 'character', KeyL: 'relationships', KeyK: 'calendar' }[c];
       if (c === 'Escape' || c === 'KeyP') { ev.preventDefault(); ev.stopPropagation(); back(); }
       else if (k && !/^(INPUT|TEXTAREA)$/.test(ev.target.tagName)) { ev.preventDefault(); ev.stopPropagation(); GM.go(k); }
       else if (c === 'KeyQ' || c === 'KeyE' || c === 'BracketLeft' || c === 'BracketRight') { ev.preventDefault(); ev.stopPropagation(); step((c === 'KeyQ' || c === 'BracketLeft') ? -1 : 1); }

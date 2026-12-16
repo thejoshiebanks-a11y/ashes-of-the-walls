@@ -44,7 +44,7 @@ ok(conv(...at('anchor_home'))==='anchor_evening2','evening'); play('anchor_eveni
 // day 3
 ok(conv(...at('anchor_home'))==='anchor_day3','day3 anchor'); play('anchor_day3',[1]); ok(conv(...at('marta'))==='marta_day3','marta day3'); play('marta_day3',[0]);
 ok(!conv(...at('anchor_gate'))||true,'gate'); ok(S.quests.status('d3_last')==='active'&&S.state.quests.d3_last.done.ribbons,'ribbons bought');
-ok(conv(...at('anchor_gate'))==='anchor_gate','gate anchor appears'); ui.length=0; play('anchor_gate',[1]); ok(S.flag('wall_view')==='beyond','wall view');
+S.state.clock.hour=18;ok(conv(...at('anchor_gate'))==='anchor_gate','gate anchor appears (at dusk)'); ui.length=0; play('anchor_gate',[1]); ok(S.flag('wall_view')==='beyond','wall view');
 ok(S.quests.status('d3_last')==='done','final quest done'); ok(ui.includes('scene:breach'),'breach triggered'); play('breach_fate',[0]); ok(S.flag('breach_choice')==='hand'&&S.flag('prologue_part1_done'),'breach flags');
 ok(S.bond('anchor')>=3,'anchor bond grew across three days: '+S.bond('anchor'));
 
@@ -56,9 +56,9 @@ for(const [cid,c] of Object.entries(S.data.dialogue)){ ok(c.nodes[c.start],cid+'
     for(const fx of [...(n.fx||[]),...(n.choices||[]).flatMap(x=>x.fx||[])]){ ok(ops.has(fx.op),`${cid}.${nid} op ${fx.op}`); if(fx.op==='quest.start') ok(S.data.quests[fx.id],'quest '+fx.id) }
     if(n.s&&!['narr','player','anchor'].includes(n.s)) ok(S.data.characters[n.s],`${cid}.${nid} speaker ${n.s}`);
     for(const e of [n.if,...(n.choices||[]).map(x=>x.if),...(n.branch||[]).map(b=>b.if)].filter(Boolean)){try{S.expr(e)}catch(err){ok(false,`${cid}.${nid} expr ${e}`)}}}}
-for(const [qid,q] of Object.entries(S.data.quests)){ for(const o of q.objectives){ if(o.marker) ok(P(o.marker),`${qid}.${o.id} marker`); ok(o.on&&(o.on.startsWith('enter:')||S.data.dialogue[o.on.replace('talk:','')]),`${qid}.${o.id} event ${o.on}`)}
+for(const [qid,q] of Object.entries(S.data.quests)){ for(const o of q.objectives){ if(o.marker) ok(P(o.marker),`${qid}.${o.id} marker`); ok(o.on&&(o.on.startsWith('enter:')||/^(horse:|got3:|train:)/.test(o.on)||S.data.dialogue[o.on.replace('talk:','')]),`${qid}.${o.id} event ${o.on}`)}
   for(const fx of q.onComplete||[]) ok(ops.has(fx.op),qid+' onComplete '+fx.op)}
-for(const p of S.data.world.points){ if(p.show) try{S.expr(p.show)}catch(e){ok(false,'show '+p.show)} for(const t of p.talk||[]){ ok(S.data.dialogue[t.conv],`point ${p.id} conv ${t.conv}`); try{S.expr(t.if)}catch(e){ok(false,'expr '+t.if)} } if(p.char!=='anchor') ok(S.data.characters[p.char],'point char '+p.char) }
+for(const p of S.data.world.points){ if(p.show) try{S.expr(p.show)}catch(e){ok(false,'show '+p.show)} for(const t of p.talk||[]){ ok(S.data.dialogue[t.conv],`point ${p.id} conv ${t.conv}`); try{S.expr(t.if)}catch(e){ok(false,'expr '+t.if)} } if(p.char&&p.char!=='anchor') ok(S.data.characters[p.char],'point char '+p.char) }
 for(const z of S.data.world.zones) for(const fx of z.fx){ ok(ops.has(fx.op),'zone op'); if(fx.if) try{S.expr(fx.if)}catch(e){ok(false,'zone expr')} }
 for(const [id,n] of Object.entries(S.data.npcs)){ ok(S.data.characters[id],'npc has character '+id); ok(n.height>.5&&n.height<2,'npc height '+id) }
 const npcModels=J('../npc_models'); for(const [id,n] of Object.entries(S.data.npcs)) ok(n.kind==='creator'||npcModels[n.model],`npc ${id} model ${n.model} is packed`);

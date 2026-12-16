@@ -38,9 +38,9 @@ let pass=0,fail=0; const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('FAIL',m
     return r};
   M.pose({}); const rest=skin(M); const info=npc[key]?npc[key].info:{bodyHeight:1.62};
   ok(rest.nan===0,key+' rest has no NaN'); const hRest=rest.maxY-rest.minY;
-  if(!/^npc_(witch|maid)$/.test(key))   // these two RPM/VRChat rigs have no meaningful bare rest pose (every state plays a clip, and their clip heights below pass)
+  if(!/^(npc_(witch|maid)|horse)$/.test(key))   // these two RPM/VRChat rigs have no meaningful bare rest pose (every state plays a clip, and their clip heights below pass)
   ok(Math.abs(hRest-info.bodyHeight)<info.bodyHeight*0.12,key+` rest height ${hRest.toFixed(2)} ~ model ${info.bodyHeight.toFixed(2)} [${rest.minY.toFixed(2)},${rest.maxY.toFixed(2)}]`);
-  if(key==='colossal'||key==='armored'){ console.log(key,'static ok, height',hRest.toFixed(2)); continue }
+  if(key==='colossal'||key==='armored'||key==='horse'){ console.log(key,'static ok (quadruped, posed by js/story/horse.js), height',hRest.toFixed(2)); continue }
   const an=new A.Anim(); const res={};
   for(const [clip,t] of [['L:Unarmed Idle',0.4],['L:Standard Walk',0.3],['L:Jog Forward',0.2]]){
     an.cur=null; an.play(clip,true,1,.01); const pz=an.get(0,()=>{}); an.t=t; const q=an.get(0,()=>{}); q.k=1; M.pose(A.toDirs(q,1));

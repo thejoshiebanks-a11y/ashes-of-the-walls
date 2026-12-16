@@ -13,6 +13,7 @@
   UK.emblem = (cls) => '<svg class="' + (cls || '') + '" viewBox="0 0 64 72" aria-hidden="true"><image href="assets/ui/kit/emblem.webp" x="0" y="0" width="64" height="72" preserveAspectRatio="xMidYMid meet"/></svg>';
   /* ---- line icons (currentColor) ---- */
   UK.ico = {
+    calendar: sv('0 0 24 24', '<rect x="3.5" y="5" width="17" height="15" rx="2" ' + st() + '/><path d="M3.5 10h17M8 3v4M16 3v4" ' + st() + '/>'),
     map: sv('0 0 24 24', '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" ' + st() + '/>'),
     missions: sv('0 0 24 24', '<path d="M5 4h11l3 3v13H5z" ' + st() + '/><path d="M8 10h8M8 13.500h8M8 17h5" ' + st(1.500) + '/><path d="M16 4v3h3" ' + st(1.500) + '/>'),
     alert: sv('0 0 24 24', '<path d="M12 3v12" ' + st(2.600) + '/><circle cx="12" cy="20" r="1.500" fill="currentColor"/>'),

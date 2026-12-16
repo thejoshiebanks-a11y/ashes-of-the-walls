@@ -40,7 +40,17 @@
   "reward": {
    "coins": 10,
    "xp": 40
-  }
+  },
+  "onStart": [
+   {
+    "op": "quest.start",
+    "id": "d1_harvest"
+   },
+   {
+    "op": "quest.start",
+    "id": "d1_stable"
+   }
+  ]
  },
  "d2_gate": {
   "title": "Day 2: What the gate sees",
@@ -86,14 +96,24 @@
    "items": {
     "tea": 1
    }
-  }
+  },
+  "onStart": [
+   {
+    "op": "quest.start",
+    "id": "d2_scouts"
+   },
+   {
+    "op": "quest.start",
+    "id": "d2_training"
+   }
+  ]
  },
  "d3_last": {
   "title": "Day 3: The last good day",
   "kind": "main",
   "act": "prologue",
   "sequential": true,
-  "summary": "Spend the day with the people you love. Meet {anchor} at the gate.",
+  "summary": "Spend the day with the people you love. Meet {anchor} at the gate when the light goes.",
   "objectives": [
    {
     "id": "talk_anchor",
@@ -109,7 +129,7 @@
    },
    {
     "id": "gate",
-    "text": "Meet {anchor} at the gate square",
+    "text": "Meet {anchor} at the gate square at dusk (after 17:00)",
     "marker": "anchor_gate",
     "on": "talk:anchor_gate"
    }
@@ -123,7 +143,13 @@
   "reward": {
    "coins": 20,
    "xp": 60
-  }
+  },
+  "onStart": [
+   {
+    "op": "quest.start",
+    "id": "d3_farewells"
+   }
+  ]
  },
  "duty": {
   "title": "Duty, technically",
@@ -188,6 +214,212 @@
    "xp": 30,
    "items": {
     "tea": 1
+   }
+  }
+ },
+ "d1_harvest": {
+  "title": "Cellar stores",
+  "kind": "side",
+  "act": "prologue",
+  "summary": "Oswin's cellar is nearly bare. The farm beds west of the Old Square are ripe.",
+  "objectives": [
+   {
+    "id": "pick",
+    "text": "Harvest three vegetables at the farm",
+    "marker": "farm_pt",
+    "on": "got3:veg"
+   },
+   {
+    "id": "deliver",
+    "text": "Bring the harvest to Oswin",
+    "marker": "oswin",
+    "on": "talk:oswin_cellar"
+   }
+  ],
+  "onComplete": [
+   {
+    "op": "toast",
+    "text": "Journal updated: Cellar stores"
+   }
+  ],
+  "reward": {
+   "coins": 8,
+   "xp": 30,
+   "items": {
+    "carrot": 2
+   }
+  }
+ },
+ "d1_stable": {
+  "title": "A steady hand",
+  "kind": "side",
+  "act": "prologue",
+  "summary": "The farm keeps horses for the Scouts. Learn to sit one, move with it, and look after it.",
+  "objectives": [
+   {
+    "id": "mount",
+    "text": "Mount a horse at the farm stable",
+    "marker": "stable_pt",
+    "on": "horse:mount"
+   },
+   {
+    "id": "trot",
+    "text": "Ride at a trot or faster",
+    "on": "horse:trot"
+   },
+   {
+    "id": "feed",
+    "text": "Feed a horse a carrot, wheat or cabbage",
+    "marker": "stable_pt",
+    "on": "horse:fed"
+   }
+  ],
+  "onComplete": [
+   {
+    "op": "toast",
+    "text": "Journal updated: A steady hand"
+   }
+  ],
+  "reward": {
+   "coins": 6,
+   "xp": 40
+  }
+ },
+ "d2_scouts": {
+  "title": "The returning patrol",
+  "kind": "side",
+  "act": "prologue",
+  "sequential": true,
+  "summary": "A Scout squad is quartered at the Keep. Carry what they need across the district.",
+  "objectives": [
+   {
+    "id": "nanaba",
+    "text": "Speak to Nanaba at the Keep",
+    "marker": "nanaba",
+    "on": "talk:nanaba_patrol",
+    "give": {
+     "map": 1
+    }
+   },
+   {
+    "id": "hannes",
+    "text": "Take Nanaba's map to Hannes at the gate",
+    "marker": "hannes",
+    "on": "talk:hannes_message",
+    "take": {
+     "map": 1
+    }
+   },
+   {
+    "id": "eld",
+    "text": "Find Eld on the canal quay",
+    "marker": "eld",
+    "on": "talk:eld_quay",
+    "give": {
+     "whetstone": 1
+    }
+   },
+   {
+    "id": "report",
+    "text": "Bring Eld's whetstone back to Nanaba",
+    "marker": "nanaba",
+    "on": "talk:nanaba_report",
+    "take": {
+     "whetstone": 1
+    }
+   }
+  ],
+  "onComplete": [
+   {
+    "op": "bond",
+    "id": "nanaba",
+    "value": 1
+   },
+   {
+    "op": "toast",
+    "text": "Journal updated: The returning patrol"
+   }
+  ],
+  "reward": {
+   "coins": 15,
+   "xp": 60,
+   "items": {
+    "bandage": 2
+   }
+  }
+ },
+ "d2_training": {
+  "title": "Earn your wings",
+  "kind": "side",
+  "act": "prologue",
+  "summary": "Scouts are built before they are sent. Work at home, then on horseback.",
+  "objectives": [
+   {
+    "id": "bag",
+    "text": "Land five punches on the bag at home",
+    "marker": "home_bag",
+    "on": "train:bag5"
+   },
+   {
+    "id": "gallop",
+    "text": "Gallop a horse for a few seconds",
+    "marker": "stable_pt",
+    "on": "horse:gallop"
+   }
+  ],
+  "onComplete": [
+   {
+    "op": "toast",
+    "text": "Journal updated: Earn your wings"
+   }
+  ],
+  "reward": {
+   "coins": 6,
+   "xp": 50
+  }
+ },
+ "d3_farewells": {
+  "title": "The last good day",
+  "kind": "side",
+  "act": "prologue",
+  "summary": "Say what you mean to the people you will not see tomorrow, then watch the sun go down from the hill.",
+  "objectives": [
+   {
+    "id": "hannes",
+    "text": "Wish Hannes a quiet watch",
+    "marker": "hannes",
+    "on": "talk:hannes_day3"
+   },
+   {
+    "id": "oswin",
+    "text": "Sit with Oswin a minute",
+    "marker": "oswin",
+    "on": "talk:oswin_day3"
+   },
+   {
+    "id": "nanaba",
+    "text": "Say goodbye to Nanaba at the Keep",
+    "marker": "nanaba",
+    "on": "talk:nanaba_day3"
+   },
+   {
+    "id": "sunset",
+    "text": "Watch the sunset from Overlook Hill (after 16:30)",
+    "marker": "hill_pt",
+    "on": "enter:hill_sunset"
+   }
+  ],
+  "onComplete": [
+   {
+    "op": "toast",
+    "text": "Journal updated: The last good day"
+   }
+  ],
+  "reward": {
+   "coins": 10,
+   "xp": 80,
+   "items": {
+    "flower": 1
    }
   }
  }

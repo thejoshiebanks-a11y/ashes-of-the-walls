@@ -1122,5 +1122,268 @@
     "end": true
    }
   }
+ },
+ "oswin_cellar": {
+  "start": "a",
+  "nodes": {
+   "a": {
+    "s": "oswin",
+    "t": "Potatoes. Carrots. A cabbage with real weight to it. You went to the farm yourself? Then the cellar is saved. For a week.",
+    "next": "b"
+   },
+   "b": {
+    "s": "oswin",
+    "t": "I keep a ledger of what the walls give us. Bread, grain, stone. Nobody reads it. Somebody should.",
+    "end": true
+   }
+  }
+ },
+ "nanaba_patrol": {
+  "start": "a",
+  "nodes": {
+   "a": {
+    "s": "nanaba",
+    "t": "Scout squad, quartered here till the supply wagons clear. You look like someone who can walk in a straight line. Good. I need that.",
+    "next": "b"
+   },
+   "b": {
+    "s": "nanaba",
+    "t": "This is the district map with the Garrison’s patrol hours marked over it. The gate watch has an older copy. Put this one in Hannes’s hand, no one else’s.",
+    "next": "c"
+   },
+   "c": {
+    "s": "player",
+    "t": "",
+    "choices": [
+     {
+      "t": "“Why us and not a Garrison runner?”",
+      "next": "d1"
+     },
+     {
+      "t": "“I’ll go now.”",
+      "next": "d2",
+      "fx": [
+       {
+        "op": "bond",
+        "id": "nanaba",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   },
+   "d1": {
+    "s": "nanaba",
+    "t": "Because a runner reports upward. You report to me. Quiet routes are how the Corps stays alive.",
+    "end": true,
+    "fx": [
+     {
+      "op": "toast",
+      "text": "Nanaba trusts you with the map."
+     }
+    ]
+   },
+   "d2": {
+    "s": "nanaba",
+    "t": "Good. Walk, don’t run. People remember the runners.",
+    "end": true
+   }
+  }
+ },
+ "hannes_message": {
+  "start": "a",
+  "nodes": {
+   "a": {
+    "s": "hannes",
+    "t": "A Scout’s hand-me-down map, is it? Heh. Let’s see. Ah. Somebody finally changed the doubled watch from the north gate to ours.",
+    "next": "b"
+   },
+   "b": {
+    "s": "hannes",
+    "t": "That explains the orders. Tell your Scout I have it. And that a Garrison man still prefers a decent lunch to a good map.",
+    "next": "c"
+   },
+   "c": {
+    "s": "hannes",
+    "t": "Eld’s down on the canal quay, if she wants someone to bother. He’s mending a blade rack. Go on.",
+    "end": true
+   }
+  }
+ },
+ "eld_quay": {
+  "start": "a",
+  "nodes": {
+   "a": {
+    "s": "eld",
+    "t": "You’re Nanaba’s runner. She said someone steady would come. I have a whetstone that’s too good for these old racks.",
+    "next": "b"
+   },
+   "b": {
+    "s": "eld",
+    "t": "Tell her it’s hers; I keep a dozen. Our blades go dull on the first day beyond the walls. Mind the stones, canal spray makes them slick.",
+    "next": "c"
+   },
+   "c": {
+    "s": "player",
+    "t": "",
+    "choices": [
+     {
+      "t": "“Is it true the Corps loses most of its recruits?”",
+      "next": "d1"
+     },
+     {
+      "t": "“I’ll carry it carefully.”",
+      "next": "d2"
+     }
+    ]
+   },
+   "d1": {
+    "s": "eld",
+    "t": "Most. And the ones who come back change. That’s the honest answer. Take the whetstone.",
+    "end": true
+   },
+   "d2": {
+    "s": "eld",
+    "t": "Good. A dull blade is a dead soldier. Remember that.",
+    "end": true
+   }
+  }
+ },
+ "nanaba_report": {
+  "start": "a",
+  "nodes": {
+   "a": {
+    "s": "nanaba",
+    "t": "He kept a dozen, did he. Typical. You walked all of this and didn’t lose either thing. That’s rarer than you would think.",
+    "next": "b"
+   },
+   "b": {
+    "s": "nanaba",
+    "t": "If you ever want to ride with the Corps, learn the horses first. A scout who can’t keep a horse calm will not keep himself calm.",
+    "next": "c"
+   },
+   "c": {
+    "s": "nanaba",
+    "t": "Go and rest. Tomorrow, the walls are quiet again. Probably.",
+    "end": true,
+    "fx": [
+     {
+      "op": "bond",
+      "id": "nanaba",
+      "value": 1
+     }
+    ]
+   }
+  }
+ },
+ "nanaba_idle": {
+  "start": "a",
+  "nodes": {
+   "a": {
+    "s": "nanaba",
+    "t": "Quiet day. I distrust those.",
+    "end": true
+   }
+  }
+ },
+ "eld_idle": {
+  "start": "a",
+  "nodes": {
+   "a": {
+    "s": "eld",
+    "t": "Still mending racks. Always mending racks.",
+    "end": true
+   }
+  }
+ },
+ "hannes_day3": {
+  "start": "a",
+  "nodes": {
+   "a": {
+    "s": "hannes",
+    "t": "The Garrison’s doubled watch again tonight. Don’t let it bother you. Day’s been quiet enough.",
+    "next": "b"
+   },
+   "b": {
+    "s": "player",
+    "t": "",
+    "choices": [
+     {
+      "t": "“Have a quiet watch, Hannes.”",
+      "next": "c",
+      "fx": [
+       {
+        "op": "bond",
+        "id": "hannes",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "t": "“Watch the wall for me.”",
+      "next": "c"
+     }
+    ]
+   },
+   "c": {
+    "s": "hannes",
+    "t": "I always do, kid. I always do. That’s the whole job.",
+    "end": true
+   }
+  }
+ },
+ "oswin_day3": {
+  "start": "a",
+  "nodes": {
+   "a": {
+    "s": "oswin",
+    "t": "You sat down. Nobody does that. Everyone is busy with tomorrow.",
+    "next": "b"
+   },
+   "b": {
+    "s": "oswin",
+    "t": "The wall hums at night, you know. A low, long note, like something breathing in its sleep. I never told anyone but you.",
+    "next": "c"
+   },
+   "c": {
+    "s": "oswin",
+    "t": "Go, enjoy the evening. Look at the walls properly while you can.",
+    "end": true,
+    "fx": [
+     {
+      "op": "bond",
+      "id": "oswin",
+      "value": 1
+     }
+    ]
+   }
+  }
+ },
+ "nanaba_day3": {
+  "start": "a",
+  "nodes": {
+   "a": {
+    "s": "nanaba",
+    "t": "We ride out once the wagons clear. The Corps always says goodbye in a hurry; I’d rather do it properly.",
+    "next": "b"
+   },
+   "b": {
+    "s": "nanaba",
+    "t": "Whatever happens, keep your gas for movement and your head for deciding. That’s every lesson the Corps has, in one breath.",
+    "next": "c"
+   },
+   "c": {
+    "s": "nanaba",
+    "t": "Go and watch the sunset. I’ll tell you it is overrated, and I’ll go and watch it too.",
+    "end": true,
+    "fx": [
+     {
+      "op": "bond",
+      "id": "nanaba",
+      "value": 1
+     }
+    ]
+   }
+  }
  }
 }

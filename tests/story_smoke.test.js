@@ -108,7 +108,7 @@ window.__noGate=true; // the touch-to-begin gate needs a real touch; tests skip 
  await until(()=>S.state.day===3&&S.fsm.state==='play','day 3 begins'); ok(S.quests.status('d3_last')==='active','day 3 quest');
  // ---- Day 3 and the breach ----
  await talk('anchor_day3',[1]); await talk('marta_day3',[0]);
- ok(S.world.convFor(S.data.world.points.find(p=>p.id==='anchor_gate'))==='anchor_gate','the Anchor waits at the gate'); await sleep(40); const anchorA=LIST.find(a=>a.npcId==='anchor'); S.debug.syncActors(); const gq=S.world.pos(S.data.world.points.find(p=>p.id==='anchor_gate')); ok(Math.hypot(anchorA.x-gq.x,anchorA.z-gq.z)<0.01,'the Anchor actor walked to the gate');
+ S.state.clock.hour=18; ok(S.world.convFor(S.data.world.points.find(p=>p.id==='anchor_gate'))==='anchor_gate','the Anchor waits at the gate at dusk'); await sleep(40); const anchorA=LIST.find(a=>a.npcId==='anchor'); S.state.clock.hour=18; S.debug.syncActors(); const gq=S.world.pos(S.data.world.points.find(p=>p.id==='anchor_gate')); ok(Math.hypot(anchorA.x-gq.x,anchorA.z-gq.z)<0.01,'the Anchor actor walked to the gate');
  tapAll.pick=[1]; S.dialogue.start('anchor_gate'); await tapAll();
  await until(()=>S.fsm.state==='dialogue'&&/ground jumps/.test(document.querySelector('.sv-line').textContent),'breach dialogue'); ok(document.body.className.includes('sv-letterbox'),'letterbox on');
  tapAll.pick=[0]; await tapAll(); await until(()=>S.fsm.state==='ending'&&vis('#sv-ending'),'ending card'); ok(S.flag('breach_choice')==='hand','choice saved');

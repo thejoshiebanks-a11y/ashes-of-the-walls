@@ -385,6 +385,7 @@
     has3D: true,
     setHour: h => { root.ODM.hour = h; },
     teleport: (x, z) => { const q = G.snap(x, z); G.teleport(q.x, q.z, 0, 0.1); },
+    placeTitle: () => placeTitleShot(),                      // flyover.js: back to the title view's spot (hidden player, light, streaming)
     cineOn, gh: (x, z) => G.gh(x, z),
     project: (x, y, z) => { const E = root.__E, m = E && E.vp; if (!m) return null; return { cx: m[0] * x + m[4] * y + m[8] * z + m[12], cy: m[1] * x + m[5] * y + m[9] * z + m[13], cw: m[3] * x + m[7] * y + m[11] * z + m[15] }; },
     ensure: () => ensureModels(['colossal2', 'colossal']),
@@ -463,6 +464,7 @@
     await spawnCast();
     await settle(1300); S.fsm.set('cutscene'); applyFsm();
     AU.music(S.state.day === 3 ? 'dread' : 'calm'); AU.wind(0.04);
+    if (isNew && S.arrival) { try { const hp = S.world.resolved.anchor_home, s0 = G.snap(w.start.x, w.start.z); await S.arrival.play(openingHost, hp ? { home: [s0.x, s0.z, hp.x, hp.z, G.gh(s0.x, s0.z) || 0] } : null); } catch (e) { console.error('[arrival]', e); } cineOff(); G.teleport(x, z, yaw, 0.08); root.ODM.hour = S.state.clock.hour; AU.music(S.state.day === 3 ? 'dread' : 'calm'); AU.wind(0.04); }     // the arrival cinematic (js/story/arrival.js): the district at first light, YEAR 845, then your front door
     if (isNew && S.house) { try { await S.house.spawnInside(); } catch (e) { console.error('[house]', e); } }          // you wake up in your own room
     await UI.fadeTo(false, 900);
     if (isNew) {

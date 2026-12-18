@@ -429,10 +429,17 @@
     const d = Math.max(0, Math.min(1, dist == null ? .5 : dist)), t = now() + d * 1.6, n = noise(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(420 - d * 200, t); lp.frequency.exponentialRampToValueAtTime(70, t + 3);
     g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(1.1 - d * .5, t + .25); g.gain.setValueAtTime(.8 - d * .35, t + .7); g.gain.exponentialRampToValueAtTime(.0001, t + 3.4); n.connect(lp); lp.connect(g); out(g, .6); n.start(t); n.stop(t + 3.5);
   });
-  A.hoof = safe(function (pow, pitch) {           // one hoof on packed earth / cobble: tock + clack
-    const t = now(), p = Math.min(1.2, .35 + (pow || .5) * .6), f = 150 * (pitch || 1), g = ctx.createGain(), o = osc('triangle', f, t, t + .09); o.frequency.exponentialRampToValueAtTime(f * .55, t + .08);
-    env(g, t, .002, .08, .5 * p); o.connect(g); out(g, .1);
-    const n = noise(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = 2300 * (pitch || 1); bp.Q.value = 2; env(ng, t, .001, .035, .28 * p); n.connect(bp); bp.connect(ng); out(ng, .08); n.start(t); n.stop(t + .06);
+  A.hoof = safe(function (pow, pitch) {           // one shod hoof on earth: body thud + wooden knock + a bright iron tick + the scuff of the ground (v0.9.67c)
+    const t = now(), P = Math.min(1.2, .3 + (pow || .5) * .7), k = pitch || 1, jit = 1 + (Math.random() - .5) * .12;
+    const g = ctx.createGain(), o = osc('sine', 105 * k * jit, t, t + .16); o.frequency.exponentialRampToValueAtTime(52 * k, t + .13); env(g, t, .003, .13, .62 * P); o.connect(g); out(g, .05);          // the weight
+    const n1 = noise(), b1 = ctx.createBiquadFilter(), g1 = ctx.createGain(); b1.type = 'bandpass'; b1.frequency.value = 560 * k * jit; b1.Q.value = 1.1; env(g1, t, .002, .07, .5 * P); n1.connect(b1); b1.connect(g1); out(g1, .1); n1.start(t); n1.stop(t + .1);   // the knock
+    const n2 = noise(), b2 = ctx.createBiquadFilter(), g2 = ctx.createGain(); b2.type = 'highpass'; b2.frequency.value = 2800 * k; env(g2, t, .001, .022, .16 * P); n2.connect(b2); b2.connect(g2); out(g2, .06); n2.start(t); n2.stop(t + .04);   // the iron
+    const r = osc('triangle', 1750 * k * jit, t, t + .07), gr = ctx.createGain(); env(gr, t, .001, .05, .035 * P); r.connect(gr); out(gr, .1);
+    const n3 = noise(), b3 = ctx.createBiquadFilter(), g3 = ctx.createGain(); b3.type = 'lowpass'; b3.frequency.value = 1100; env(g3, t + .015, .01, .14, .14 * P); n3.connect(b3); b3.connect(g3); out(g3, .08); n3.start(t); n3.stop(t + .22);  // the scuff
+  });
+  A.tack = safe(function (pow) {                  // bridle rings and leather, a whisper under the stride
+    const t = now(), P = pow || .5, n = noise(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = 3600 + Math.random() * 1400; bp.Q.value = 5; env(g, t, .004, .06, .05 * P); n.connect(bp); bp.connect(g); out(g, .1); n.start(t); n.stop(t + .1);
+    const l = noise(), lb = ctx.createBiquadFilter(), lg = ctx.createGain(); lb.type = 'bandpass'; lb.frequency.value = 420; lb.Q.value = 2.5; env(lg, t, .03, .14, .045 * P); l.connect(lb); lb.connect(lg); out(lg, .04); l.start(t); l.stop(t + .2);
   });
   A.snort = safe(function () {                    // a horse blowing through its nostrils
     const t = now(), n = noise(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(700, t); bp.frequency.linearRampToValueAtTime(2200, t + .35); bp.Q.value = 1.1;

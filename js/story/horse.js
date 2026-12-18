@@ -143,9 +143,19 @@
 
   /* ---------------- sounds ---------------- */
   const au = (n, a, b) => { try { const A = S.audio; if (A && A[n]) A[n](a, b) } catch (e) { } };
+  /* real gait patterns: walk = four even beats; gallop = three-beat canter/gallop (hind, diagonal pair, lead fore) then the airborne gap. phase = strides. */
+  const GAIT_BEATS = { walk: [[0, .7], [.25, .55], [.5, .75], [.75, .6]], gallop: [[0, .8], [.19, .62], [.37, 1], [.5, 0]] };
+  Hs.GAIT_BEATS = GAIT_BEATS;
   function hoofSound(h, dt, g) {
-    const rate = g === 'walk' ? 4 / 1.0 * h.an.rate : g === 'gallop' ? 3.2 / .96 * h.an.rate : 0; if (!rate) { h.beat = 0; return }
-    h.beat += rate * dt; if (h.beat >= 1) { h.beat -= 1; const farm = S.farm && S.farm.C && Math.hypot(h.x - S.farm.C.x, h.z - S.farm.C.z) < 30, d = Math.hypot(h.x - Hs._px, h.z - Hs._pz); if (d < 55) { const p = clamp(1 - d / 55, 0, 1); au('hoof', (g === 'gallop' ? 1 : .55) * p * (h.rider === 'player' ? 1 : .75), farm ? .8 : 1.05 + .08 * (h.seed - .5)) } }
+    const rate = g === 'walk' ? 1.0 * h.an.rate : g === 'gallop' ? (1 / .96) * h.an.rate : 0; if (!rate) { h.beat = 0; h.bi = 0; return }
+    const pat = GAIT_BEATS[g], prev = h.beat || 0; h.beat = prev + rate * dt; if (h.beat >= 1) { h.beat -= 1; h.bi = 0 }
+    if (h.bi == null) h.bi = 0;
+    while (h.bi < pat.length && h.beat >= pat[h.bi][0]) {
+      const b = pat[h.bi++]; if (!b[1]) continue;
+      const farm = S.farm && S.farm.C && Math.hypot(h.x - S.farm.C.x, h.z - S.farm.C.z) < 30, d = Math.hypot(h.x - Hs._px, h.z - Hs._pz);
+      if (d < 55) { const p = clamp(1 - d / 55, 0, 1) * (h.rider === 'player' ? 1 : .75) * b[1] * (g === 'gallop' ? 1.05 : .7); au('hoof', p, (farm ? .8 : 1.05) + .08 * (h.seed - .5));
+        if (h.rider === 'player' && b[0] === 0) au('tack', g === 'gallop' ? .9 : .45) }
+    }
   }
 
   /* ---------------- behaviour: wild/idle horses, NPC rider ---------------- */
@@ -216,7 +226,7 @@
   Hs.mounted = () => mountState.on ? mountState.h : null;
   Hs.mount = h => {
     const G = S.debug && S.debug.G; if (!h || mountState.on || !G) return false; const p = G.pos(); const ms = mountState; ms.on = true; ms.h = h; ms.t = 0; ms.dir = 1; h.rider = 'player'; h.mode = 'ridden'; h.tv = 0;
-    const dx = p.x - h.x, dz = p.z - h.z; ms.side = (Math.cos(h.yaw) * dx - Math.sin(h.yaw) * dz) >= 0 ? 1 : -1; root.__mounted = true; Hs.player = S.actors.player; const rpl = S.actors.player; if (rpl) { rpl.ride = null }
+    const dx = p.x - h.x, dz = p.z - h.z; ms.side = (Math.cos(h.yaw) * dx - Math.sin(h.yaw) * dz) >= 0 ? 1 : -1; root.__mounted = true; Hs._pre = [root.__camK, root.__camH]; camK = root.__camK === undefined ? 1 : root.__camK; camH = root.__camH === undefined ? .3 : root.__camH; Hs.player = S.actors.player; const rpl = S.actors.player; if (rpl) { rpl.ride = null }
     h.wantOff = false; ms.tT = ms.gT = 0; ms.tE = ms.gE = 0; au('snort'); h.braking = false; S.emit('horse:mount', { id: h.id }); return true;
   };
   Hs.dismount = (force) => { const ms = mountState; if (!ms.on || !ms.h) return false; ms.h.wantOff = true; if (force) { ms.h.v = 0 } return true };
@@ -268,7 +278,7 @@
     seatRider(a, h, ease, ms.side || 1);
     /* the player body follows the saddle so the camera, the collision probe and everything else read the right place */
     const q = a._seat; root.ODM.tst.setH([q[0], q[1] + .25, q[2]]);
-    cam(1.55 + clamp(h.v / 7, 0, 1) * .75, .75 + clamp(h.v / 7, 0, 1) * .28, dt);
+    cam(.6 + clamp(h.v / 7, 0, 1) * .2, -.04 + clamp(h.v / 7, 0, 1) * .05, dt);          // close over-the-shoulder chase camera (v0.9.67c): the rider fills the lower third, the horizon and the land ahead fill the rest
   }
 
   /* ---------------- per-frame (called from game.js before the physics step) ---------------- */
@@ -283,7 +293,7 @@
       idleAI(h, dt, me); const brk = h.tv === 0 && h.v > 1; move(h, dt, brk); animate(h, dt, brk); if (h.npc && h.npc.actor) { const a = h.npc.actor; seatRider(a, h, 1, 1); a.hidden = hid; a.speed = 0 }
       if (h.sweat > 0 && h.v < .3) h.sweat = Math.max(0, h.sweat - dt * .004); if (h.energy < 1 && h.v < Hs.WALK) h.energy = Math.min(1, h.energy + dt * (h.mode === 'graze' ? .02 : .006));
     }
-    if (ms.on) playerTick(dt, I || {}); else if (Hs._relCam) { cam(1, .3, dt); if (Math.abs(camK - 1) < .02) { Hs._relCam = false; root.__camK = undefined; root.__camH = undefined } }
+    if (ms.on) playerTick(dt, I || {}); else if (Hs._relCam) { const pr = Hs._pre || [], tk = pr[0] === undefined ? 1 : pr[0], th = pr[1] === undefined ? .3 : pr[1]; cam(tk, th, dt); if (Math.abs(camK - tk) < .02 && Math.abs(camH - th) < .02) { Hs._relCam = false; root.__camK = pr[0]; root.__camH = pr[1] } }          // back to the on-foot lens (a teen's is closer) instead of a fixed one
     if (!ms.on) { const a = S.actors.player; if (a && a.ride) freeRider(a) }
   };
 

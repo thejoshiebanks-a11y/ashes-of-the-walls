@@ -1,11 +1,18 @@
 # Changelog
 
+## 0.9.67c
+- Arrival cinematic (js/story/arrival.js): right after character creation the game no longer sits on one street. Black, wind and a far bell; Wall Maria rises in the first light as the camera cranes up it, and YEAR 845 is struck onto the screen (stamp hit, gold light sweep, WALL MARIA · SHIGANSHINA DISTRICT, シガンシナ区). Then four connected shots over the real district as the sun climbs (the keep rooftops, the canal quay, the market) and a slow push down your own street to your front door, with subtitles, letterbox, drifting ash and the title score, then a cut to black and your room. The town's civilians keep moving while it films. Tap to skip; any failure falls back to the old flow.
+- Horse camera: a close over-the-shoulder chase camera (rider and horse fill the frame, the land ahead behind them) that pulls back slightly with speed; the on-foot lens is restored exactly after dismounting.
+- Horse sound: real gait patterns (four-beat walk, three-beat gallop with the airborne gap) and a layered hoof (body thud, knock, iron tick, ground scuff) plus bridle tack, instead of one uniform tick.
+- Tests: tests/v067c.test.js.
+
 ## 0.9.67
 - Survival (js/story/vitals.js): health with damage from falls (rolling softens them), drowning and defeat; natural recovery; stamina drained by sprinting, ODM, blades and swimming (underwater drains fastest, then health); exhaustion and injury effects; five attributes (vigor, stamina, endurance, strength, agility) that rise by use; damage numbers, red flash, status chips, XP bar. Death plays a fall animation and an overlay, then you wake at the gate.
 - Calendar and weather (js/story/weather.js): date from 28 Nov 845 (Day 1) with seasons; weather (clear, cloudy, rain, thunderstorm, fog, snow) by season, smooth 30 s blends, rain/snow particles, lightning with delayed thunder, rain sound, sky cloud cover and fog; new Calendar tab in the menu (K), date and weather in the clock pill. Story days 1-3 are driven by the story; Day 4 (the breach) is 1 Dec.
 - Horses (js/story/horse.js): six horses with real coats (chestnut, grey, bay, black, palomino, piebald) at the farm stable, one ridden by a Scout; approach, mount, ride (walk, trot, gallop, brake, turn), dismount; hoof sounds; riding levels, bond, feeding and brushing. The rider has a seated pose on the saddle.
 - The three days (js/story/days.js + data): new missions Cellar stores, A steady hand, The returning patrol (Nanaba, Hannes, Eld), Earn your wings, The last good day; Nanaba and Eld join the cast; the evening meeting waits until dusk; day-phase notices.
 - Credits: horse (henrysteve973, CC-BY 4.0).
+- Opening (js/story/flyover.js): the title screen is no longer one drifting view of the roofs: it loops five authored shots (the Wall, the Gate road, the Canal Quay, the Market roofs, the Keep) at different hours from morning to dusk, cut through black, each with a place card (kanji + name); tapping returns to the title view first, then the move to Jean's rooftop. The New Game cinematic now opens with three short shots of the district at first light (canal, gate road, market roofs) before the sky splits.
 
 ## 0.9.66
 - Canon soldiers: Marco Bott and Mina Carolina are removed (their face textures could not be made clean: a broken chin patch on Marco, a washed face and tilted head on Mina), from the crowd, the pack, the mouth anchors and the credits. Nanaba, Eld Gin and Hannes stay.

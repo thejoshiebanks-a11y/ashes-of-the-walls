@@ -550,12 +550,27 @@ function heldProc(o){clipPose('L:Unarmed Idle',0,true,o);const g=grab,t=performa
 let SW_A=null;/* swim state of the actor being posed (everybody who is in the water swims: the player's character and anyone else) */
 let RD_A=null;
 /* a seated rider (horse.js): legs astride and hanging, hands forward on the reins, the body leaning with the gait; RD_A.k is the mount/dismount swing (0 standing beside the horse, 1 in the saddle) */
-function rideProc(o){clipPose('L:Unarmed Idle',0,true,o);const R=RD_A||{k:1,ph:0,v:0,lean:0,turn:0,pull:0,bob:0,side:1},k=R.k,set=(nm,x,y,z)=>{const i=AN.pi[nm]*3,l=Math.hypot(x,y,z)||1;o.d[i]=x/l;o.d[i+1]=y/l;o.d[i+2]=z/l};if(k<.04)return;
- const sw=1-Math.min(1,Math.max(0,(k-.2)/.55)),bob=Math.sin(R.ph*Math.PI*2)*R.bob,ln=R.lean*.42-R.pull*.1,tn=Math.max(-1,Math.min(1,R.turn*.3)),w=Math.min(1,k*3);
- symTorso(o,ln+.04*bob,-tn*.55,-.12);
- for(const sd of[1,-1]){const nm=sd>0?'L':'R',up=sd===(R.side||1)?sw:0;
-  set('Bip001 '+nm+' Thigh',(.5*sd)*w+(1-w)*.05*sd,-.55*w-(1-w)*1+up*.95,(.62+up*.55)*w);set('Bip001 '+nm+' Calf',.1*sd*w,-.96,-.3*w-up*.4);
-  set('Bip001 '+nm+' UpperArm',.2*sd,-.8+R.pull*.25,(.42-R.pull*.22)*w);set('Bip001 '+nm+' Forearm',.1*sd,-.32+bob*.06,.95*w+(1-w)*.1)}}
+function rideProc(o){clipPose('L:Unarmed Idle',0,true,o);const R=RD_A||{k:1,sp:0,v:0,lean:0,turn:0,pull:0,bob:0,side:1,gait:0,acc:0,jump:0,jt:0},k=R.k,set=(nm,x,y,z)=>{const i=AN.pi[nm]*3,l=Math.hypot(x,y,z)||1;o.d[i]=x/l;o.d[i+1]=y/l;o.d[i+2]=z/l};if(k<.04)return;
+ /* v0.9.68: a rider who rides. Seated: the body rolls with the stride (once a stride at a gallop, twice at a trot, a hip sway at a walk), leans back when the horse speeds up and forward when it brakes or leaps, leans into turns and pulls the inside rein, hands follow the head's nod, heels down and knees gripping.
+    Climbing on or off (k 0..1): the near foot goes to the stirrup, the hands take the saddle, the far leg swings up and over the rump while the body leans over the withers, then drops into the seat (reverse to dismount). */
+ const TAU=Math.PI*2,sm=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)},mix=(a,b,w)=>[a[0]+(b[0]-a[0])*w,a[1]+(b[1]-a[1])*w,a[2]+(b[2]-a[2])*w],t=performance.now()*.001,sp=R.sp||0,g=R.gait||0,near=R.side||1,W=sm(.72,1,k),mt=1-W;
+ const bobA=g===3?.05*Math.sin(TAU*(sp+.1)):g===2?.035*Math.sin(TAU*2*sp):g===1?.014*Math.sin(TAU*2*sp):0,breath=.012*Math.sin(t*1.7),jmp=R.jump||0;
+ const lr=Math.max(-1,Math.min(1,(R.turn||0)*.3)),ln=R.lean*.4-R.pull*.14-(R.acc||0)*.011+jmp*.26;
+ const fwM=.2+.3*Math.sin(Math.PI*sm(0,.82,k));                                   // leaning over the saddle while climbing
+ const sway=g===1||g===2?.05*Math.sin(TAU*sp*(g===2?2:1)):0;
+ symTorso(o,(ln+bobA+breath)*W+fwM*mt,(-lr*.55+sway)*W,-.12-R.lean*.5*W);
+ for(const sd of[1,-1]){const nm=sd>0?'L':'R',isNear=sd===near,tot=Math.sin(Math.PI*Math.max(0,Math.min(1,(k-.38)/.42)));
+  /* climbing on */
+  let thM,caM,uaM=[.25*sd,-.42,.78],faM=[.1*sd,-.08,.95];
+  if(isNear){const a=sm(0,.4,k);thM=[.2*sd,-.5+.1*a,.45+.5*a];caM=[0,-.72,-.3-.5*a]}               // the foot up to the stirrup
+  else{const sw=tot;thM=[-sd*.8*sw+sd*.5*sm(.7,1,k),-1+1.55*sw*(1-sm(.78,1,k))*.9+.45*sm(.78,1,k),-.75*sw+.62*sm(.7,1,k)+.05];caM=[0,-.9+.3*sw,-.25-.7*sw]}   // the far leg swings over the rump
+  /* seated: astride, knees gripping, heels down, a little give with the stride */
+  const flap=(g>=2?.1:.04)*Math.sin(TAU*(sp*(g===2?2:1)+.3+(sd>0?0:.08))),thS=[.5*sd,-.55+.1*jmp*0,.62+.22*jmp],caS=[.1*sd,-.96,-.3+flap-.2*jmp];
+  const th=mix(thM,thS,W),ca=mix(caM,caS,W);set('Bip001 '+nm+' Thigh',th[0],th[1],th[2]);set('Bip001 '+nm+' Calf',ca[0],ca[1],ca[2]);
+  /* arms: both hands on the reins, low and forward; the one on the side of the turn draws back, the other gives; they ride the horse's head */
+  const pullSd=lr*(sd>0?-1:1),nod=g?(.07*Math.sin(TAU*(g===2?2:1)*(sp+.25)))*(g===3?1.4:1):0,brk=R.pull;
+  const uaS=[.2*sd+.05*pullSd,-.8+brk*.3,.42-brk*.2-.18*pullSd-.08*jmp],faS=[.1*sd,-.32+nod+.06*jmp,.95-.2*pullSd-brk*.12];
+  const ua=mix(uaM,uaS,W),fa=mix(faM,faS,W);set('Bip001 '+nm+' UpperArm',ua[0],ua[1],ua[2]);set('Bip001 '+nm+' Forearm',fa[0],fa[1],fa[2])}}
 function swimProc(o){clipPose('L:Unarmed Idle',0,true,o);const ph=SW_A?SW_A.ph:swimPh,set=(nm,x,y,z)=>{const i=AN.pi[nm]*3,l=Math.hypot(x,y,z)||1;o.d[i]=x/l;o.d[i+1]=y/l;o.d[i+2]=z/l},mv=SW_A?SW_A.mv:Math.min(1,Math.hypot(v[0],v[2])/1.2);
  for(const sd of[1,-1]){const nm=sd>0?'L':'R',p=ph+(sd>0?0:Math.PI),r=.5+.5*mv,q=p;
   set('Bip001 '+nm+' UpperArm',.28*sd,Math.cos(q)*r+(1-r)*.2,Math.sin(q)*r);set('Bip001 '+nm+' Forearm',.2*sd,Math.cos(q+.7)*r+(1-r)*.3,Math.sin(q+.7)*r+(1-r)*.2);

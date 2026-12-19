@@ -30,8 +30,8 @@ ok(GB.gallop.every((b,i,a)=>i===0||b[0]>a[i-1][0]),'beats are in order inside a 
 ok(/A\.hoof = safe/.test(au)&&/A\.tack = safe/.test(au)&&/'sine', 105/.test(au),'the hoof is a layered thud + knock + iron + scuff, with bridle tack');
 /* the beat scheduler, run on its own */
 const src=hz.match(/function hoofSound\(h, dt, g\) \{[\s\S]*?\n  \}\n/)[0];
-let hits=[];const S2={farm:null,audio:{hoof:(p,k)=>hits.push(p)}},Hs2={_px:0,_pz:0},clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),au2=(nm,a,b)=>{try{S2.audio[nm]&&S2.audio[nm](a,b)}catch(e){}};
-const GAIT_BEATS=GB;const run=new Function('S','Hs','clamp','au','GAIT_BEATS',src+';return hoofSound')(S2,Hs2,clamp,au2,GB);
+let hits=[];const S2={farm:null,audio:{hoofStep:(p,k)=>hits.push(p),tack(){}}},Hs2={_px:0,_pz:0},clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),au2=(nm,a,b)=>{try{S2.audio[nm]&&S2.audio[nm](a,b)}catch(e){}};
+const GAIT_BEATS=GB;const run=new Function('S','Hs','clamp','au','GAIT_BEATS','LOOP_V',src+';return hoofSound')(S2,Hs2,clamp,au2,GB,3.4);
 const hh={x:3,z:0,seed:.5,rider:'player',an:{rate:1},beat:0};for(let i=0;i<100;i++)run(hh,.01,'walk');
 ok(hits.length>=3&&hits.length<=5,'a walking horse strikes four times a second-long stride (got '+hits.length+')');
 hits=[];const g2={x:3,z:0,seed:.5,rider:'player',an:{rate:1},beat:0};for(let i=0;i<96;i++)run(g2,.01,'gallop');

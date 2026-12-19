@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.69
+- Horse sound: the supplied galloping recording (Dragon Studio) now carries the gallop as a seamless loop whose speed follows the horse's stride; walk and trot use single recorded hoof strikes, much quieter and lower-pitched, with softer tack. Credit added.
+- Rider: a new procedural seated pose. The torso rolls with each stride, leans with speed, braking, jumps and turns, the hands follow the head's nod and the inside rein pulls, legs grip the barrel. Mounting rises up the flank, swings over the saddle and drops into the seat (dismount reverses it) with no overlap of the two bodies.
+- Controls: rider-relative. Push up = go (partial = walk, full = trot, held or Shift = gallop), left/right steer toward where you push, pull down = brake. Jump (Space / JUMP) now makes the horse leap while moving. The camera follows the horse's heading unless you drag it.
+- Faces: when anyone talks, speaker and listeners look at each other's faces (absolute head height), including crowd conversations and the player.
+- House doors: ground markers in the GTA style (ring, glow, thin column of light, sparks) sized to the doorway, shown only near the door and on the street side, no longer floating or following you.
+- Tests: tests/v069.test.js.
+
 ## 0.9.68
 - Arrival cinematic (js/story/arrival.js): right after character creation the game no longer sits on one street. Black, wind and a far bell; Wall Maria rises in the first light as the camera cranes up it, and YEAR 845 is struck onto the screen (stamp hit, gold light sweep, WALL MARIA · SHIGANSHINA DISTRICT, シガンシナ区). Then four connected shots over the real district as the sun climbs (the keep rooftops, the canal quay, the market) and a slow push down your own street to your front door, with subtitles, letterbox, drifting ash and the title score, then a cut to black and your room. The town's civilians keep moving while it films. Tap to skip; any failure falls back to the old flow.
 - Horse camera: a close over-the-shoulder chase camera (rider and horse fill the frame, the land ahead behind them) that pulls back slightly with speed; the on-foot lens is restored exactly after dismounting.

@@ -145,11 +145,11 @@
   /* the person you are talking to turns body and head to you, and keeps doing so if you shift; the head looks at your head */
   function gazeTick() {
     try {
-      const pa = dActor, P = ACT.player; if (!pa || !P) return; pa._dlg = true; pa.lookPt = [P.x, (P.gy || 0) + (P._hy || .6 * (P.scale || 1)), P.z];
+      const pa = dActor, P = ACT.player; if (!pa || !P) return; pa._dlg = true; const hy = x => x._hy != null ? x._hy : (x.gy || G.gh(x.x, x.z)) + (x.scale || .4) * 1.7 * .93; pa.lookPt = [P.x, hy(P), P.z]; P.lookPt = [pa.x, hy(pa), pa.z]; P._dlgLook = true;          // eye to eye: the head height is the real, absolute one
       const n = lastChatNpc; if (n && n.actor === pa && n.q && n.q[0] && n.q[0].s === 'interacting') n.q[0].face = [P.x, P.z]; else if (!n || n.actor !== pa) pa.lookAt = [P.x, P.z];
     } catch (e) { }
   }
-  function gazeOff() { try { if (dActor) { dActor.lookPt = null; dActor._dlg = false; } } catch (e) { } }
+  function gazeOff() { try { if (dActor) { dActor.lookPt = null; dActor._dlg = false; } const P = ACT.player; if (P && P._dlgLook) { P.lookPt = null; P._dlgLook = false } } catch (e) { } }
   function dlgCamTick(dt) {                                       // a slow push-in and the faintest hand-held drift; and a watch that nobody (or nothing) has walked into the lens or in front of it
     gazeTick();
     if (!dShot || !CINE.on || !S.fsm.is('dialogue')) return; dShot.t = Math.min(dShot.dur, dShot.t + dt); const k = ease(dShot.t / dShot.dur), w = performance.now() * .001, sw = Math.sin(w * .7) * .003 * dShot.u, sh = Math.sin(w * .9 + 1) * .002 * dShot.u;

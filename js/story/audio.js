@@ -429,6 +429,20 @@
     const d = Math.max(0, Math.min(1, dist == null ? .5 : dist)), t = now() + d * 1.6, n = noise(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(420 - d * 200, t); lp.frequency.exponentialRampToValueAtTime(70, t + 3);
     g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(1.1 - d * .5, t + .25); g.gain.setValueAtTime(.8 - d * .35, t + .7); g.gain.exponentialRampToValueAtTime(.0001, t + 3.4); n.connect(lp); lp.connect(g); out(g, .6); n.start(t); n.stop(t + 3.5);
   });
+  /* the recorded gait (assets/sfx/horse_gait.wav, a galloping-horse recording): a seamless 13-stride loop whose speed follows the horse's stride rate, and three single strikes that make the quiet, dull walk */
+  let GAIT = null, gaitLoading = false, GL = null; const GSL = [[6.667, .16], [6.877, .24], [7.167, .25]], GLOOP = 6.617;
+  A.loadGait = function () { if (GAIT || gaitLoading || !ctx) return; gaitLoading = true; (async () => { try { const r = await root.fetch('assets/sfx/horse_gait.wav'); if (r.ok) { const ab = await r.arrayBuffer(); GAIT = await new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no)) } } catch (e) { } gaitLoading = false })() };
+  A.gallop = safe(function (level, rate) {                                 // level 0..1 sets the loudness (0 fades it out); rate = playback speed (1 = the recording's own 1.9 strides a second)
+    if (!GAIT) { A.loadGait(); return }
+    if (!(level > .01)) { if (GL) { const o = GL; GL = null; o.g.gain.cancelScheduledValues(now()); o.g.gain.setTargetAtTime(0, now(), .07); setTimeout(() => { try { o.s.stop() } catch (e) { } }, 450) } return }
+    if (!GL) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = GAIT; s.loop = true; s.loopStart = 0; s.loopEnd = GLOOP; g.gain.value = 0; s.connect(g); out(g, .03); s.start(now(), Math.random() * GLOOP); GL = { s, g } }
+    GL.s.playbackRate.setTargetAtTime(Math.max(.6, Math.min(1.3, rate || 1)), now(), .12); GL.g.gain.setTargetAtTime(.34 * Math.min(1, level), now(), .12);
+  });
+  A.hoofStep = safe(function (pow, pitch) {                                // one recorded strike, softened: a walking horse on packed earth is not loud
+    if (!GAIT) { A.loadGait(); return A.hoof(pow, pitch) }
+    const k = GSL[Math.floor(Math.random() * GSL.length)], s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    s.buffer = GAIT; s.playbackRate.value = (pitch || 1) * (.8 + Math.random() * .1); f.type = 'lowpass'; f.frequency.value = 1700; g.gain.value = Math.min(.3, .2 * (pow || .4)); s.connect(f); f.connect(g); out(g, .04); s.start(now(), k[0], k[1]);
+  });
   A.hoof = safe(function (pow, pitch) {           // one shod hoof on earth: body thud + wooden knock + a bright iron tick + the scuff of the ground (v0.9.67c)
     const t = now(), P = Math.min(1.2, .3 + (pow || .5) * .7), k = pitch || 1, jit = 1 + (Math.random() - .5) * .12;
     const g = ctx.createGain(), o = osc('sine', 105 * k * jit, t, t + .16); o.frequency.exponentialRampToValueAtTime(52 * k, t + .13); env(g, t, .003, .13, .62 * P); o.connect(g); out(g, .05);          // the weight

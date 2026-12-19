@@ -233,6 +233,14 @@
     for (const o of R) if (o !== n && o.actor && !o.inside) test(o.x, o.z); test(pp[0], pp[1]);
     ux += sx; uz += sz; const l = Math.hypot(ux, uz) || 1; return [ux / l, uz / l, slow];
   }
+  /* heads: whoever is in a conversation looks at the face of the person they are talking with (the speaker, or in turn each listener); someone you stop to talk to looks at yours */
+  const headY = x => x && x._hy != null ? x._hy : (x && x.gy || 0) + ((x && x.scale) || .4) * 1.7 * .93;
+  function headGaze(n, a) {
+    if (a._dlg) return; let pt = null;
+    if (n.grp && n.state === 'talking' && n.grp.m.length > 1) { const g = n.grp, sp = g.m[g.sp], me = g.m.indexOf(n); let tg = sp && sp !== n ? sp : g.m[(me + 1 + (Math.floor(T / 3.5) % (g.m.length - 1))) % g.m.length]; if (tg && tg !== n) pt = [tg.x, tg.actor ? headY(tg.actor) : headY(a), tg.z] }
+    else if (n.state === 'interacting' && n.q[0] && n.q[0].face && Math.hypot(n.q[0].face[0] - px, n.q[0].face[1] - pz) < 3) { const P = S.actors && S.actors.player; pt = [px, P ? headY(P) : headY(a), pz] }
+    if (pt) { a.lookPt = pt; n._lk = true } else if (n._lk) { a.lookPt = null; n._lk = false }
+  }
   function faceTo(n, f, dt) { if (!f) return; const fx = f.length === 2 ? f[0] : f[0], fz = f[1]; n.yaw += Nav.angDiff(n.yaw, Math.atan2(fx - n.x, fz - n.z)) * Math.min(1, dt * 5); }
   /* someone who is carrying something puts it down on the ground beside their feet before they talk to you, and picks it up again when you are done */
   function putDown(n) {
@@ -498,7 +506,7 @@
       if (n.inside) continue; try {
         if (n.actor) stepN(n, dt); else { n.acc += dt; const per = n.tier === 1 ? .2 : 1; if (n.acc >= per) { stepN(n, n.acc); n.acc = 0; } }
       } catch (e) { if (!C._err) { C._err = 1; console.error('[crowd] npc step', n.id, e); } n.q.length = 0; n.path = null; n.cool = 3; }
-      const a = n.actor; if (a) { a.x = n.x; a.z = n.z; a.yaw = n.yaw; if (n.state === 'sitting' || n.state === 'eating') a.sit = 1; }
+      const a = n.actor; if (a) { a.x = n.x; a.z = n.z; a.yaw = n.yaw; if (n.state === 'sitting' || n.state === 'eating') a.sit = 1; headGaze(n, a); }
     }
     stepGroups(dt);
     for (let b = 0; b < 4 && Q.length; b++) { const n = Q[0]; if (!n.plan || n.plan.done) { Q.shift(); continue; } if (n.plan.step(900)) Q.shift(); else break; }      // one search at a time (they share buffers), a slice of it every frame

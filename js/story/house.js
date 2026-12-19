@@ -203,28 +203,43 @@
     else { c.on = false; if (H._mf) H._mf.style.display = 'none'; }
   }
 
-  /* ---- floating green door markers (GTA style) ---- */
+  /* ---- door markers (GTA style): a glowing ring on the ground with a soft column of light, in proportion with the door, seen only when you are close to it ---- */
+  const MK_HTML = '<u class="c"></u><u class="g"></u><u class="r"></u><u class="r2"></u><i class="s s1"></i><i class="s s2"></i><i class="s s3"></i>';
   function ensureMarkers() {
     if (markers) { markers.style.display = ''; return }
     if (!doc.getElementById('hz-style')) {
       const st = doc.createElement('style'); st.id = 'hz-style';
-      st.textContent = '.hz-wrap{position:fixed;inset:0;pointer-events:none;z-index:33}.hz-m{position:absolute;left:0;top:0;width:0;height:0}.hz-m i{position:absolute;left:-17px;top:-30px;width:34px;height:34px;transform:rotate(45deg);border:3px solid #7dff9c;border-radius:6px;background:radial-gradient(circle,rgba(110,255,150,.55),rgba(60,200,100,.16));box-shadow:0 0 18px 4px rgba(90,255,140,.65),inset 0 0 10px rgba(180,255,200,.55);animation:hzb 1.5s ease-in-out infinite}.hz-m b{position:absolute;left:-1px;top:6px;width:2px;height:22px;background:linear-gradient(#7dff9c,rgba(125,255,156,0));opacity:.8}.hz-m s{position:absolute;left:-26px;top:30px;width:52px;height:16px;border:2px solid rgba(125,255,156,.8);border-radius:50%;transform:scale(1,.45);box-shadow:0 0 10px rgba(90,255,140,.6);animation:hzr 1.5s ease-in-out infinite}.hz-m.n i{border-color:#fff;box-shadow:0 0 22px 7px rgba(140,255,170,.95)}@keyframes hzb{0%,100%{transform:translateY(0) rotate(45deg)}50%{transform:translateY(-9px) rotate(45deg)}}@keyframes hzr{0%,100%{opacity:.5}50%{opacity:1}}.hz-mirror{position:fixed;inset:0;pointer-events:none;z-index:31;display:none;box-shadow:inset 0 0 120px 40px rgba(0,0,0,.65);border:14px solid rgba(40,34,28,.92);border-radius:26px}';
+      st.textContent = '.hz-wrap{position:fixed;inset:0;pointer-events:none;z-index:33;overflow:hidden}.hz-m{position:absolute;left:0;top:0;width:0;height:0;--rx:20px;--ry:6px;--h:60px;opacity:.9;will-change:transform}' +
+        '.hz-m u,.hz-m i{position:absolute;display:block}' +
+        '.hz-m .c{left:calc(var(--rx)*-1);bottom:0;width:calc(var(--rx)*2);height:var(--h);background:repeating-linear-gradient(90deg,rgba(150,255,185,.0) 0,rgba(150,255,185,.16) 14%,rgba(150,255,185,.04) 30%,rgba(150,255,185,.0) 46%),linear-gradient(to top,rgba(120,255,170,.68),rgba(120,255,170,.3) 40%,rgba(120,255,170,0));-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);animation:hzf 2.6s linear infinite;background-size:100% 100%,100% 100%}' +
+        '.hz-m .g{left:calc(var(--rx)*-1);top:calc(var(--ry)*-1);width:calc(var(--rx)*2);height:calc(var(--ry)*2);border-radius:50%;background:radial-gradient(ellipse at 50% 50%,rgba(130,255,180,.46),rgba(80,230,140,.2) 60%,rgba(80,230,140,0) 72%)}' +
+        '.hz-m .r{left:calc(var(--rx)*-1);top:calc(var(--ry)*-1);width:calc(var(--rx)*2 - 4px);height:calc(var(--ry)*2 - 4px);border-radius:50%;border:2px solid rgba(190,255,215,.95);box-shadow:0 0 10px 1px rgba(110,255,165,.8),inset 0 0 10px rgba(110,255,165,.55)}' +
+        '.hz-m .r2{left:calc(var(--rx)*-.62);top:calc(var(--ry)*-.62);width:calc(var(--rx)*1.24);height:calc(var(--ry)*1.24);border-radius:50%;border:1px solid rgba(190,255,215,.5)}' +
+        '.hz-m .s{width:3px;height:3px;border-radius:50%;background:#d6ffe4;box-shadow:0 0 6px 2px rgba(120,255,170,.9);bottom:0;opacity:0}.hz-m .s1{left:calc(var(--rx)*-.5);animation:hzs 2.2s linear infinite}.hz-m .s2{left:calc(var(--rx)*.1);animation:hzs 2.9s .8s linear infinite}.hz-m .s3{left:calc(var(--rx)*.55);animation:hzs 2.5s 1.4s linear infinite}' +
+        '.hz-m.n{opacity:1}.hz-m.n .r{border-color:#fff;box-shadow:0 0 14px 3px rgba(150,255,190,.95),inset 0 0 12px rgba(150,255,190,.7)}' +
+        '@keyframes hzf{from{background-position:0 0,0 0}to{background-position:var(--rx) 0,0 0}}@keyframes hzs{0%{opacity:0;transform:translateY(0)}15%{opacity:.95}100%{opacity:0;transform:translateY(calc(var(--h)*-.95))}}';
       doc.head.appendChild(st);
     }
     markers = doc.createElement('div'); markers.className = 'hz-wrap'; doc.body.appendChild(markers);
     markers._els = {};
   }
+  /* put a marker on the ground at world (x,y,z): ring radius r, column height ht, both measured in the world and projected, so it is always the size of the doorway it marks */
+  function putMarker(key, x, y, z, r, ht, near) {
+    ensureMarkers(); let e = markers._els[key]; if (!e) { e = markers._els[key] = doc.createElement('div'); e.className = 'hz-m'; e.innerHTML = MK_HTML; markers.appendChild(e) }
+    const G_ = G(), c = G_.project(x, y, z); if (!c || c.cw <= 0) { e.style.display = 'none'; return }
+    const nx = c.cx / c.cw, ny = c.cy / c.cw; if (Math.abs(nx) > 1.25 || Math.abs(ny) > 1.25) { e.style.display = 'none'; return }
+    const a = G_.project(x + r, y, z), b = G_.project(x, y, z + r), t = G_.project(x, y + ht, z); if (!a || !b || !t || a.cw <= 0 || b.cw <= 0 || t.cw <= 0) { e.style.display = 'none'; return }
+    const W_ = innerWidth, H_ = innerHeight, X = (nx * .5 + .5) * W_, Y = (1 - (ny * .5 + .5)) * H_, sx = q => (q.cx / q.cw * .5 + .5) * W_, sy = q => (1 - (q.cy / q.cw * .5 + .5)) * H_;
+    const rx = Math.max(Math.abs(sx(a) - X), Math.abs(sx(b) - X), 3), ry = Math.max(Math.abs(sy(a) - Y), Math.abs(sy(b) - Y), 1.5), hp = Math.max(4, Y - sy(t));
+    e.style.display = ''; e.className = 'hz-m' + (near ? ' n' : ''); e.style.setProperty('--rx', rx.toFixed(1) + 'px'); e.style.setProperty('--ry', ry.toFixed(1) + 'px'); e.style.setProperty('--h', Math.min(hp, H_ * .6).toFixed(1) + 'px'); e.style.transform = 'translate(' + X.toFixed(1) + 'px,' + Y.toFixed(1) + 'px)';
+  }
+  function hideMarker(k) { if (markers && markers._els[k]) markers._els[k].style.display = 'none' }
   function markerTick(me) {
-    if (!markers) return; const G_ = G(); const W_ = innerWidth, H_ = innerHeight;
+    if (!markers) return;
     for (const k in DOORS) {
-      const d = DOORS[k], vis = H.inside && !H.busy && !mirrorOn && (d.inside ? cab === d.cab : cab == null);
-      let e = markers._els[k]; if (!e) { e = markers._els[k] = doc.createElement('div'); e.className = 'hz-m'; e.innerHTML = '<i></i><b></b><s></s>'; markers.appendChild(e); }
-      if (!vis) { e.style.display = 'none'; continue }
-      const p = W(d.x, .95, d.z), pr = G_.project(p[0], p[1], p[2]);
-      if (!pr || pr.cw <= 0) { e.style.display = 'none'; continue }
-      const nx = pr.cx / pr.cw, ny = pr.cy / pr.cw; if (Math.abs(nx) > 1.1 || Math.abs(ny) > 1.1) { e.style.display = 'none'; continue }
-      const near = Math.hypot(me.x - (OX + d.x), me.z - (OZ + d.z)) < 1.0;
-      e.style.display = ''; e.className = 'hz-m' + (near ? ' n' : ''); e.style.transform = 'translate(' + ((nx * .5 + .5) * W_).toFixed(1) + 'px,' + ((1 - (ny * .5 + .5)) * H_).toFixed(1) + 'px)';
+      const d = DOORS[k], vis = H.inside && !H.busy && !mirrorOn && (d.inside ? cab === d.cab : cab == null), dist = Math.hypot(me.x - (OX + d.x), me.z - (OZ + d.z));
+      if (!vis || dist > 4.5) { hideMarker(k); continue }
+      const p = W(d.x, 0, d.z); putMarker(k, p[0], p[1] + .01, p[2], d.out ? .3 : .24, .85, dist < 1.0);
     }
   }
 
@@ -252,13 +267,12 @@
   }
   let outN = 0;
   H.outTick = function (me) {                                                // outside: a marker over your front door, and the prompt when you are at it
-    if (!ready || H.inside) { if (markers && markers._els.ext) markers._els.ext.style.display = 'none'; return null }
+    if (!ready || H.inside) { hideMarker('ext'); return null }
     if (outN++ % 30 === 0) attach(); if (doorY == null || outN === 1) setDoor();
-    ensureMarkers(); const d = CFG.ext.door, dist = Math.hypot(me.x - d.x, me.z - d.z), G_ = G();
-    let e = markers._els.ext; if (!e) { e = markers._els.ext = doc.createElement('div'); e.className = 'hz-m'; e.innerHTML = '<i></i><b></b><s></s>'; markers.appendChild(e); }
-    const pr = dist < 70 && !H.busy ? G_.project(d.x - Math.sin(d.yaw) * .1, doorY + 1.72, d.z - Math.cos(d.yaw) * .1) : null;
-    if (!pr || pr.cw <= 0 || Math.abs(pr.cx / pr.cw) > 1.1 || Math.abs(pr.cy / pr.cw) > 1.1) e.style.display = 'none';
-    else { const nx = pr.cx / pr.cw, ny = pr.cy / pr.cw; e.style.display = ''; e.className = 'hz-m' + (dist < 1.9 ? ' n' : ''); e.style.transform = 'translate(' + ((nx * .5 + .5) * innerWidth).toFixed(1) + 'px,' + ((1 - (ny * .5 + .5)) * innerHeight).toFixed(1) + 'px)'; }
+    const d = CFG.ext.door, dist = Math.hypot(me.x - d.x, me.z - d.z);
+    if (CFG.ext._out === undefined) CFG.ext._out = ((me.x - d.x) * Math.sin(d.yaw) + (me.z - d.z) * Math.cos(d.yaw)) >= 0 ? 1 : -1;       // the street side: where you were when it was first needed
+    if (dist > 24 || H.busy) hideMarker('ext');
+    else { const o = CFG.ext._out * .62; putMarker('ext', d.x + Math.sin(d.yaw) * o, doorY + .02, d.z + Math.cos(d.yaw) * o, .34, .95, dist < 1.9) }
     return dist < 1.9 && !H.busy ? { label: 'Enter your house', run: () => H.enter() } : null;
   };
   /* where the exterior front door is: read from world.json (start.house) once data is loaded */

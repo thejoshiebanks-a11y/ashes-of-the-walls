@@ -134,7 +134,7 @@
 
   /* obstacles: three rays ahead at the horse's height */
   function blocked(h, dx, dz, d) {
-    const W = root.__world; if (!W || !W.cast) return false; const L = Math.hypot(dx, dz) || 1, fx = dx / L, fz = dz / L, rx = fz, rz = -fx, y = h.y + .3, wd = .2;
+    const W = root.__world; if (!W || !W.cast) return false; const L = Math.hypot(dx, dz) || 1, fx = dx / L, fz = dz / L, rx = fz, rz = -fx, y = h.y + .3 + (h.bob || 0), wd = .2;
     for (const s of [0, -wd, wd]) { const o = [h.x + rx * s, y, h.z + rz * s], r = W.cast(o, [fx, 0, fz], d + .45); if (r && r.t < d + .35) return true } return false;
   }
   function canStep(h, nx, nz) {                                              // not into the water, not up or down a wall
@@ -145,7 +145,8 @@
   const au = (n, a, b) => { try { const A = S.audio; if (A && A[n]) A[n](a, b) } catch (e) { } };
   /* real gait patterns: walk = four even beats; gallop = three-beat canter/gallop (hind, diagonal pair, lead fore) then the airborne gap. phase = strides. */
   const GAIT_BEATS = { walk: [[0, .7], [.25, .55], [.5, .75], [.75, .6]], gallop: [[0, .8], [.19, .62], [.37, 1], [.5, 0]] };
-  Hs.GAIT_BEATS = GAIT_BEATS;
+  Hs.GAIT_BEATS = GAIT_BEATS; const LOOP_V = 3.4, LOOP_HZ = 1.92;            // the recording is a gallop at 1.92 strides a second
+  let dtLast = .016;
   function hoofSound(h, dt, g) {
     const rate = g === 'walk' ? 1.0 * h.an.rate : g === 'gallop' ? (1 / .96) * h.an.rate : 0; if (!rate) { h.beat = 0; h.bi = 0; return }
     const pat = GAIT_BEATS[g], prev = h.beat || 0; h.beat = prev + rate * dt; if (h.beat >= 1) { h.beat -= 1; h.bi = 0 }
@@ -153,8 +154,9 @@
     while (h.bi < pat.length && h.beat >= pat[h.bi][0]) {
       const b = pat[h.bi++]; if (!b[1]) continue;
       const farm = S.farm && S.farm.C && Math.hypot(h.x - S.farm.C.x, h.z - S.farm.C.z) < 30, d = Math.hypot(h.x - Hs._px, h.z - Hs._pz);
-      if (d < 55) { const p = clamp(1 - d / 55, 0, 1) * (h.rider === 'player' ? 1 : .75) * b[1] * (g === 'gallop' ? 1.05 : .7); au('hoof', p, (farm ? .8 : 1.05) + .08 * (h.seed - .5));
-        if (h.rider === 'player' && b[0] === 0) au('tack', g === 'gallop' ? .9 : .45) }
+      if (h.rider === 'player' && g === 'gallop' && h.v >= LOOP_V) { if (b[0] === 0) au('tack', .8); continue }                     // the recorded gallop loop carries this one
+      if (d < 55) { const p = clamp(1 - d / 55, 0, 1) * (h.rider === 'player' ? 1 : .8) * b[1] * (g === 'gallop' ? 1 : .55); au('hoofStep', p, (farm ? .9 : 1.02) + .08 * (h.seed - .5));
+        if (h.rider === 'player' && b[0] === 0) au('tack', g === 'gallop' ? .8 : .3) }
     }
   }
 
@@ -198,7 +200,8 @@
     if (h.stopT > 0) { h.stopT -= dt; if (h.stopT <= 0) h.stopT = 0 }
     if (g === 'stand' && h.v < .15) {
       if (h.mode === 'graze' && !h.rider) play(h, 'eat', true, 1, .5); else if (h.rider) play(h, 'idle2', true, .9, .35); else play(h, h.idleClip || 'idle1', true, 1, .45);
-    } else { const [c, r] = Hs.clipFor(h.v, h.turn); play(h, c, true, r, .22) }
+    } else if (h.jump) { play(h, 'jump_run', false, 2.04 / h.jump.dur, .12) }
+    else { const [c, r] = Hs.clipFor(h.v, h.turn); play(h, c, true, r, .22) }
     if (stopping) { /* slowing from a gallop: keep the gait, it eases out with the speed */ }
     advance(h, dt); pose(h); place(h);
     h.a.x = h.x; h.a.z = h.z; h.a.y = h.y; h.a.yaw = h.yaw; hoofSound(h, dt, g);
@@ -207,15 +210,23 @@
   /* ---------------- the rider (player or soldier) ---------------- */
   const mountState = { on: false, t: 0, h: null, dir: 1, from: null, phase: 0 };
   let me = null;                                                             // latest player info {x,z,sp}
-  function setRide(a, h, k) {                                                // k: 0 on the ground … 1 seated; also the gait feed for the pose
-    a.ride = a.ride || { yaw: h.yaw, ph: 0, v: 0, lean: 0, turn: 0, pull: 0, k: 0, lift: 0 }; const R = a.ride; R.yaw = h.yaw; R.v = h.v; R.turn = h.turn; R.k = k; R.lean = clamp(h.v / 7, 0, 1); R.pull = h.braking ? 1 : 0; R.bob = h.v > Hs.TROT ? 1 : h.v > Hs.WALK ? .55 : .15;
-    R.ph += (h.v > .2 ? (h.an.rate * (h.v > Hs.WALK ? 6.5 : 4.2)) : 0) * (1 / 60);
+  function setRide(a, h, k, side) {                                          // k: 0 on the ground … 1 seated; also the gait feed for the pose (game.js rideProc)
+    a.ride = a.ride || { yaw: h.yaw, sp: 0, v: 0, lean: 0, turn: 0, pull: 0, k: 0, bob: 0, side: 1, gait: 0, acc: 0, jump: 0, jt: 0, _pv: h.v }; const R = a.ride, c = CL.clips[h.an.cur], dur = (c && c.dur) || 1;
+    R.yaw = h.yaw; R.v = h.v; R.turn = h.turn; R.k = k; R.side = side || 1; R.sp = ((h.an.t / dur) % 1 + 1) % 1; R.lean = clamp(h.v / 7, 0, 1); R.pull = h.braking ? 1 : 0;
+    R.gait = h.v > Hs.TROT ? 3 : h.v > Hs.WALK ? 2 : h.v > .2 ? 1 : 0; R.bob = [0, .3, .55, 1][R.gait];
+    R.acc += (clamp((h.v - R._pv) / Math.max(.005, dtLast), -8, 8) - R.acc) * .12; R._pv = h.v;                // leans back as it speeds up, forward as it brakes
+    R.jt = h.jump ? clamp(h.jump.t / h.jump.dur, 0, 1) : 0; R.jump = h.jump ? Math.sin(Math.PI * R.jt) : 0;
   }
-  function seatRider(a, h, k, side) {                                        // puts the actor's pelvis on the saddle (k = 1) or on the way up from the ground at the horse's side
+  const sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x) };
+  const SIDE_OFF = .34;                                                        // how far beside the saddle the rider stands (clear of the barrel)
+  function seatRider(a, h, k, side, ms) {                                    // puts the actor's pelvis on the saddle (k = 1) or on the way up/down the horse's flank
     const s = seatPos(h); h.seat = s; a.fly = .0001;
-    const sd = side || 1, ox = Math.cos(h.yaw) * sd * (.5 * SC * 1.8) * (1 - k), oz = -Math.sin(h.yaw) * sd * (.5 * SC * 1.8) * (1 - k);
-    a._seat = [s[0] + ox, (h.y + .34) + (s[1] - (h.y + .34)) * k + Math.sin(k * Math.PI) * .2, s[2] + oz];
-    setRide(a, h, k); a.yaw = h.yaw; a.x = h.x; a.z = h.z; a.gy = h.y;
+    const sd = side || 1, e1 = sm(0, .4, k), e2 = sm(.4, .78, k), e3 = sm(.78, 1, k), off = SIDE_OFF * (1 - e2), ox = Math.cos(h.yaw) * sd * off, oz = -Math.sin(h.yaw) * sd * off;
+    const gx = s[0] + ox, gz = s[2] + oz, base = groundAt(gx, gz) + .34, peak = s[1] + .15, y = base + (peak - base) * e1 + (s[1] - peak) * e3;
+    let x = gx, z = gz, yaw = h.yaw;
+    if (ms && ms.p0 && ms.dir > 0 && k < .4) { const w = sm(0, .28, k); x = ms.p0[0] + (gx - ms.p0[0]) * w; z = ms.p0[1] + (gz - ms.p0[1]) * w; const dy = wrap(h.yaw - ms.y0); yaw = ms.y0 + dy * sm(0, .3, k) }         // walk in from wherever you stood
+    a._seat = [x, y, z];
+    setRide(a, h, k, sd); a.yaw = yaw; a.x = h.x; a.z = h.z; a.gy = h.y;
     a.onPose = (act, M, mm) => { const pi = M.pelvis !== undefined ? M.pelvis : (M.pelvis = M.id('Bip001 Pelvis')); if (pi < 0 || !act._seat) return; const w = M.W[pi], px = mm[0] * w[12] + mm[4] * w[13] + mm[8] * w[14] + mm[12], py = mm[1] * w[12] + mm[5] * w[13] + mm[9] * w[14] + mm[13], pz = mm[2] * w[12] + mm[6] * w[13] + mm[10] * w[14] + mm[14], lift = (act.scale || 1) * .02; mm[12] += act._seat[0] - px; mm[13] += act._seat[1] + lift - py; mm[14] += act._seat[2] - pz };
   }
   function freeRider(a) { if (!a) return; a.ride = null; a.fly = 0; a._seat = null; a.onPose = null }
@@ -227,7 +238,7 @@
   Hs.mount = h => {
     const G = S.debug && S.debug.G; if (!h || mountState.on || !G) return false; const p = G.pos(); const ms = mountState; ms.on = true; ms.h = h; ms.t = 0; ms.dir = 1; h.rider = 'player'; h.mode = 'ridden'; h.tv = 0;
     const dx = p.x - h.x, dz = p.z - h.z; ms.side = (Math.cos(h.yaw) * dx - Math.sin(h.yaw) * dz) >= 0 ? 1 : -1; root.__mounted = true; Hs._pre = [root.__camK, root.__camH]; camK = root.__camK === undefined ? 1 : root.__camK; camH = root.__camH === undefined ? .3 : root.__camH; Hs.player = S.actors.player; const rpl = S.actors.player; if (rpl) { rpl.ride = null }
-    h.wantOff = false; ms.tT = ms.gT = 0; ms.tE = ms.gE = 0; au('snort'); h.braking = false; S.emit('horse:mount', { id: h.id }); return true;
+    ms.p0 = [p.x, p.z]; ms.y0 = rpl ? rpl.yaw : h.yaw; ms.fullT = 0; ms.manual = 0; ms._wy = undefined; ms.jk = true; h.jump = null; h.wantOff = false; ms.tT = ms.gT = 0; ms.tE = ms.gE = 0; au('snort'); h.braking = false; S.emit('horse:mount', { id: h.id }); return true;
   };
   Hs.dismount = (force) => { const ms = mountState; if (!ms.on || !ms.h) return false; ms.h.wantOff = true; if (force) { ms.h.v = 0 } return true };
   function doDismount() { const ms = mountState, h = ms.h; ms.dir = -1; ms.t = Math.min(ms.t, 1) }
@@ -251,19 +262,30 @@
   function playerTick(dt, I) {                                               // I: {K, sv, T, yaw}
     const ms = mountState, h = ms.h, G = S.debug.G, a = S.actors.player; if (!a) return;
     const K = I.K || {}, T = I.T || {}, sk = I.sv || [0, 0], fwd = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) - sk[1], side = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + sk[0];
-    ms.t += dt * ms.dir / .8;                                                // the swing over the saddle takes 0.8 s
+    ms.t += dt * ms.dir / (ms.dir > 0 ? 1.5 : 1.3);                         // climbing on takes 1.5 s, getting down 1.3 s: up the flank, over the saddle, down into it
     if (ms.dir > 0 && ms.t >= 1) ms.t = 1; if (ms.dir < 0 && ms.t <= 0) { /* feet on the ground */
-      const sd = ms.side || 1, ox = Math.cos(h.yaw) * sd * .42, oz = -Math.sin(h.yaw) * sd * .42; root.ODM.tst.setH([h.x + ox, groundAt(h.x + ox, h.z + oz) + (root.__actors.HH || 1.6) + .05, h.z + oz]); h.rider = null; h.mode = 'idle'; h.modeT = 3; h.wantOff = false; freeRider(a); ms.on = false; ms.h = null; root.__mounted = false; if (S.hud) S.hud.setRiding && S.hud.setRiding(false); if (S.vit) S.vit.rt.riding = false; Hs._relCam = true; return }
+      const sd = ms.side || 1, ox = Math.cos(h.yaw) * sd * SIDE_OFF, oz = -Math.sin(h.yaw) * sd * SIDE_OFF; root.ODM.tst.setH([h.x + ox, groundAt(h.x + ox, h.z + oz) + (root.__actors.HH || 1.6) + .05, h.z + oz]); h.rider = null; h.mode = 'idle'; h.modeT = 3; h.wantOff = false; freeRider(a); ms.on = false; ms.h = null; root.__mounted = false; if (S.hud) S.hud.setRiding && S.hud.setRiding(false); if (S.vit) S.vit.rt.riding = false; Hs._relCam = true; return }
     const k = clamp(ms.t, 0, 1), ease = k * k * (3 - 2 * k);
-    /* steering: the stick (or WASD) is read relative to the camera; the horse turns toward it, slower the faster it goes */
-    const mag = clamp(Math.hypot(fwd, side), 0, 1), sprint = K.ShiftLeft || K.ShiftRight || T.gas, brk = K.KeyX || T.brake || h.wantOff;
-    const top = Hs.topSpeed(Hs.level(), bond(h)), tired = h.energy < .12, cap = tired ? Hs.TROT - .2 : sprint ? top : Hs.TROT - .15;
+    /* controls are the rider's: push up = go, left/right = steer that way (the camera swings in behind), pull down or X = brake. A partial push walks, a full push trots, a held full push (or the dash button) gallops. */
+    const thr = clamp(fwd, -1, 1), str = clamp(side, -1, 1), go = Math.max(0, thr), sprint = K.ShiftLeft || K.ShiftRight || T.gas, brk = K.KeyX || T.brake || h.wantOff || thr < -.35;
+    ms.fullT = go > .94 && !brk ? (ms.fullT || 0) + dt : Math.max(0, (ms.fullT || 0) - dt * 2);
+    const top = Hs.topSpeed(Hs.level(), bond(h)), tired = h.energy < .12, wantGallop = (sprint || ms.fullT > .7) && !tired, cap = wantGallop ? top : Hs.TROT - .15;
     let tv = 0;
-    if (ms.dir > 0 && ease >= .9 && !brk) {
-      if (mag > .1) { const cy = I.yaw, wx = (fwd * Math.sin(cy) + side * Math.cos(cy)), wz = (fwd * Math.cos(cy) - side * Math.sin(cy)); h.tgtYaw = Math.atan2(wx, wz); tv = Hs.WALK * .3 + (cap - Hs.WALK * .3) * Math.pow(mag, 1.3) * (mag > .94 ? 1 : .86); if (mag < .38) tv = Math.min(tv, Hs.WALK - .1) }
+    if (ms.dir > 0 && ease >= .98 && !brk) {
+      if (go > .08 || Math.abs(str) > .25) {
+        const mag = Math.max(go, Math.abs(str) * .42);
+        tv = Hs.WALK * .3 + (cap - Hs.WALK * .3) * Math.pow(mag, 1.3) * (mag > .94 ? 1 : .86); if (mag < .38) tv = Math.min(tv, Hs.WALK - .1);
+        h.tgtYaw = wrap(h.yaw + str * 1.3);                                // the stick says where to head, relative to the horse
+      }
     }
+    /* the jump button: a hop over a fence or a crate, only from a moving horse */
+    const jk = !!(K.Space || T.jump || T.reel);
+    if (jk && !ms.jk && !h.jump && ease >= 1 && h.v > 1.1 && !brk && h.energy > .08) { const dur = clamp(1.3 - h.v * .035, .9, 1.2); h.jump = { t: 0, dur, amp: .36 + Math.min(.16, h.v * .02) }; h.energy = Math.max(0, h.energy - .03); au('snort'); S.emit('horse:jump', { id: h.id }) }
+    ms.jk = jk;
+    if (h.jump) { h.jump.t += dt; tv = Math.max(tv, Math.min(top, Math.max(h.v, 2.6))); if (h.jump.t >= h.jump.dur) { h.jump = null; h.landT = .35 } }
     h.braking = !!brk && h.v > .5; if (brk) tv = 0; h.tv = tv;
     const was = move(h, dt, !!brk);
+    h.bob = h.jump ? h.jump.amp * Math.sin(Math.PI * clamp(h.jump.t / h.jump.dur, 0, 1)) : 0; if (h.landT > 0) h.landT -= dt;
     h.stopT = 0;
     /* energy, sweat, bond and riding experience */
     const use = Hs.energyUse(h.v, bond(h)); h.energy = clamp(h.energy - use * dt + (h.v < Hs.WALK ? .012 * dt * (1 + bond(h)) : 0), 0, 1); if (h.v > Hs.TROT) h.sweat = clamp(h.sweat + dt * .03, 0, 1);
@@ -275,7 +297,14 @@
     if (h.wantOff && h.v < .5 && ms.dir > 0) doDismount();
     if (!h.wantOff && h.energy <= .01 && h.v > Hs.TROT) { /* spent: it drops to a trot by itself (cap above) */ }
     animate(h, dt, h.braking);
-    seatRider(a, h, ease, ms.side || 1);
+    seatRider(a, h, ease, ms.side || 1, ms);
+    const st = root.__st;                                                      // the camera swings in behind the horse as it moves, unless you are dragging it yourself
+    if (st && ms.dir > 0 && ease >= 1) {
+      if (ms._wy !== undefined && Math.abs(wrap(st.wyaw - ms._wy)) > .004) ms.manual = 2.4; ms.manual = Math.max(0, (ms.manual || 0) - dt);
+      if (!ms.manual && h.v > .6) { st.wyaw = wrap(st.wyaw + wrap(h.yaw - st.wyaw) * Math.min(1, dt * (1.1 + h.v * .2))); if (st.wpitch !== undefined) st.wpitch += (.2 - st.wpitch) * Math.min(1, dt * .8) }
+      ms._wy = st.wyaw;
+    }
+    au('gallop', h.v >= LOOP_V && !h.jump ? clamp((h.v - 3) / 3.4, .3, 1) : 0, (h.an.rate / .96) / LOOP_HZ);
     /* the player body follows the saddle so the camera, the collision probe and everything else read the right place */
     const q = a._seat; root.ODM.tst.setH([q[0], q[1] + .25, q[2]]);
     const arc = ms.t < 1 ? .24 * (1 - ms.t) : 0; cam(.6 + arc + clamp(h.v / 7, 0, 1) * .2, -.04 + arc * .3 + clamp(h.v / 7, 0, 1) * .05, dt);          // a touch wider while climbing on or off so the whole horse stays in frame          // close over-the-shoulder chase camera (v0.9.67c): the rider fills the lower third, the horizon and the land ahead fill the rest
@@ -286,7 +315,8 @@
   (function () { const d = root.document; if (!d || d.getElementById('hz-css')) return; const st = d.createElement('style'); st.id = 'hz-css';          // while riding, the action prompt is a small strip beside the buttons (like the reference), so the rider and horse stay clear in the frame
     st.textContent = 'body.hz-ride .sv-talk{left:auto!important;right:calc(var(--sv-safe-r,0px) + 25vw)!important;bottom:calc(var(--sv-safe-b,0px) + 3.5vh)!important;transform:none!important;min-height:0!important;padding:4px 16px 4px 6px!important;font-size:.82em;opacity:.82}body.hz-ride .sv-talk-k{width:clamp(20px,4.6vh,28px)!important;height:clamp(20px,4.6vh,28px)!important}'; d.head.appendChild(st); })();
   Hs.tick = function (dt, I) {
-    try { root.document.body.classList.toggle('hz-ride', !!mountState.on) } catch (e) { }
+    dtLast = dt || .016; try { root.document.body.classList.toggle('hz-ride', !!mountState.on) } catch (e) { }
+    if (!mountState.on && Hs._loop) { Hs._loop = false; au('gallop', 0) } if (mountState.on) { Hs._loop = true; if (!Hs._gl) { Hs._gl = 1; au('loadGait') } }
     if (!ready || !horses.length) return; dt = Math.min(.05, dt); const G = S.debug && S.debug.G; if (!G) return; const p = G.pos(); me = { x: p.x, z: p.z, sp: (I && I.sp) || 0 }; Hs._px = p.x; Hs._pz = p.z;
     const ms = mountState;
     for (const h of horses) {

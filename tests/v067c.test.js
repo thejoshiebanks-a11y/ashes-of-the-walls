@@ -16,12 +16,12 @@ ok(/YEAR/.test(ar)&&/845/.test(ar)&&/WALL MARIA/.test(ar)&&/シガンシナ区/.
 ok(/pointerdown/.test(ar)&&/run\.dead/.test(ar),'a tap skips it');
 ok(/UI\.fadeTo\(false/.test(ar)&&/UI\.fadeTo\(true/.test(ar),'the story fade is lifted for the film and handed back black for the room');
 ok(/S\.arrival\.play\(openingHost/.test(mi)&&mi.indexOf('S.arrival.play')<mi.indexOf('S.house.spawnInside'),'enterStory plays it for a new game, before the room opens');
-ok(/arrival\.js/.test(bt),'the script is loaded');
+ok(!/flyover/.test(bt),'boot.js asks for no file that is not in the release');ok(/arrival\.js/.test(bt),'the script is loaded');
 ok(/stopMusic/.test(ar)&&/AU\.music\('title'\)/.test(ar)&&/stampHit/.test(ar)&&/AU\.bell/.test(ar),'the title score, bell and the stamp hit are cued');
 ok(!/AU\.crowd\(/.test(ar)&&!/AU\.thud\(/.test(ar),'no panic or Titan sounds are used in a peaceful scene');
 /* horses: camera and sound */
 const hz=rd('js/story/horse.js'),au=rd('js/story/audio.js');
-const m=hz.match(/cam\(\.6 \+ clamp\(h\.v \/ 7, 0, 1\) \* \.2, -\.04/);
+const m=hz.match(/cam\(\.6 \+ arc \+ clamp\(h\.v \/ 7, 0, 1\) \* \.2, -\.04/);
 ok(!!m,'the riding camera is the close over-the-shoulder one');
 ok(/_pre = \[root\.__camK, root\.__camH\]/.test(hz)&&/root\.__camK = pr\[0\]/.test(hz),'the on-foot lens is remembered and restored after dismounting');
 const GB=eval('('+hz.match(/const GAIT_BEATS = (\{[^;]*\});/)[1]+')');

@@ -385,7 +385,6 @@
     has3D: true,
     setHour: h => { root.ODM.hour = h; },
     teleport: (x, z) => { const q = G.snap(x, z); G.teleport(q.x, q.z, 0, 0.1); },
-    placeTitle: () => placeTitleShot(),                      // flyover.js: back to the title view's spot (hidden player, light, streaming)
     cineOn, gh: (x, z) => G.gh(x, z),
     project: (x, y, z) => { const E = root.__E, m = E && E.vp; if (!m) return null; return { cx: m[0] * x + m[4] * y + m[8] * z + m[12], cy: m[1] * x + m[5] * y + m[9] * z + m[13], cw: m[3] * x + m[7] * y + m[11] * z + m[15] }; },
     ensure: () => ensureModels(['colossal2', 'colossal']),

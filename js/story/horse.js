@@ -278,12 +278,15 @@
     seatRider(a, h, ease, ms.side || 1);
     /* the player body follows the saddle so the camera, the collision probe and everything else read the right place */
     const q = a._seat; root.ODM.tst.setH([q[0], q[1] + .25, q[2]]);
-    cam(.6 + clamp(h.v / 7, 0, 1) * .2, -.04 + clamp(h.v / 7, 0, 1) * .05, dt);          // close over-the-shoulder chase camera (v0.9.67c): the rider fills the lower third, the horizon and the land ahead fill the rest
+    const arc = ms.t < 1 ? .24 * (1 - ms.t) : 0; cam(.6 + arc + clamp(h.v / 7, 0, 1) * .2, -.04 + arc * .3 + clamp(h.v / 7, 0, 1) * .05, dt);          // a touch wider while climbing on or off so the whole horse stays in frame          // close over-the-shoulder chase camera (v0.9.67c): the rider fills the lower third, the horizon and the land ahead fill the rest
   }
 
   /* ---------------- per-frame (called from game.js before the physics step) ---------------- */
   let acc = 0, spawned = false, last = 0;
+  (function () { const d = root.document; if (!d || d.getElementById('hz-css')) return; const st = d.createElement('style'); st.id = 'hz-css';          // while riding, the action prompt is a small strip beside the buttons (like the reference), so the rider and horse stay clear in the frame
+    st.textContent = 'body.hz-ride .sv-talk{left:auto!important;right:calc(var(--sv-safe-r,0px) + 25vw)!important;bottom:calc(var(--sv-safe-b,0px) + 3.5vh)!important;transform:none!important;min-height:0!important;padding:4px 16px 4px 6px!important;font-size:.82em;opacity:.82}body.hz-ride .sv-talk-k{width:clamp(20px,4.6vh,28px)!important;height:clamp(20px,4.6vh,28px)!important}'; d.head.appendChild(st); })();
   Hs.tick = function (dt, I) {
+    try { root.document.body.classList.toggle('hz-ride', !!mountState.on) } catch (e) { }
     if (!ready || !horses.length) return; dt = Math.min(.05, dt); const G = S.debug && S.debug.G; if (!G) return; const p = G.pos(); me = { x: p.x, z: p.z, sp: (I && I.sp) || 0 }; Hs._px = p.x; Hs._pz = p.z;
     const ms = mountState;
     for (const h of horses) {

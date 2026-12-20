@@ -223,6 +223,17 @@
   function capture() { if (!G.ready()) return; const p = G.pos(); S.state.pos = (S.house && S.house.inside) ? { x: S.houseCfg.ext.x, z: S.houseCfg.ext.z, yaw: S.houseCfg.ext.yaw } : { x: p.x, z: p.z, yaw: root.__st.wyaw }; S.state.clock.hour = root.ODM.hour; }
   async function doSave(slot) { if (mode !== 'story' || !S.state.player) return; capture(); const r = SV.write(slot); try { S.gmenu && S.gmenu.snap && S.gmenu.snap(); } catch (e) { } return r; }
   doc.addEventListener('visibilitychange', () => { if (doc.hidden && mode === 'story' && S.fsm.is('play', 'paused')) doSave('auto').catch(() => {}); });
+  /* keep the player safe from a phone that runs short of memory: save every 40 s and when the page is hidden/closed, so if the browser ever reloads the tab "Continue" puts you back where you were;
+     if the graphics context is lost, save, then reload cleanly instead of showing a frozen or broken frame */
+  setInterval(() => { if (mode === 'story' && S.fsm.is('play') && !doc.hidden) doSave('auto').catch(() => {}); }, 40000);
+  root.addEventListener('pagehide', () => { if (mode === 'story' && S.fsm.is('play', 'paused')) doSave('auto').catch(() => {}); });
+  try {
+    const cv = doc.querySelector('canvas');
+    if (cv) { cv.addEventListener('webglcontextlost', e => { e.preventDefault(); doSave('auto').catch(() => {}); try { UI.toast('The graphics were interrupted — restoring…') } catch (x) { } }, false);
+      cv.addEventListener('webglcontextrestored', () => { setTimeout(() => root.location.reload(), 400) }, false); }
+  } catch (e) { }
+  root.addEventListener('error', e => { try { console.error('[game] ' + (e.message || e)) } catch (x) { } });
+  root.addEventListener('unhandledrejection', e => { try { e.preventDefault(); console.error('[game] ' + (e.reason && e.reason.message || e.reason)) } catch (x) { } });
 
   /* ================= points, actors, markers ================= */
   function resolvePoints() {

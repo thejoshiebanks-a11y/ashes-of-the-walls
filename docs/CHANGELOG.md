@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.72
+- Riding controls reworked like real riding: push up to set off and keep pushing to step up walk, canter, gallop; the horse KEEPS its pace when you release the stick so you only steer; pull back to slow a step at a time, pull fully or press X to stop; a small steering dead zone; it stops by itself against a wall. A short hint shows on first mount.
+- A ridden horse now snorts and neighs now and then (soft).
+- Stability: autosave every 40 s and when the page is hidden, graphics-context-loss recovery (save then clean reload), and stray errors are logged instead of breaking the game.
+
 ## 0.9.71
 - The arrival film after character creation is back; only the outdoor narration scene (the man talking before the room) is removed.
 - Horse steering fixed: left now turns left and right turns right (the engine's yaw grows to the left); the on-screen JUMP button now makes the horse leap.

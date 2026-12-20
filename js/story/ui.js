@@ -137,7 +137,7 @@
 
   /* ---------- small HUD pieces ---------- */
   UI.toast = function (text, ms) {
-    const t = h('div', { class: 'sv-toast', text: S.fmt(text) }); UI.toastBox.appendChild(t);
+    const t = h('div', { class: 'sv-toast' }); t.appendChild(h('i', { class: 'sv-toast-ic' })); t.appendChild(h('span', { text: S.fmt(text) })); UI.toastBox.appendChild(t);
     setTimeout(() => t.classList.add('out'), ms || 2600); setTimeout(() => t.remove(), (ms || 2600) + 500);
   };
   UI.card = function (title, sub, ms) {

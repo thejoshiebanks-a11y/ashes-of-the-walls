@@ -10,8 +10,9 @@ ok(/_hy != null/.test(R('js/story/main.js')),'gaze abs');
 ok(/Dragon Studio/.test(R('data/story/credits.json')),'credit');
 const b=R('js/boot.js');const lst=[...b.matchAll(/'(js\/[^']+\.js)'/g)].map(m=>m[1]);
 for(const s of lst)ok(fs.existsSync(path.join(__dirname,'..',s)),'boot lists missing '+s);
-ok(/0\.9\.70/.test(b),'version');
+ok(/0\.9\.7\d/.test(b),'version');
 const h2=R('js/story/horse.js');ok(/hold = true/.test(h2)&&/fadeTo\(true, 240\)/.test(h2),'mount and dismount are fades');ok(/const TOUCH/.test(h2)&&/LOOP_V = Infinity/.test(h2),'hoof beats follow the clip phase');
 const hs=R('js/story/house.js');ok(/__fxHook/.test(hs)&&/bag\.ax/.test(hs),'in-world markers and the two-axis bag');ok(/house:exit/.test(hs),'house:exit event');
 const q=JSON.parse(R('data/story/quests.json'));ok(q.d1_morning.objectives.length===6&&q.d1_morning.title==='Day 1: First light','day 1 restructured');
+const hh=R('js/story/horse.js'),gg=R('js/game.js');ok(/h\.yaw - str \* 1\.3/.test(hh),'left steers left (yaw grows to the left in this engine)');ok(/K\.Space \|\| T\.up/.test(hh),'the JUMP button reaches the horse');ok(/Math\.abs\(q\)>2\.1\?0/.test(gg),'a head never twists round to look behind');ok(/sv-toast-ic/.test(R('js/story/ui.js'))&&/sv-drop/.test(R('css/story.css')),'new notification plate');ok(/S\.arrival\.play\(openingHost/.test(R('js/story/main.js'))&&!/prologue_open/.test(R('js/story/main.js')),'arrival film kept, outdoor narration removed');
 console.log(f?'FAILED '+f:'v069 ok');process.exit(f?1:0)

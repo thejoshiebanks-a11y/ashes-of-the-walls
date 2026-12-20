@@ -441,7 +441,7 @@
   A.hoofStep = safe(function (pow, pitch) {                                // one recorded strike, softened: a walking horse on packed earth is not loud
     if (!GAIT) { A.loadGait(); return A.hoof(pow, pitch) }
     const k = GSL[Math.floor(Math.random() * GSL.length)], s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
-    s.buffer = GAIT; s.playbackRate.value = (pitch || 1) * (.8 + Math.random() * .1); f.type = 'lowpass'; f.frequency.value = 1700; g.gain.value = Math.min(.3, .2 * (pow || .4)); s.connect(f); f.connect(g); out(g, .04); s.start(now(), k[0], k[1]);
+    s.buffer = GAIT; s.playbackRate.value = (pitch || 1) * (.94 + Math.random() * .1); f.type = 'lowpass'; f.frequency.value = 3600; g.gain.value = Math.min(.62, .52 * (pow || .4)); s.connect(f); f.connect(g); out(g, .04); s.start(now(), k[0], k[1]);
   });
   A.hoof = safe(function (pow, pitch) {           // one shod hoof on earth: body thud + wooden knock + a bright iron tick + the scuff of the ground (v0.9.67c)
     const t = now(), P = Math.min(1.2, .3 + (pow || .5) * .7), k = pitch || 1, jit = 1 + (Math.random() - .5) * .12;

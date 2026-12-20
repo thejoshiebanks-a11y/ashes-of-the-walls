@@ -1,7 +1,14 @@
 # Changelog
 
+## 0.9.71
+- The arrival film after character creation is back; only the outdoor narration scene (the man talking before the room) is removed.
+- Horse steering fixed: left now turns left and right turns right (the engine's yaw grows to the left); the on-screen JUMP button now makes the horse leap.
+- Hoof strikes louder, brighter and closer to a real horse; still locked to the legs.
+- A head can no longer twist round to look behind the body.
+- New notification plate (Scout emblem in a gold ring, dark leather plate, light sweep) replaces the old black-and-green box.
+
 ## 0.9.70
-- New game goes straight to the player's room (no arrival scene, no narration); the arrival film is no longer played.
+- (replaced in 0.9.71: the arrival film is kept.)
 - Day 1 restructured as "First light": leave the house, talk to your anchor, fetch the bread, harvest three vegetables at the farm, mount a horse, bring the bread home (older saves are brought up to date automatically).
 - Horse: hoof sounds are now read from the playing clip's real hoof touchdowns (no independent loop), so they stay locked to the legs at every speed and gait; the long airborne float at low gallop speeds is gone (walk goes brisk up to 2.4 m/s, gallop starts at a true gallop pace and the in-between speeds are passed quickly).
 - Mount and dismount are now quick fades (black, seated; black, standing beside the horse).

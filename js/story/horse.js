@@ -282,11 +282,11 @@
       if (go > .08 || Math.abs(str) > .25) {
         const mag = Math.max(go, Math.abs(str) * .42);
         tv = Hs.WALK * .3 + (cap - Hs.WALK * .3) * Math.pow(mag, 1.3) * (mag > .94 ? 1 : .86); if (mag < .38) tv = Math.min(tv, Hs.WALK - .1);
-        h.tgtYaw = wrap(h.yaw + str * 1.3);                                // the stick says where to head, relative to the horse
+        h.tgtYaw = wrap(h.yaw - str * 1.3);                                // the stick says where to head, relative to the horse
       }
     }
     /* the jump button: a hop over a fence or a crate, only from a moving horse */
-    const jk = !!(K.Space || T.jump || T.reel);
+    const jk = !!(K.Space || T.up || T.jump || T.reel);
     if (jk && !ms.jk && !h.jump && ease >= 1 && h.v > 1.1 && !brk && h.energy > .08) { const dur = clamp(1.3 - h.v * .035, .9, 1.2); h.jump = { t: 0, dur, amp: .36 + Math.min(.16, h.v * .02) }; h.energy = Math.max(0, h.energy - .03); au('snort'); S.emit('horse:jump', { id: h.id }) }
     ms.jk = jk;
     if (h.jump) { h.jump.t += dt; tv = Math.max(tv, Math.min(top, Math.max(h.v, 2.6))); if (h.jump.t >= h.jump.dur) { h.jump = null; h.landT = .35 } }

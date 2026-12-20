@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.70
+- New game goes straight to the player's room (no arrival scene, no narration); the arrival film is no longer played.
+- Day 1 restructured as "First light": leave the house, talk to your anchor, fetch the bread, harvest three vegetables at the farm, mount a horse, bring the bread home (older saves are brought up to date automatically).
+- Horse: hoof sounds are now read from the playing clip's real hoof touchdowns (no independent loop), so they stay locked to the legs at every speed and gait; the long airborne float at low gallop speeds is gone (walk goes brisk up to 2.4 m/s, gallop starts at a true gallop pace and the in-between speeds are passed quickly).
+- Mount and dismount are now quick fades (black, seated; black, standing beside the horse).
+- Door markers are drawn in the world with real depth: a floor ring plus a thin column that fades as you step into it; walls and bodies hide them, nothing floats or covers the character.
+- Punching bag: two-axis pendulum with capped speed and angle and extra damping when left alone; it cannot stick or wind up.
+
 ## 0.9.69
 - Horse sound: the supplied galloping recording (Dragon Studio) now carries the gallop as a seamless loop whose speed follows the horse's stride; walk and trot use single recorded hoof strikes, much quieter and lower-pitched, with softer tack. Credit added.
 - Rider: a new procedural seated pose. The torso rolls with each stride, leans with speed, braking, jumps and turns, the hands follow the head's nod and the inside rein pulls, legs grip the barrel. Mounting rises up the flank, swings over the saddle and drops into the seat (dismount reverses it) with no overlap of the two bodies.

@@ -20,16 +20,16 @@
   Hs.NEED = [0, 60, 150, 300, 520];                                          // riding xp to reach each level
   Hs.levelFor = xp => { let l = 0; for (let i = 0; i < Hs.NEED.length; i++) if (xp >= Hs.NEED[i]) l = i; return l; };
   Hs.topSpeed = (lv, bond) => [5.4, 6.0, 6.5, 7.0, 7.4][clamp(lv | 0, 0, 4)] * (1 + .06 * clamp(bond || 0, 0, 1));   // gallop top speed (m/s); the player sprints at 4.9
-  Hs.WALK = 2.0; Hs.TROT = 4.0;                                              // gait limits (m/s)
+  Hs.WALK = 2.4; Hs.TROT = 3.3;                                              // gait limits (m/s)
   Hs.gait = v => v < .15 ? 'stand' : v < Hs.WALK ? 'walk' : v < Hs.TROT ? 'trot' : 'gallop';
   const NAT = { walk: 1.15, gallop: 3.6 };                                   // the clips' own ground speed at this scale (m/s), so the legs do not skate
   Hs.clipFor = (v, turn, hasStop) => {                                       // [clip, rate] for a speed and a turn rate (rad/s, + = left)
     const g = Hs.gait(v), side = Math.abs(turn) > .7 ? (turn > 0 ? '_l' : '_r') : '';
     if (g === 'stand') return ['idle', 1];
-    if (g === 'walk') return ['walk' + side, clamp(v / NAT.walk, .55, 2.0)];
-    return ['gallop' + side, clamp(v / NAT.gallop, .62, 2.05)];
+    if (g === 'walk') return ['walk' + side, clamp(v / NAT.walk, .55, 2.1)];
+    return ['gallop' + side, clamp(v / NAT.gallop, .85, 2.05)];
   };
-  Hs.accel = (v, tv, brake, dt) => { const a = tv > v ? (v < Hs.WALK ? 2.6 : v < Hs.TROT ? 2.0 : 1.5) : (brake ? 9.5 : 3.0); return v + clamp(tv - v, -a * dt, a * dt); };
+  Hs.accel = (v, tv, brake, dt) => { const a = tv > v ? (v < Hs.WALK ? 2.2 : v < Hs.TROT ? 4.2 : 1.6) : (brake ? 9.5 : 3.0); return v + clamp(tv - v, -a * dt, a * dt); };
   Hs.turnRate = v => 2.9 - clamp(v / 7, 0, 1) * 1.65;                       // rad/s: nimble when slow, wide at a gallop
   Hs.energyUse = (v, bond) => v > Hs.TROT ? .035 * (1 - .25 * (bond || 0)) : v > Hs.WALK ? .006 : 0;
   Hs.xpFor = (dist, v) => dist * (v > Hs.TROT ? .045 : v > Hs.WALK ? .028 : .012);
@@ -145,18 +145,19 @@
   const au = (n, a, b) => { try { const A = S.audio; if (A && A[n]) A[n](a, b) } catch (e) { } };
   /* real gait patterns: walk = four even beats; gallop = three-beat canter/gallop (hind, diagonal pair, lead fore) then the airborne gap. phase = strides. */
   const GAIT_BEATS = { walk: [[0, .7], [.25, .55], [.5, .75], [.75, .6]], gallop: [[0, .8], [.19, .62], [.37, 1], [.5, 0]] };
-  Hs.GAIT_BEATS = GAIT_BEATS; const LOOP_V = 3.4, LOOP_HZ = 1.92;            // the recording is a gallop at 1.92 strides a second
+  Hs.GAIT_BEATS = GAIT_BEATS; const LOOP_V = Infinity, LOOP_HZ = 1.92;            // the recording is a gallop at 1.92 strides a second
   let dtLast = .016;
+  /* hoof strikes are read from the animation itself: every beat is the moment a hoof of the playing clip touches down (measured from the clip's joints), so the sound can never drift from the legs */
+  const TOUCH = { gallop: [[10 / 23, .6], [14 / 23, .72], [15 / 23, .95], [21 / 23, 1]], walk: [[0, .6], [4 / 24, .7], [12 / 24, .6], [16 / 24, .7]] };          // touchdown phases of L-hind, R-hind, L-fore, R-fore (gallop) and L-hind, L-fore, R-hind, R-fore (walk)
   function hoofSound(h, dt, g) {
-    const rate = g === 'walk' ? 1.0 * h.an.rate : g === 'gallop' ? (1 / .96) * h.an.rate : 0; if (!rate) { h.beat = 0; h.bi = 0; return }
-    const pat = GAIT_BEATS[g], prev = h.beat || 0; h.beat = prev + rate * dt; if (h.beat >= 1) { h.beat -= 1; h.bi = 0 }
-    if (h.bi == null) h.bi = 0;
-    while (h.bi < pat.length && h.beat >= pat[h.bi][0]) {
-      const b = pat[h.bi++]; if (!b[1]) continue;
-      const farm = S.farm && S.farm.C && Math.hypot(h.x - S.farm.C.x, h.z - S.farm.C.z) < 30, d = Math.hypot(h.x - Hs._px, h.z - Hs._pz);
-      if (h.rider === 'player' && g === 'gallop' && h.v >= LOOP_V) { if (b[0] === 0) au('tack', .8); continue }                     // the recorded gallop loop carries this one
-      if (d < 55) { const p = clamp(1 - d / 55, 0, 1) * (h.rider === 'player' ? 1 : .8) * b[1] * (g === 'gallop' ? 1 : .55); au('hoofStep', p, (farm ? .9 : 1.02) + .08 * (h.seed - .5));
-        if (h.rider === 'player' && b[0] === 0) au('tack', g === 'gallop' ? .8 : .3) }
+    const A = h.an, c = A.cur || '', kind = /^gallop/.test(c) ? 'gallop' : /^walk/.test(c) ? 'walk' : null;
+    if (!kind || g === 'stand' || A.f < .5) { h._hp = null; return }
+    const cl = CL.clips[c]; if (!cl) return; const per = (cl.frames - 1) / CL.fps, ph = ((A.t % per) + per) % per / per, pv = h._hp; h._hp = ph; if (pv == null) return;
+    const pat = TOUCH[kind], farm = S.farm && S.farm.C && Math.hypot(h.x - S.farm.C.x, h.z - S.farm.C.z) < 30, d = Math.hypot(h.x - Hs._px, h.z - Hs._pz);
+    for (let i = 0; i < pat.length; i++) {
+      const bt = pat[i][0], hit = pv <= ph ? (bt > pv && bt <= ph) : (bt > pv || bt <= ph); if (!hit) continue;
+      if (d < 55) { const p = clamp(1 - d / 55, 0, 1) * (h.rider === 'player' ? 1 : .8) * pat[i][1] * (kind === 'gallop' ? 1 : .5); au('hoofStep', p, (farm ? .9 : 1.02) + .08 * (h.seed - .5));
+        if (h.rider === 'player' && i === 3 && kind === 'gallop') au('tack', .6) }
     }
   }
 
@@ -238,10 +239,14 @@
   Hs.mount = h => {
     const G = S.debug && S.debug.G; if (!h || mountState.on || !G) return false; const p = G.pos(); const ms = mountState; ms.on = true; ms.h = h; ms.t = 0; ms.dir = 1; h.rider = 'player'; h.mode = 'ridden'; h.tv = 0;
     const dx = p.x - h.x, dz = p.z - h.z; ms.side = (Math.cos(h.yaw) * dx - Math.sin(h.yaw) * dz) >= 0 ? 1 : -1; root.__mounted = true; Hs._pre = [root.__camK, root.__camH]; camK = root.__camK === undefined ? 1 : root.__camK; camH = root.__camH === undefined ? .3 : root.__camH; Hs.player = S.actors.player; const rpl = S.actors.player; if (rpl) { rpl.ride = null }
+    ms.hold = true; ms.leaving = false; const U = S.ui; const fin = () => { ms.t = 1; ms.dir = 1; ms.hold = false; const st0 = root.__st; if (st0) { st0.wyaw = h.yaw; st0.wpitch = .2 } camK = .6; camH = -.04; if (U && U.fadeTo) U.fadeTo(false, 420) }; if (U && U.fadeTo) U.fadeTo(true, 260).then(fin); else fin();
     ms.p0 = [p.x, p.z]; ms.y0 = rpl ? rpl.yaw : h.yaw; ms.fullT = 0; ms.manual = 0; ms._wy = undefined; ms.jk = true; h.jump = null; h.wantOff = false; ms.tT = ms.gT = 0; ms.tE = ms.gE = 0; au('snort'); h.braking = false; S.emit('horse:mount', { id: h.id }); return true;
   };
   Hs.dismount = (force) => { const ms = mountState; if (!ms.on || !ms.h) return false; ms.h.wantOff = true; if (force) { ms.h.v = 0 } return true };
-  function doDismount() { const ms = mountState, h = ms.h; ms.dir = -1; ms.t = Math.min(ms.t, 1) }
+  function doDismount() {                                                    // a clean fade instead of an acrobatic climb: black, you stand beside the horse, back in
+    const ms = mountState; if (ms.leaving) return; ms.leaving = true; const U = S.ui, fin = () => { ms.dir = -1; ms.t = 0; ms.fin = true };
+    if (U && U.fadeTo) U.fadeTo(true, 240).then(fin); else fin();
+  }
   Hs.prompt = function (m) {                                                 // the one action button
     if (!ready || !m) return null; const ms = mountState;
     if (ms.on) { if (ms.t < 1 && ms.dir > 0) return null; const h = ms.h; return { label: h.wantOff ? 'Slowing to dismount…' : 'Dismount  ·  ' + h.name, run: () => Hs.dismount() } }
@@ -262,14 +267,16 @@
   function playerTick(dt, I) {                                               // I: {K, sv, T, yaw}
     const ms = mountState, h = ms.h, G = S.debug.G, a = S.actors.player; if (!a) return;
     const K = I.K || {}, T = I.T || {}, sk = I.sv || [0, 0], fwd = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) - sk[1], side = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + sk[0];
-    ms.t += dt * ms.dir / (ms.dir > 0 ? 1.5 : 1.3);                         // climbing on takes 1.5 s, getting down 1.3 s: up the flank, over the saddle, down into it
+    if (ms.hold) { animate(h, dt, false); h.tv = 0; move(h, dt, true); return }                       // black screen while you swing up: the horse just stands
+    if (!ms.fin) ms.t = 1;                                                    // seated from the moment the screen comes back
+    else ms.t += dt * ms.dir / 1.3;                         // climbing on takes 1.5 s, getting down 1.3 s: up the flank, over the saddle, down into it
     if (ms.dir > 0 && ms.t >= 1) ms.t = 1; if (ms.dir < 0 && ms.t <= 0) { /* feet on the ground */
-      const sd = ms.side || 1, ox = Math.cos(h.yaw) * sd * SIDE_OFF, oz = -Math.sin(h.yaw) * sd * SIDE_OFF; root.ODM.tst.setH([h.x + ox, groundAt(h.x + ox, h.z + oz) + (root.__actors.HH || 1.6) + .05, h.z + oz]); h.rider = null; h.mode = 'idle'; h.modeT = 3; h.wantOff = false; freeRider(a); ms.on = false; ms.h = null; root.__mounted = false; if (S.hud) S.hud.setRiding && S.hud.setRiding(false); if (S.vit) S.vit.rt.riding = false; Hs._relCam = true; return }
+      const sd = ms.side || 1, ox = Math.cos(h.yaw) * sd * SIDE_OFF, oz = -Math.sin(h.yaw) * sd * SIDE_OFF; root.ODM.tst.setH([h.x + ox, groundAt(h.x + ox, h.z + oz) + (root.__actors.HH || 1.6) + .05, h.z + oz]); h.rider = null; h.mode = 'idle'; h.modeT = 3; h.wantOff = false; freeRider(a); ms.on = false; ms.fin = false; ms.leaving = false; if (S.ui && S.ui.fadeTo) S.ui.fadeTo(false, 420); ms.h = null; root.__mounted = false; if (S.hud) S.hud.setRiding && S.hud.setRiding(false); if (S.vit) S.vit.rt.riding = false; Hs._relCam = true; return }
     const k = clamp(ms.t, 0, 1), ease = k * k * (3 - 2 * k);
     /* controls are the rider's: push up = go, left/right = steer that way (the camera swings in behind), pull down or X = brake. A partial push walks, a full push trots, a held full push (or the dash button) gallops. */
     const thr = clamp(fwd, -1, 1), str = clamp(side, -1, 1), go = Math.max(0, thr), sprint = K.ShiftLeft || K.ShiftRight || T.gas, brk = K.KeyX || T.brake || h.wantOff || thr < -.35;
     ms.fullT = go > .94 && !brk ? (ms.fullT || 0) + dt : Math.max(0, (ms.fullT || 0) - dt * 2);
-    const top = Hs.topSpeed(Hs.level(), bond(h)), tired = h.energy < .12, wantGallop = (sprint || ms.fullT > .7) && !tired, cap = wantGallop ? top : Hs.TROT - .15;
+    const top = Hs.topSpeed(Hs.level(), bond(h)), tired = h.energy < .12, wantGallop = (sprint || ms.fullT > .7) && !tired, cap = wantGallop ? top : Hs.WALK - .1;
     let tv = 0;
     if (ms.dir > 0 && ease >= .98 && !brk) {
       if (go > .08 || Math.abs(str) > .25) {

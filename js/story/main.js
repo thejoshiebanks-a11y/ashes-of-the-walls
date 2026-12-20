@@ -463,13 +463,11 @@
     await spawnCast();
     await settle(1300); S.fsm.set('cutscene'); applyFsm();
     AU.music(S.state.day === 3 ? 'dread' : 'calm'); AU.wind(0.04);
-    if (isNew && S.arrival) { try { const hp = S.world.resolved.anchor_home, s0 = G.snap(w.start.x, w.start.z); await S.arrival.play(openingHost, hp ? { home: [s0.x, s0.z, hp.x, hp.z, G.gh(s0.x, s0.z) || 0] } : null); } catch (e) { console.error('[arrival]', e); } cineOff(); G.teleport(x, z, yaw, 0.08); root.ODM.hour = S.state.clock.hour; AU.music(S.state.day === 3 ? 'dread' : 'calm'); AU.wind(0.04); }     // the arrival cinematic (js/story/arrival.js): the district at first light, YEAR 845, then your front door
     if (isNew && S.house) { try { await S.house.spawnInside(); } catch (e) { console.error('[house]', e); } }          // you wake up in your own room
     await UI.fadeTo(false, 900);
     if (isNew) {
       S.quests.start('d1_morning');
       const nm = DAY_NAME[1]; await UI.card(nm[0], nm[1], 3300);
-      const done = once('dialogue:end'); S.dialogue.start('prologue_open'); await done;
       UI.toast(S.house && S.house.inside ? 'This is your room. Look around, then leave through the front door.' : 'Walk to {anchor}. Tap Talk when the prompt appears.', 4600); await doSave('auto').catch(() => {});
     }
     S.fsm.set('play'); applyFsm();

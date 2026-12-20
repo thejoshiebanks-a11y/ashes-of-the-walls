@@ -1,11 +1,16 @@
 {
  "d1_morning": {
-  "title": "Day 1: An ordinary morning",
+  "title": "Day 1: First light",
   "kind": "main",
   "act": "prologue",
   "sequential": true,
-  "summary": "Fetch the bread and bring it home to {anchor}.",
+  "summary": "Step out, see {anchor}, run the morning errands and learn the farm horses before the day is done.",
   "objectives": [
+   {
+    "id": "wake",
+    "text": "Leave your house and step into the street",
+    "on": "house:exit"
+   },
    {
     "id": "talk_anchor",
     "text": "Talk to {anchor} at home",
@@ -20,6 +25,18 @@
     "give": {
      "bread": 1
     }
+   },
+   {
+    "id": "harvest",
+    "text": "Harvest three vegetables at the farm",
+    "marker": "farm_pt",
+    "on": "got3:veg"
+   },
+   {
+    "id": "ride",
+    "text": "Mount a horse at the farm stable",
+    "marker": "stable_pt",
+    "on": "horse:mount"
    },
    {
     "id": "home",

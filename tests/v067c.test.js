@@ -15,7 +15,7 @@ const ar=rd('js/story/arrival.js'),mi=rd('js/story/main.js'),bt=rd('js/boot.js')
 ok(/YEAR/.test(ar)&&/845/.test(ar)&&/WALL MARIA/.test(ar)&&/シガンシナ区/.test(ar),'the title card carries YEAR 845, the district and its name in Japanese');
 ok(/pointerdown/.test(ar)&&/run\.dead/.test(ar),'a tap skips it');
 ok(/UI\.fadeTo\(false/.test(ar)&&/UI\.fadeTo\(true/.test(ar),'the story fade is lifted for the film and handed back black for the room');
-ok(/S\.arrival\.play\(openingHost/.test(mi)&&mi.indexOf('S.arrival.play')<mi.indexOf('S.house.spawnInside'),'enterStory plays it for a new game, before the room opens');
+ok(!/S\.arrival\.play\(/.test(mi)&&!/prologue_open/.test(mi),'a new game goes straight to the room: no arrival scene and no narration');
 ok(!/flyover/.test(bt),'boot.js asks for no file that is not in the release');ok(/arrival\.js/.test(bt),'the script is loaded');
 ok(/stopMusic/.test(ar)&&/AU\.music\('title'\)/.test(ar)&&/stampHit/.test(ar)&&/AU\.bell/.test(ar),'the title score, bell and the stamp hit are cued');
 ok(!/AU\.crowd\(/.test(ar)&&!/AU\.thud\(/.test(ar),'no panic or Titan sounds are used in a peaceful scene');
@@ -29,11 +29,15 @@ ok(GB.walk.filter(b=>b[1]).length===4&&GB.gallop.filter(b=>b[1]).length===3,'wal
 ok(GB.gallop.every((b,i,a)=>i===0||b[0]>a[i-1][0]),'beats are in order inside a stride');
 ok(/A\.hoof = safe/.test(au)&&/A\.tack = safe/.test(au)&&/'sine', 105/.test(au),'the hoof is a layered thud + knock + iron + scuff, with bridle tack');
 /* the beat scheduler, run on its own */
-const src=hz.match(/function hoofSound\(h, dt, g\) \{[\s\S]*?\n  \}\n/)[0];
+const src=hz.match(/function hoofSound\(h, dt, g\) \{[\s\S]*?\n  \}\n/)[0], tsrc=hz.match(/const TOUCH = [^\n]*/)[0];
 let hits=[];const S2={farm:null,audio:{hoofStep:(p,k)=>hits.push(p),tack(){}}},Hs2={_px:0,_pz:0},clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),au2=(nm,a,b)=>{try{S2.audio[nm]&&S2.audio[nm](a,b)}catch(e){}};
-const GAIT_BEATS=GB;const run=new Function('S','Hs','clamp','au','GAIT_BEATS','LOOP_V',src+';return hoofSound')(S2,Hs2,clamp,au2,GB,3.4);
-const hh={x:3,z:0,seed:.5,rider:'player',an:{rate:1},beat:0};for(let i=0;i<100;i++)run(hh,.01,'walk');
-ok(hits.length>=3&&hits.length<=5,'a walking horse strikes four times a second-long stride (got '+hits.length+')');
-hits=[];const g2={x:3,z:0,seed:.5,rider:'player',an:{rate:1},beat:0};for(let i=0;i<96;i++)run(g2,.01,'gallop');
-ok(hits.length>=2&&hits.length<=4,'a gallop strikes three times, then flies (got '+hits.length+')');
+const CL={fps:24,clips:{walk:{frames:25},gallop:{frames:24}}};
+const run=new Function('S','Hs','clamp','au','GAIT_BEATS','CL',tsrc+'\n'+src+'\nreturn hoofSound')(S2,Hs2,clamp,au2,GB,CL);
+const mk=c=>({x:3,z:0,seed:.5,rider:'player',an:{cur:c,t:0,f:1}});
+const hh=mk('walk');for(let i=0;i<101;i++){hh.an.t+=.01;run(hh,.01,'walk')}
+ok(hits.length>=3&&hits.length<=5,'a walking horse strikes four times a stride, read from the clip phase (got '+hits.length+')');
+hits=[];const g2=mk('gallop');for(let i=0;i<97;i++){g2.an.t+=.01;run(g2,.01,'gallop')}
+ok(hits.length>=3&&hits.length<=5,'a gallop strikes four times a stride, locked to the legs (got '+hits.length+')');
+hits=[];const g3=mk('gallop');for(let i=0;i<194;i++){g3.an.t+=.01;run(g3,.005,'gallop')}
+ok(hits.length>=7&&hits.length<=9,'twice the playback speed gives twice the beats (got '+hits.length+')');
 console.log(f?('FAILED '+f+' of '+n):('all '+n+' checks passed'));process.exit(f?1:0);

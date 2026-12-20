@@ -40,7 +40,7 @@
   H.inside = false; H.busy = false; H._cab = v => { cab = v };
   let ready = false, loading = null, main = null, bagA = null, doorA = null, doorY = null, markers = null, cab = null, mirrorOn = false;
   let nT = 0;
-  const bag = { th: 0, w: 0, dx: 1, dz: 0, t: 0, pend: null };
+  const bag = { th: 0, w: 0, ax: 0, az: 0, vx: 0, vz: 0, idle: 0, dx: 1, dz: 0, t: 0, pend: null };
   const grab = async (u, json) => { const r = await fetch(u + '?v=' + (root.__APP_VERSION || '')); if (!r.ok) throw new Error(u + ' ' + r.status); return json ? r.json() : r.arrayBuffer(); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const G = () => S.debug && S.debug.G;
@@ -75,16 +75,25 @@
   }
   H.bag = bag;
   H.bagHit = function (dx, dz, power) {
-    const l = Math.hypot(dx, dz) || 1; bag.dx = dx / l; bag.dz = dz / l; bag.w += (power || 2.2); if (bag.w > 5) bag.w = 5;
+    const l = Math.hypot(dx, dz) || 1, k = Math.min(power || 2.2, 3.4) * .62; bag.dx = dx / l; bag.dz = dz / l;
+    bag.vx += -bag.dz * k; bag.vz += bag.dx * k;                                          // an impulse along the punch
+    const m = Math.hypot(bag.vx, bag.vz); if (m > 2.1) { bag.vx *= 2.1 / m; bag.vz *= 2.1 / m }     // never faster than a swing of ~37 degrees: it cannot wind up or stick at its limit
+    bag.idle = 0;
     try { root.STORY.audio.punch(power); } catch (e) { }
     try { S.emit('bag:hit', { power }) } catch (e) { }
   };
-  function bagStep(dt) {                                                    // damped pendulum, L ~ 0.95 m
+  function bagStep(dt) {                                                    // two independent damped pendulums (L ~ 0.95 m), sub-stepped so a slow frame cannot blow it up
     if (!bagA || bagA.hidden) return;
-    bag.w += (-9.8 / .95 * Math.sin(bag.th) - .55 * bag.w) * dt; bag.th += bag.w * dt;
-    if (Math.abs(bag.th) < 1e-4 && Math.abs(bag.w) < 1e-3) { bag.th = 0; bag.w = 0 }
-    if (bag.th < -.15) { bag.th = -.15; if (bag.w < 0) bag.w = -bag.w * .55 }                    // it swings away and back, but the back-swing stops short of the person who hit it
-    const a = Math.max(-.7, Math.min(.7, bag.th)); setMat(bagA, -a * bag.dz, a * bag.dx);
+    dt = Math.min(dt || .016, .05); const n = Math.ceil(dt / .008), h = dt / n; bag.idle = (bag.idle || 0) + dt;
+    const damp = bag.idle > 3.5 ? 2.6 : .5;                                  // left alone it always settles, never hangs at an angle
+    for (let i = 0; i < n; i++) {
+      bag.vx += (-9.8 / .95 * Math.sin(bag.ax) - damp * bag.vx) * h; bag.ax += bag.vx * h;
+      bag.vz += (-9.8 / .95 * Math.sin(bag.az) - damp * bag.vz) * h; bag.az += bag.vz * h;
+    }
+    const L = .72; if (bag.ax > L) { bag.ax = L; if (bag.vx > 0) bag.vx = -bag.vx * .5 } if (bag.ax < -L) { bag.ax = -L; if (bag.vx < 0) bag.vx = -bag.vx * .5 }
+    if (bag.az > L) { bag.az = L; if (bag.vz > 0) bag.vz = -bag.vz * .5 } if (bag.az < -L) { bag.az = -L; if (bag.vz < 0) bag.vz = -bag.vz * .5 }
+    if (Math.abs(bag.ax) + Math.abs(bag.az) < 2e-3 && Math.abs(bag.vx) + Math.abs(bag.vz) < 4e-3) { bag.ax = bag.az = bag.vx = bag.vz = 0 }
+    setMat(bagA, bag.ax, bag.az);
   }
 
   /* ---- entering / leaving ---- */
@@ -113,6 +122,7 @@
       if (markers) markers.style.display = 'none';
       await sleep(260); await UI().fadeTo(false, 650);
     } finally { H.busy = false; }
+    try { S.emit('house:exit'); } catch (e) { }
     if (H.afterExit) { const f = H.afterExit; H.afterExit = null; try { await f(); } catch (e) { console.error(e); } }
   };
   H.spawnInside = async function () {                                       // new game: wake up next to the bed
@@ -204,42 +214,42 @@
   }
 
   /* ---- door markers (GTA style): a glowing ring on the ground with a soft column of light, in proportion with the door, seen only when you are close to it ---- */
-  const MK_HTML = '<u class="c"></u><u class="g"></u><u class="r"></u><u class="r2"></u><i class="s s1"></i><i class="s s2"></i><i class="s s3"></i>';
+  /* markers are drawn IN the world by the engine (depth-tested translucent geometry, js/game.js __fxHook): a flat ring on the floor and a thin column of light.
+     Walls and bodies hide them like any object, they cannot float, and the column fades away as you walk into it so it never covers the character */
+  const MK = {};
   function ensureMarkers() {
-    if (markers) { markers.style.display = ''; return }
-    if (!doc.getElementById('hz-style')) {
-      const st = doc.createElement('style'); st.id = 'hz-style';
-      st.textContent = '.hz-wrap{position:fixed;inset:0;pointer-events:none;z-index:33;overflow:hidden}.hz-m{position:absolute;left:0;top:0;width:0;height:0;--rx:20px;--ry:6px;--h:60px;opacity:.9;will-change:transform}' +
-        '.hz-m u,.hz-m i{position:absolute;display:block}' +
-        '.hz-m .c{left:calc(var(--rx)*-1);bottom:0;width:calc(var(--rx)*2);height:var(--h);background:repeating-linear-gradient(90deg,rgba(150,255,185,.0) 0,rgba(150,255,185,.16) 14%,rgba(150,255,185,.04) 30%,rgba(150,255,185,.0) 46%),linear-gradient(to top,rgba(120,255,170,.68),rgba(120,255,170,.3) 40%,rgba(120,255,170,0));-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);animation:hzf 2.6s linear infinite;background-size:100% 100%,100% 100%}' +
-        '.hz-m .g{left:calc(var(--rx)*-1);top:calc(var(--ry)*-1);width:calc(var(--rx)*2);height:calc(var(--ry)*2);border-radius:50%;background:radial-gradient(ellipse at 50% 50%,rgba(130,255,180,.46),rgba(80,230,140,.2) 60%,rgba(80,230,140,0) 72%)}' +
-        '.hz-m .r{left:calc(var(--rx)*-1);top:calc(var(--ry)*-1);width:calc(var(--rx)*2 - 4px);height:calc(var(--ry)*2 - 4px);border-radius:50%;border:2px solid rgba(190,255,215,.95);box-shadow:0 0 10px 1px rgba(110,255,165,.8),inset 0 0 10px rgba(110,255,165,.55)}' +
-        '.hz-m .r2{left:calc(var(--rx)*-.62);top:calc(var(--ry)*-.62);width:calc(var(--rx)*1.24);height:calc(var(--ry)*1.24);border-radius:50%;border:1px solid rgba(190,255,215,.5)}' +
-        '.hz-m .s{width:3px;height:3px;border-radius:50%;background:#d6ffe4;box-shadow:0 0 6px 2px rgba(120,255,170,.9);bottom:0;opacity:0}.hz-m .s1{left:calc(var(--rx)*-.5);animation:hzs 2.2s linear infinite}.hz-m .s2{left:calc(var(--rx)*.1);animation:hzs 2.9s .8s linear infinite}.hz-m .s3{left:calc(var(--rx)*.55);animation:hzs 2.5s 1.4s linear infinite}' +
-        '.hz-m.n{opacity:1}.hz-m.n .r{border-color:#fff;box-shadow:0 0 14px 3px rgba(150,255,190,.95),inset 0 0 12px rgba(150,255,190,.7)}' +
-        '@keyframes hzf{from{background-position:0 0,0 0}to{background-position:var(--rx) 0,0 0}}@keyframes hzs{0%{opacity:0;transform:translateY(0)}15%{opacity:.95}100%{opacity:0;transform:translateY(calc(var(--h)*-.95))}}';
-      doc.head.appendChild(st);
+    if (!markers) markers = { _els: MK, style: {} };
+    markers.style.display = '';
+    if (!root.__fxHook) root.__fxHook = drawMarkers;
+  }
+  function putMarker(key, x, y, z, r, ht, near, pd) { ensureMarkers(); MK[key] = { x, y, z, r, h: ht, near: !!near, pd: pd == null ? 9 : pd, t: performance.now() } }
+  function hideMarker(k) { delete MK[k] }
+  function drawMarkers(quad) {
+    const now = performance.now(), N = 30, B = 9;
+    for (const k in MK) {
+      const m = MK[k]; if (now - m.t > 160) { delete MK[k]; continue }
+      const T = now * .001, pul = .85 + .15 * Math.sin(T * 3.2), A = m.near ? 1 : .8, y = m.y + .035;
+      const cx = m.x, cz = m.z, r = m.r;
+      const P = (rr, i, yy) => { const t = i / N * Math.PI * 2; return [cx + Math.cos(t) * rr, yy, cz + Math.sin(t) * rr] };
+      for (let i = 0; i < N; i++) {
+        quad([cx, y, cz], P(r * .88, i, y), P(r * .88, i + 1, y), [cx, y, cz], [.45, 1, .65, .16 * A * pul], null, 'flat');          // soft floor glow
+        quad(P(r * .84, i, y + .004), P(r, i, y + .004), P(r, i + 1, y + .004), P(r * .84, i + 1, y + .004), [.7, 1, .8, .92 * A], null, 'flat');   // the bright ring
+        quad(P(r * .5, i, y + .002), P(r * .55, i, y + .002), P(r * .55, i + 1, y + .002), P(r * .5, i + 1, y + .002), [.6, 1, .75, .38 * A], null, 'flat');   // inner ring
+      }
+      const fade = Math.max(0, Math.min(1, (m.pd - .9) / 1.3));                                   // the column thins out as you step into it
+      if (fade <= .02) continue; const cr = r * .86;
+      for (let b = 0; b < B; b++) {
+        const y0 = y + m.h * b / B, y1 = y + m.h * (b + 1) / B, al = .34 * fade * Math.pow(1 - b / B, 1.5) * (.8 + .2 * Math.sin(T * 2.4 + b * .7)) * A;
+        for (let i = 0; i < N; i++) quad(P(cr, i, y0), P(cr, i + 1, y0), P(cr, i + 1, y1), P(cr, i, y1), [.5, 1, .7, al], null, 'flat');
+      }
     }
-    markers = doc.createElement('div'); markers.className = 'hz-wrap'; doc.body.appendChild(markers);
-    markers._els = {};
   }
-  /* put a marker on the ground at world (x,y,z): ring radius r, column height ht, both measured in the world and projected, so it is always the size of the doorway it marks */
-  function putMarker(key, x, y, z, r, ht, near) {
-    ensureMarkers(); let e = markers._els[key]; if (!e) { e = markers._els[key] = doc.createElement('div'); e.className = 'hz-m'; e.innerHTML = MK_HTML; markers.appendChild(e) }
-    const G_ = G(), c = G_.project(x, y, z); if (!c || c.cw <= 0) { e.style.display = 'none'; return }
-    const nx = c.cx / c.cw, ny = c.cy / c.cw; if (Math.abs(nx) > 1.25 || Math.abs(ny) > 1.25) { e.style.display = 'none'; return }
-    const a = G_.project(x + r, y, z), b = G_.project(x, y, z + r), t = G_.project(x, y + ht, z); if (!a || !b || !t || a.cw <= 0 || b.cw <= 0 || t.cw <= 0) { e.style.display = 'none'; return }
-    const W_ = innerWidth, H_ = innerHeight, X = (nx * .5 + .5) * W_, Y = (1 - (ny * .5 + .5)) * H_, sx = q => (q.cx / q.cw * .5 + .5) * W_, sy = q => (1 - (q.cy / q.cw * .5 + .5)) * H_;
-    const rx = Math.max(Math.abs(sx(a) - X), Math.abs(sx(b) - X), 3), ry = Math.max(Math.abs(sy(a) - Y), Math.abs(sy(b) - Y), 1.5), hp = Math.max(4, Y - sy(t));
-    e.style.display = ''; e.className = 'hz-m' + (near ? ' n' : ''); e.style.setProperty('--rx', rx.toFixed(1) + 'px'); e.style.setProperty('--ry', ry.toFixed(1) + 'px'); e.style.setProperty('--h', Math.min(hp, H_ * .6).toFixed(1) + 'px'); e.style.transform = 'translate(' + X.toFixed(1) + 'px,' + Y.toFixed(1) + 'px)';
-  }
-  function hideMarker(k) { if (markers && markers._els[k]) markers._els[k].style.display = 'none' }
   function markerTick(me) {
     if (!markers) return;
     for (const k in DOORS) {
       const d = DOORS[k], vis = H.inside && !H.busy && !mirrorOn && (d.inside ? cab === d.cab : cab == null), dist = Math.hypot(me.x - (OX + d.x), me.z - (OZ + d.z));
       if (!vis || dist > 4.5) { hideMarker(k); continue }
-      const p = W(d.x, 0, d.z); putMarker(k, p[0], p[1] + .01, p[2], d.out ? .3 : .24, .85, dist < 1.0);
+      const p = W(d.x, 0, d.z); putMarker(k, p[0], p[1] + .01, p[2], d.out ? .3 : .24, .85, dist < 1.0, dist);
     }
   }
 
@@ -272,7 +282,7 @@
     const d = CFG.ext.door, dist = Math.hypot(me.x - d.x, me.z - d.z);
     if (CFG.ext._out === undefined) CFG.ext._out = ((me.x - d.x) * Math.sin(d.yaw) + (me.z - d.z) * Math.cos(d.yaw)) >= 0 ? 1 : -1;       // the street side: where you were when it was first needed
     if (dist > 24 || H.busy) hideMarker('ext');
-    else { const o = CFG.ext._out * .62; putMarker('ext', d.x + Math.sin(d.yaw) * o, doorY + .02, d.z + Math.cos(d.yaw) * o, .34, .95, dist < 1.9) }
+    else { const o = CFG.ext._out * .62; putMarker('ext', d.x + Math.sin(d.yaw) * o, doorY + .02, d.z + Math.cos(d.yaw) * o, .34, .95, dist < 1.9, dist) }
     return dist < 1.9 && !H.busy ? { label: 'Enter your house', run: () => H.enter() } : null;
   };
   /* where the exterior front door is: read from world.json (start.house) once data is loaded */

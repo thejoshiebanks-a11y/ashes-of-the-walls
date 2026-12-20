@@ -25,6 +25,17 @@
   });
   S.on('quest:start', e => { if (e && e.id === 'd1_harvest') set('veg_n', 0); if (e && e.id === 'd2_training') set('bag_n', 0); });
 
+  /* a save made before the Day 1 restructure: mark the new steps that were already done */
+  const sync = () => {
+    const st = S.state, q = st && st.quests && st.quests.d1_morning; if (!q || q.status !== 'active') return;
+    const done = (id, o) => { const x = st.quests[id]; return x && (x.status === 'done' || (o && x.done && x.done[o])) };
+    const mark = o => { if (!q.done[o]) S.quests.objDone('d1_morning', o) };
+    if (q.done.talk_anchor) mark('wake');
+    if (done('d1_harvest', 'pick')) mark('harvest');
+    if (done('d1_stable', 'mount')) mark('ride');
+  };
+  S.on('state:loaded', () => { try { sync() } catch (e) { } });
+
   let last = '';
   D.tick = () => {
     const st = S.state; if (!st || !root.ODM || typeof root.ODM.hour !== 'number' || !S.fsm || !S.fsm.is('play') || (S.mode === 'free')) return;

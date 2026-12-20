@@ -24,14 +24,14 @@ const P=id=>S.data.world.points.find(p=>p.id===id);
 
 /* ---- the whole Prologue, three days, through the real data ---- */
 S.reset(); S.state.player={name:'Sera',gender:'f',anchor:{name:'Kael',rel:'sibling',gender:'m'}}; S.state.clock.hour=7;
-S.quests.start('d1_morning'); const at=id=>[P(id).x,P(id).z];
+S.quests.start('d1_morning'); ok(S.quests.tracked().id==='wake','Day 1 opens with leaving the house'); S.emit('house:exit'); const at=id=>[P(id).x,P(id).z];
 ok(S.state.day===1,'starts on day 1'); ok(S.quests.tracked().id==='talk_anchor','first objective');
 ok(conv(...at('anchor_home'))==='anchor_morning','day1 anchor morning'); ok(!conv(...at('marta')),'marta is not standing there before the story needs her'); ok(!conv(...at('anchor_gate')),'gate anchor hidden');
 let seen=play('anchor_morning',[0,1]); ok(seen[0].text.startsWith('There you are'),'first line'); ok(S.flag('temperament')==='dreamer','temperament'); ok(S.quests.status('duty')==='active','duty side quest');
 ok(S.quests.tracked().id==='bread','objective advances');
 ok(conv(...at('marta'))==='marta_bread','marta bread'); play('marta_bread',[0]);
 play('hannes_gate',[0]); ok(S.quests.status('duty')==='done','side quests done'); ok(!S.data.quests.dreamers&&!S.data.world.points.some(p=>p.id==='kids')&&!S.data.dialogue.kids_canal,'the three children are gone from the story');
-ok(conv(...at('anchor_home'))==='anchor_dinner','dinner available after bread'); play('anchor_dinner',[0]);
+ok(conv(...at('anchor_home'))==='anchor_dinner','dinner available after bread'); ok(S.quests.status('d1_morning')==='active','the day is not over before the farm and the horse'); S.emit('got3:veg'); S.emit('horse:mount'); play('oswin_cellar',[0]); play('anchor_dinner',[0]);
 ok(S.quests.status('d1_morning')==='done','day 1 quest done'); ok(S.state.day===2,'day advanced'); ok(ui.includes('day:2'),'day event'); ok(S.state.clock.hour===7,'clock reset to morning');
 // day 2
 ok(S.quests.status('d2_gate')==='active','day 2 quest started'); ok(conv(...at('anchor_home'))==='anchor_day2','day2 anchor');
@@ -56,7 +56,7 @@ for(const [cid,c] of Object.entries(S.data.dialogue)){ ok(c.nodes[c.start],cid+'
     for(const fx of [...(n.fx||[]),...(n.choices||[]).flatMap(x=>x.fx||[])]){ ok(ops.has(fx.op),`${cid}.${nid} op ${fx.op}`); if(fx.op==='quest.start') ok(S.data.quests[fx.id],'quest '+fx.id) }
     if(n.s&&!['narr','player','anchor'].includes(n.s)) ok(S.data.characters[n.s],`${cid}.${nid} speaker ${n.s}`);
     for(const e of [n.if,...(n.choices||[]).map(x=>x.if),...(n.branch||[]).map(b=>b.if)].filter(Boolean)){try{S.expr(e)}catch(err){ok(false,`${cid}.${nid} expr ${e}`)}}}}
-for(const [qid,q] of Object.entries(S.data.quests)){ for(const o of q.objectives){ if(o.marker) ok(P(o.marker),`${qid}.${o.id} marker`); ok(o.on&&(o.on.startsWith('enter:')||/^(horse:|got3:|train:)/.test(o.on)||S.data.dialogue[o.on.replace('talk:','')]),`${qid}.${o.id} event ${o.on}`)}
+for(const [qid,q] of Object.entries(S.data.quests)){ for(const o of q.objectives){ if(o.marker) ok(P(o.marker),`${qid}.${o.id} marker`); ok(o.on&&(o.on.startsWith('enter:')||/^(horse:|got3:|train:|house:)/.test(o.on)||S.data.dialogue[o.on.replace('talk:','')]),`${qid}.${o.id} event ${o.on}`)}
   for(const fx of q.onComplete||[]) ok(ops.has(fx.op),qid+' onComplete '+fx.op)}
 for(const p of S.data.world.points){ if(p.show) try{S.expr(p.show)}catch(e){ok(false,'show '+p.show)} for(const t of p.talk||[]){ ok(S.data.dialogue[t.conv],`point ${p.id} conv ${t.conv}`); try{S.expr(t.if)}catch(e){ok(false,'expr '+t.if)} } if(p.char&&p.char!=='anchor') ok(S.data.characters[p.char],'point char '+p.char) }
 for(const z of S.data.world.zones) for(const fx of z.fx){ ok(ops.has(fx.op),'zone op'); if(fx.if) try{S.expr(fx.if)}catch(e){ok(false,'zone expr')} }
@@ -88,7 +88,7 @@ Au.music('title'); Au.music('calm'); Au.music('dread'); Au.stopMusic(); Au.setMu
 (async()=>{
  S.state.flags={}; S.state.quests={}; S.state.day=1; S.state.player={name:'Sera',gender:'f',body:'fuse_woman',look:{skin:2},anchor:{name:'Kael',rel:'sibling',gender:'m'}}; S.quests.start('d1_morning');
  SV.backend=SV._backends.memBackend(); await SV.write('slot1'); const r=await SV.read('slot1'); ok(r.state.quests.d1_morning.status==='active'&&r.state.day===1&&r.state.player.body==='fuse_woman','save roundtrip incl. day and look');
- const l=await SV.list(); ok(l.slot1.quest==='Talk to Kael at home','list meta'); ok((await SV.latest())==='slot1','latest');
+ const l=await SV.list(); ok(l.slot1.quest==='Leave your house and step into the street','list meta'); ok((await SV.latest())==='slot1','latest');
  const exp=await SV.exportAll(); await SV.remove('slot1'); ok(!(await SV.read('slot1')),'removed'); await SV.importAll(exp); ok(!!(await SV.read('slot1')),'import');
  console.log(`story logic tests: ${pass} passed, ${fail} failed`); process.exit(fail?1:0);
 })();

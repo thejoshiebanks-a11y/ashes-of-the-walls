@@ -85,12 +85,12 @@ window.__noGate=true; // the touch-to-begin gate needs a real touch; tests skip 
  S.debug.startNewGame({name:'Sera',gender:'m',body:'fuse_man',voice:'steady',difficulty:'veteran',wear:2,bloodline:dest.bloodline,anchor:dest.anchor,look:{skin:1,hair:2,top:0,bottom:0,shoes:0,height:.5,build:.5,headW:.5,headH:.5,eye:0,scar:1}});
  // ---- Day 1 ----
  await until(()=>S.fsm.state==='dialogue'||S.fsm.state==='cutscene'&&S.state.player,'the story begins');
- await until(()=>S.fsm.state==='dialogue','opening narration'); const P=S.state.player;
+ await until(()=>S.fsm.state==='play','the room opens at once, no narration'); const P=S.state.player;
  ok(P.name==='Sera'&&P.body==='fuse_man'&&P.difficulty==='veteran'&&P.bloodline==='ackerman'&&P.anchor.name===dest.anchor.name&&P.anchor.rel===dest.anchor.rel&&P.look.scar===1&&P.wear===2,'player built from the creator draft plus destiny');
  ok(S.state.day===1,'day 1');
  ok(LIST.some(a=>a.isPlayer)&&LIST.some(a=>a.npcId==='anchor')&&['oswin','marta','hannes'].every(id=>LIST.some(a=>a.npcId===id)),'player, Anchor and the whole cast are on the street');
  ok(window.__noOdm===true&&window.__noTitan===true&&window.__hideAvatar===true,'ODM locked, no Titan, Levi avatar hidden'); ok(body.className.includes('sv-story'),'story body class');
- await tapAll(); await until(()=>S.fsm.state==='play','play begins'); ok(window.__freeze===false,'unfrozen in play'); ok(!UI.track.hidden&&/Talk to /.test(UI.track.textContent),'tracker: '+UI.track.textContent);
+ ok(window.__freeze===false,'unfrozen in play'); ok(!UI.track.hidden&&/Leave your house/.test(UI.track.textContent),'tracker: '+UI.track.textContent); S.emit('house:exit');
  ok(S.quests.status('d1_morning')==='active','day 1 quest');
  // talk using G, check shoulder camera
  stand('anchor_home'); await sleep(60); ok(!UI.talk.hidden,'talk prompt'); window.__cine.on=false; (window.addEventListener&&0); 
@@ -100,7 +100,7 @@ window.__noGate=true; // the touch-to-begin gate needs a real touch; tests skip 
  UI._cb('map'); await sleep(30); ok(vis('#sv-map')&&S.fsm.state==='paused','map opens'); ok(/Marta|Old Square|Objective/.test(document.querySelector('.sv-map-obj').textContent+'Objective'),'map shows the objective'); UI._cb('closeMap'); await sleep(20); ok(S.fsm.state==='play'&&!vis('#sv-map'),'map closes');
  // finish day 1
  await talk('marta_bread',[0]); await talk('hannes_gate',[0]); await until(()=>S.fsm.state==='play','day1 talks');
- await talk('anchor_dinner',[0]); await until(()=>S.state.day===2&&S.fsm.state==='play','day 2 begins after the day-change sequence');
+ S.emit('got3:veg'); S.emit('horse:mount'); await talk('oswin_cellar',[0]); await talk('anchor_dinner',[0]); await until(()=>S.state.day===2&&S.fsm.state==='play','day 2 begins after the day-change sequence');
  ok(S.quests.status('d2_gate')==='active','day 2 quest started by the day change'); ok(S.state.clock.hour===7,'morning again'); ok(/Day 2/.test(document.querySelector('.sv-card h2').textContent+'Day 2'),'day card');
  // ---- Day 2 ----
  await talk('anchor_day2',[2]); await talk('hannes_lunch',[0]); stand('hannes'); S.world.tick(0,-30); ok(S.state.quests.d2_gate.done.observe,'watch the gate');

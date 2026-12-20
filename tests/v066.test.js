@@ -2,7 +2,7 @@
 const fs=require('fs');let n=0,f=0;const ok=(c,m)=>{n++;if(c)console.log('ok  ',m);else{f++;console.log('FAIL',m)}};
 const h=fs.readFileSync('js/story/house.js','utf8'),m=fs.readFileSync('js/story/main.js','utf8'),t=fs.readFileSync('js/story/teen.js','utf8'),c=fs.readFileSync('js/story/crowd.js','utf8'),au=fs.readFileSync('js/story/audio.js','utf8');
 const models=JSON.parse(fs.readFileSync('data/npc_models.json','utf8'));
-ok(/bag\.th < -\.15/.test(h)&&/SIDE = \[/.test(h)&&/audio\.punch/.test(h),'bag swings both ways, differently per strike, with a punch sound');
+ok(/bag\.ax > L/.test(h)&&/SIDE = \[/.test(h)&&/audio\.punch/.test(h),'bag swings both ways, differently per strike, with a punch sound');
 ok(/A\.punch = safe/.test(au),'punch sound exists');
 ok(/function sendAway/.test(m)&&/lastStoryNpc/.test(m),'story people walk away after a talk');
 ok(!!models.npc_witch&&!!models.npc_maid&&!models.npc_marco&&!models.npc_mina,'witch + maid present, Marco/Mina gone from the pack');

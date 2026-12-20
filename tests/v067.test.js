@@ -35,7 +35,7 @@ ok(J('data/story/credits.json').sections.some(s=>JSON.stringify(s).includes('hen
 /* ---- the three days ---- */
 const Q=J('data/story/quests.json'),DL=J('data/story/dialogue.json'),WD=J('data/story/world.json'),CH=J('data/story/characters.json'),NP=J('data/story/npcs.json');
 const pts=Object.fromEntries(WD.points.map(p=>[p.id,p])),convs=new Set(Object.keys(DL));
-const events=new Set(['horse:mount','horse:trot','horse:gallop','horse:fed','got3:veg','train:bag5']);
+const events=new Set(['horse:mount','horse:trot','horse:gallop','horse:fed','got3:veg','train:bag5','house:exit']);
 for(const z of WD.zones)for(const e of z.fx||[])if(e.op==='emit')events.add(e.event);
 for(const [id,q] of Object.entries(Q)){
   let good=true;for(const o of q.objectives){
@@ -55,7 +55,7 @@ for(const q of Object.values(Q))for(const o of q.objectives)if(o.give){for(const
 // items handed over only by people who would own them: every given item is later taken back or is a reward of a trade the giver has
 ok(Q.d2_scouts.objectives[0].give.map===1&&Q.d2_scouts.objectives[1].take.map===1,'the map Nanaba hands over is delivered to Hannes');
 ok(/hour>=17/.test(JSON.stringify(pts.anchor_gate)),'the evening meeting waits for dusk');
-const b=rd('js/boot.js');ok(/days\.js/.test(b)&&/vitals\.js/.test(b)&&/weather\.js/.test(b)&&/horse\.js/.test(b),'new modules are loaded by boot.js');ok(/VERSION = '0\.9\.6\d'/.test(b),'version 0.9.67');
+const b=rd('js/boot.js');ok(/days\.js/.test(b)&&/vitals\.js/.test(b)&&/weather\.js/.test(b)&&/horse\.js/.test(b),'new modules are loaded by boot.js');ok(/VERSION = '0\.9\.\d+'/.test(b),'version 0.9.67');
 const gm=rd('js/story/gmenu.js');ok(/calendar/.test(gm)&&/calendarTab/.test(gm),'the Calendar tab is in the menu');
 const gj=rd('js/game.js');ok(/__vit\.fall/.test(gj)&&/__horse\.tick/.test(gj)&&/__wxLight/.test(gj)&&/dieT/.test(gj),'game.js is wired to survival, horse and weather');
 console.log(f?('FAILED '+f+' of '+n):('all '+n+' checks passed'));process.exit(f?1:0);

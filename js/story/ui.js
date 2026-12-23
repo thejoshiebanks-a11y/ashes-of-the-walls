@@ -270,7 +270,6 @@
         const relTxt = { sibling: an.gender === 'f' ? 'your sister' : 'your brother', parent: an.gender === 'f' ? 'your mother' : 'your father', friend: 'your closest friend', cousin: 'your cousin' }[an.rel];
         body.append(h('h2', { text: 'The registry has decided the rest' }), h('p', { class: 'sv-lead', text: 'Some things are not chosen. They are written down for you.' }),
           h('dl', { class: 'sv-file' }, h('dt', { text: 'Family' }), h('dd', {}, h('b', { text: fam.name }), h('span', { text: fam.text })),
-            h('dt', { text: 'Lineage' }), h('dd', {}, h('b', { text: bl.name }), h('span', { text: bl.text })),
             h('dt', { text: 'Your Anchor' }), h('dd', {}, h('b', { text: an.name + ', ' + relTxt }), h('span', { text: 'The one person you will not want to lose. What becomes of them is up to you.' }))),
           row('How hard should the world be?', h('div', { class: 'sv-cards' }, cfg.difficulties.map(o => h('button', { type: 'button', role: 'radio', 'aria-checked': String(d.difficulty === o.id), class: 'sv-card-opt', onclick: () => { d.difficulty = o.id; render(); } }, h('b', { text: o.name }), h('span', { text: o.text }))))),
           h('p', { class: 'sv-sum' }, h('b', { text: d.name.trim() || 'You' }), ', of Shiganshina, year 845.'));
@@ -287,12 +286,12 @@
 
   /* ---------- pause / journal / saves ---------- */
   UI.pause = function (items) {
-    const s = screens.pause, nav = s.querySelector('.sv-pnav'); nav.textContent = '';
+    const s = screens.pause, nav = s.querySelector('.sv-pnav'); nav.textContent = ''; s.querySelector('h2').textContent = 'Paused';
     items.forEach((it, i) => nav.append(h('button', { type: 'button', class: 'sv-pbtn', onclick: it.run, 'data-focus': i === 0 ? '' : null }, it.text, it.hint ? h('small', { text: it.hint }) : null)));
     UI.show('pause');
   };
   UI.settingsPanel = function (back, extra) {
-    const s = screens.pause, nav = s.querySelector('.sv-pnav'); nav.textContent = '';
+    const s = screens.pause, nav = s.querySelector('.sv-pnav'); nav.textContent = ''; s.querySelector('h2').textContent = 'Settings';
     nav.append(h('div', { class: 'sv-row' }, h('label', { text: 'Text speed' }), h('div', { class: 'sv-chips' }, ['slow', 'normal', 'fast', 'instant'].map(k => h('button', { type: 'button', class: 'sv-chip', role: 'radio', 'aria-checked': String(UI.settings.textSpeed === k), onclick: () => { UI.settings.textSpeed = k; UI.saveSettings(); UI.settingsPanel(back, extra); }, text: k[0].toUpperCase() + k.slice(1) })))));
     if (S.voice && S.voice.supported()) nav.append(h('div', { class: 'sv-row' }, h('label', { text: 'Japanese voices' }), h('div', { class: 'sv-chips' }, [[true, 'On'], [false, 'Off']].map(([v, t]) => h('button', { type: 'button', class: 'sv-chip', role: 'radio', 'aria-checked': String(S.voice.settings.on === v), onclick: () => { S.voice.setOn(v); UI.settingsPanel(back, extra); }, text: t })))));
     nav.append(h('div', { class: 'sv-row' }, h('label', { text: 'Screen shake' }), h('div', { class: 'sv-chips' }, [[true, 'On'], [false, 'Off']].map(([v, t]) => h('button', { type: 'button', class: 'sv-chip', role: 'radio', 'aria-checked': String(UI.settings.shake === v), onclick: () => { UI.settings.shake = v; UI.saveSettings(); UI.settingsPanel(back, extra); }, text: t })))));
@@ -302,7 +301,7 @@
   };
 
   UI.optionsPanel = function (back) {
-    const s = screens.pause, nav = s.querySelector('.sv-pnav'); nav.textContent = ''; const Au = S.audio;
+    const s = screens.pause, nav = s.querySelector('.sv-pnav'); nav.textContent = ''; s.querySelector('h2').textContent = 'Settings'; const Au = S.audio;
     const range = (label, key) => h('div', { class: 'sv-row' }, h('label', { text: label }), h('input', { type: 'range', class: 'sv-range', min: 0, max: 100, value: Math.round(Au.settings[key] * 100), 'aria-label': label, oninput: e => Au.setVolume(key, +e.target.value / 100) }));
     nav.append(range('Master volume', 'vol'), range('Music', 'music'), range('Sound effects', 'sfx'));
     nav.append(h('div', { class: 'sv-row' }, h('label', { text: 'Sound' }), h('div', { class: 'sv-chips' }, [[false, 'On'], [true, 'Muted']].map(([v, t]) => h('button', { type: 'button', class: 'sv-chip', role: 'radio', 'aria-checked': String(!!Au.settings.muted === v), onclick: () => { Au.setMuted(v); UI.optionsPanel(back); }, text: t })))));

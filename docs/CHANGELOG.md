@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.73
+- Day flow: finishing a day's mission no longer skips ahead. A card asks whether to keep the day going or sleep and begin the next day; the next day always starts INSIDE your house (also fixed the Day 1 card after the opening film).
+- Horses: none can be ridden until bought from the stable keeper (Ember 1800, Marrow 2400, Thistle 3200, Willow 4800, Sable 6500 coins). Owned horses can be named, recoloured, given a saddle colour and CALLED from anywhere (button or H key). Earn coins by selling produce at the farm stall (4 each) or working stable shifts (+30).
+- House: the camera is held inside the room's walls so you can never see outside; the street crowd is not simulated while you are indoors (no lag).
+- Growing up: the character ages one year per 4 hours of play (and with story events): taller, broader and more defined (training adds more), hair grows through longer styles, and facial hair (stubble from about 15, a full beard from about 17) can come in. The mirror in the house lets you trim hair or shave.
+- Menus: Character, Paused/Settings and Extras panels re-skinned (dark leather and gold). The bloodline is no longer shown anywhere in menus or the creator.
+- Outfits: the old Furlan-based village suit is gone from the creator and every NPC. New fitted outfits from five supplied models: Peasant tunic (replaces Village clothes, old saves map to it), Merchant waistcoat, Yeoman vest, Village dress and Green gown. NPCs wear them (men: Peasant/Yeoman/Merchant/Dragon vest, women: Village dress and Green gown among the others).
+- Beard styles: stubble, full beard, goatee, royal, circle, mutton chops, chin strap, chevron moustache, original moustache, balbo and anchor. Each man gets one at random (seeded from his destiny) when his beard grows in; at the mirror "Trim beard" reshapes it into the next style and "Shave" clears it (it regrows in his style). Placement is measured per face (lip line, nose base, chin, ear), so moustaches sit under the nose, never on the ears.
+- Outfit fit: cracks along texture seams (skin showing through tunics, dresses and boots) fixed; boots now reach the trousers.
+- Tools: tools/teen/add_outfits.py (fits garments), add_beards.py (beard shells), thumb_outfits.py (creator thumbnails).
+
 ## 0.9.72
 - Riding controls reworked like real riding: push up to set off and keep pushing to step up walk, canter, gallop; the horse KEEPS its pace when you release the stick so you only steer; pull back to slow a step at a time, pull fully or press X to stop; a small steering dead zone; it stops by itself against a wall. A short hint shows on first mount.
 - A ridden horse now snorts and neighs now and then (soft).

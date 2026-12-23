@@ -37,7 +37,8 @@
   /* ---------------- data ---------------- */
   let CL = null, ANIM = null, IBM = null, MODEL = null, ready = false, loading = null; const horses = []; Hs.horses = horses;
   const J = 100;
-  const sv = () => { const s = S.state; if (!s.horse) s.horse = { xp: 0, bond: {}, fed: {}, deaths: 0, km: 0 }; return s.horse; };
+  const sv = () => { const s = S.state; if (!s.horse) s.horse = { xp: 0, bond: {}, fed: {}, deaths: 0, km: 0 }; const hs = s.horse; if (!hs.owned) hs.owned = {}; if (hs.active === undefined) hs.active = null; return hs; };
+  Hs.sv = sv;
   Hs.level = () => Hs.levelFor(sv().xp);
   const inflate = async buf => new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
   async function load() {
@@ -121,8 +122,15 @@
     Willow:  { body: [.88, .68, .42], hair: [1.15, 1.08, .95] },                  // palomino: flaxen mane
     Cinder:  null                                                                 // the model's own paint (pinto)
   };
-  const SKIN_ONLY = /^(Horse)$/, HAIR = /^Hair/;
-  function coatFn(name) { const c = COATS[name]; if (!c) return null; return m => SKIN_ONLY.test(m) ? [c.body[0], c.body[1], c.body[2], 3] : HAIR.test(m) ? [c.hair[0], c.hair[1], c.hair[2], 1] : null }
+  /* the stable's horses are for sale, not for borrowing: a price you save for (coins are hard to come by), then the horse is yours, named, dressed and callable */
+  Hs.PRICE = { h0: 1800, h1: 3200, h2: 2400, h3: 6500, h4: 4800 };
+  Hs.COAT_COLORS = {}; for (const k in COATS) Hs.COAT_COLORS[k] = COATS[k] ? COATS[k].body : [.62, .52, .42];
+  Hs.COAT_NAMES = Object.keys(COATS); Hs.COAT_LABEL = { Ember: 'Chestnut', Thistle: 'Grey', Marrow: 'Bay', Sable: 'Black', Willow: 'Palomino', Cinder: 'Piebald' };
+  Hs.RECOAT_PRICE = 250; Hs.TACK_PRICE = 120;
+  Hs.TACKS = [{ n: 'Natural leather', c: null }, { n: 'Black', c: [.16, .15, .15] }, { n: 'Walnut', c: [.34, .2, .11] }, { n: 'Tan', c: [.7, .5, .3] }, { n: 'Crimson', c: [.55, .12, .12] }, { n: 'Forest', c: [.14, .32, .18] }, { n: 'Navy', c: [.12, .17, .38] }, { n: 'Ash', c: [.55, .55, .58] }];
+  const SKIN_ONLY = /^(Horse)$/, HAIR = /^Hair/, SADDLE = /^Saddle$/;
+  function coatFn(name, tack) { const c = COATS[name], tk = tack != null && Hs.TACKS[tack] ? Hs.TACKS[tack].c : null; if (!c && !tk) return null; return m => c && SKIN_ONLY.test(m) ? [c.body[0], c.body[1], c.body[2], 3] : c && HAIR.test(m) ? [c.hair[0], c.hair[1], c.hair[2], 1] : tk && SADDLE.test(m) ? [tk[0], tk[1], tk[2], .6] : null }
+  Hs.coatFn = coatFn;
   function make(o) {
     const h = { id: o.id, name: o.name, x: o.x, z: o.z, y: groundAt(o.x, o.z), yaw: o.yaw || 0, pitch: 0, roll: 0, bob: 0, v: 0, tv: 0, turn: 0, hs: 0, energy: 1, sweat: 0, mode: 'idle', modeT: 3 + Math.random() * 3, home: { x: o.x, z: o.z, r: o.r || 4 }, rider: null, npc: o.npc || null,
       an: { cur: null, t: 0, rate: 1, loop: true, prev: null, pt: 0, f: 1, fd: .25 }, q0: new Float32Array(J * 4), t0: new Float32Array(J * 3), q1: new Float32Array(J * 4), t1: new Float32Array(J * 3), W: new Float32Array(J * 16), skin: new Float32Array(J * 16), mat: new Float32Array(16), beat: 0, tgtYaw: o.yaw || 0, snortT: 6 + Math.random() * 10, ph: 0, seed: Math.random() };
@@ -165,6 +173,13 @@
   function idleAI(h, dt, me) {
     h.modeT -= dt; const dm = me ? Math.hypot(me.x - h.x, me.z - h.z) : 99;
     if (h.npc) return npcAI(h, dt, me);
+    if (h.mode === 'come' && me) {                                         // summoned: gallop up, slow down, stop beside the player
+      h.comeT = (h.comeT || 0) + dt; h.tgtYaw = Math.atan2(me.x - h.x, me.z - h.z); h.tv = dm > 20 ? Hs.topSpeed(Hs.level(), bond(h)) * .92 : dm > 10 ? Hs.TROT + .4 : dm > 4.5 ? 2.0 : dm > 2.6 ? 1.0 : 0;
+      h._stuck = h.v < .25 && dm > 3 ? (h._stuck || 0) + dt : 0;
+      if (h._stuck > 2.5 || h.comeT > 45) { const a = Math.atan2(h.x - me.x, h.z - me.z); h.x = me.x + Math.sin(a) * 3.2; h.z = me.z + Math.cos(a) * 3.2; h.y = groundAt(h.x, h.z); h.v = 0; h._stuck = 0; h.comeT = 40; }
+      if (dm <= 2.6 && h.v < .8) { h.mode = 'idle'; h.modeT = 4; h.tv = 0; h.tgtYaw = h.yaw; au('snort'); }
+      return;
+    }
     h.snortT -= dt; if (h.snortT <= 0 && h.mode !== 'walk') { h.snortT = 14 + Math.random() * 20; if (dm < 40) au(Math.random() < .7 ? 'snort' : 'neigh') }
     if (me && dm < 2.6 && me.sp > 3 && h.mode !== 'shy') { h.mode = 'shy'; h.modeT = 2.2; h.tgtYaw = Math.atan2(h.x - me.x, h.z - me.z) + (Math.random() - .5) * .8; if (dm < 1.6) au('snort') }          // a runner is coming straight at it: it steps aside
     if (h.mode === 'shy') { h.tv = 1.9; if (h.modeT <= 0) { h.mode = 'idle'; h.modeT = 3 } }
@@ -237,7 +252,7 @@
   const cam = (k, hh, dt) => { camK += (k - camK) * Math.min(1, dt * 2.2); camH += (hh - camH) * Math.min(1, dt * 2.2); root.__camK = camK; root.__camH = camH };
   Hs.mounted = () => mountState.on ? mountState.h : null;
   Hs.mount = h => {
-    const G = S.debug && S.debug.G; if (!h || mountState.on || !G) return false; const p = G.pos(); const ms = mountState; ms.on = true; ms.h = h; ms.t = 0; ms.dir = 1; h.rider = 'player'; h.mode = 'ridden'; h.tv = 0;
+    const G = S.debug && S.debug.G; if (!h || mountState.on || !G || !h.owned) return false; const p = G.pos(); const ms = mountState; ms.on = true; ms.h = h; ms.t = 0; ms.dir = 1; h.rider = 'player'; h.mode = 'ridden'; h.tv = 0;
     const dx = p.x - h.x, dz = p.z - h.z; ms.side = (Math.cos(h.yaw) * dx - Math.sin(h.yaw) * dz) >= 0 ? 1 : -1; root.__mounted = true; Hs._pre = [root.__camK, root.__camH]; camK = root.__camK === undefined ? 1 : root.__camK; camH = root.__camH === undefined ? .3 : root.__camH; Hs.player = S.actors.player; const rpl = S.actors.player; if (rpl) { rpl.ride = null }
     ms.hold = true; ms.leaving = false; const U = S.ui; const fin = () => { ms.t = 1; ms.dir = 1; ms.hold = false; const st0 = root.__st; if (st0) { st0.wyaw = h.yaw; st0.wpitch = .2 } camK = .6; camH = -.04; if (U && U.fadeTo) U.fadeTo(false, 420); if (!Hs._hint) { Hs._hint = 1; try { U.toast('Push up to ride: it keeps its pace, so just steer. Pull back to slow, X to stop.') } catch (e) { } } }; if (U && U.fadeTo) U.fadeTo(true, 260).then(fin); else fin();
     ms.p0 = [p.x, p.z]; ms.y0 = rpl ? rpl.yaw : h.yaw; ms.fullT = 0; ms.manual = 0; ms._wy = undefined; ms.jk = true; h.jump = null; h.wantOff = false; ms.tT = ms.gT = 0; ms.tE = ms.gE = 0; au('snort'); h.braking = false; S.emit('horse:mount', { id: h.id }); return true;
@@ -250,7 +265,9 @@
   Hs.prompt = function (m) {                                                 // the one action button
     if (!ready || !m) return null; const ms = mountState;
     if (ms.on) { if (ms.t < 1 && ms.dir > 0) return null; const h = ms.h; return { label: h.wantOff ? 'Slowing to dismount…' : 'Dismount  ·  ' + h.name, run: () => Hs.dismount() } }
-    const h = Hs.nearest(m.x, m.z, 2.0); if (!h || h.npc) return null;
+    let h = Hs.nearest(m.x, m.z, 2.0); if (!h || h.npc) return null;
+    if (!h.owned) { const o = horses.find(x => x.owned && !x.rider && Math.hypot(x.x - m.x, x.z - m.z) < 2.0); if (o) h = o; }
+    if (!h.owned) return { label: h.name + '  ·  stable horse  ·  ' + (Hs.PRICE[h.id] || 0) + ' coins', run: () => { if (S.ui && S.ui.toast) S.ui.toast('This horse belongs to the stable. Speak to the stable keeper to buy a horse of your own.', 3600); au('snort'); } };
     const hungry = h.energy < .55 && foodItem(), sweaty = h.sweat > .5;
     if (hungry) return { label: 'Feed ' + h.name + '  ·  ' + foodName(hungry), run: () => feed(h, hungry) };
     if (sweaty) return { label: 'Brush ' + h.name, run: () => brush(h) };
@@ -341,8 +358,8 @@
     const ms = mountState;
     for (const h of horses) {
       if (ms.on && ms.h === h) continue;
-      const d = Math.hypot(h.x - p.x, h.z - p.z), far = d > 120, hid = d > 150; h.a.hidden = hid; if (far) continue;
-      if (d > 60) { h._sk = (h._sk || 0) + 1; if (h._sk % 3) continue }
+      const d = Math.hypot(h.x - p.x, h.z - p.z), far = d > 120 && h.mode !== 'come', hid = d > 150 && h.mode !== 'come'; h.a.hidden = hid; if (far) continue;
+      if (d > 60 && h.mode !== 'come') { h._sk = (h._sk || 0) + 1; if (h._sk % 3) continue }
       idleAI(h, dt, me); const brk = h.tv === 0 && h.v > 1; move(h, dt, brk); animate(h, dt, brk); if (h.npc && h.npc.actor) { const a = h.npc.actor; seatRider(a, h, 1, 1); a.hidden = hid; a.speed = 0 }
       if (h.sweat > 0 && h.v < .3) h.sweat = Math.max(0, h.sweat - dt * .004); if (h.energy < 1 && h.v < Hs.WALK) h.energy = Math.min(1, h.energy + dt * (h.mode === 'graze' ? .02 : .006));
     }
@@ -359,7 +376,27 @@
     const road = Hs.PATROL, h = make({ id: 'scout', name: NAMES[5], x: road[0][0], z: road[0][1], yaw: Math.PI, r: 2, npc: { path: road, i: 1, wait: 2, fast: true } });
     const a = root.__actors.has('jean') ? root.__actors.add({ key: 'jean', kind: 'aot', x: h.x, z: h.z, yaw: h.yaw, scale: S.actors.scaleFor((root.__actors.bodyHeight && root.__actors.bodyHeight('jean')) || 1.75, .74), idle: 'J:idle', npcId: 'scout_jean', skipRe: /weapon|sword|quiver|bow|heixian|jianto|gongjian|xinhao|juren|wuqi/i }) : null;
     if (a) { h.npc.actor = a; a.ride = { yaw: h.yaw, ph: 0, v: 0, lean: 0, turn: 0, pull: 0, k: 1 }; seatRider(a, h, 1, 1) }
-    Hs._lv = Hs.level();
+    Hs._lv = Hs.level(); Hs.applyOwned();
+  };
+  Hs.applyOwned = function () {                                              // bought horses carry their name, coat and tack, and are the only ones that can be ridden
+    const o = sv().owned; for (const h of horses) { const r = o[h.id]; h.owned = !!r; if (r) { h.name = r.name || h.name; h.coat = r.coat; h.tack = r.tack; h.a.tintFn = coatFn(r.coat, r.tack); } else if (!h.npc) { h.a.tintFn = coatFn(NAMES[+h.id.slice(1)] || h.name); } }
+  };
+  Hs.buy = function (id) {
+    const h = horses.find(x => x.id === id), I = S.items, price = Hs.PRICE[id]; if (!h || !I || !price || h.owned) return { ok: false, msg: 'Not for sale.' };
+    if (I.coins() < price) return { ok: false, msg: 'You need ' + price + ' coins. You have ' + I.coins() + '.' };
+    I.addCoins(-price); const o = sv().owned; o[id] = { name: h.name, coat: NAMES[+id.slice(1)], tack: 0, bought: Date.now() }; sv().active = id; Hs.applyOwned(); S.emit('horse:bought', { id }); au('snort'); return { ok: true, msg: h.name + ' is yours now.' };
+  };
+  Hs.rename = function (id, name) { const r = sv().owned[id]; name = String(name || '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 16); if (!r || !name) return false; r.name = name; Hs.applyOwned(); return true; };
+  Hs.setCoat = function (id, coat, free) { const r = sv().owned[id], I = S.items; if (!r || !COATS.hasOwnProperty(coat) || r.coat === coat) return { ok: false, msg: 'Already that coat.' }; if (!free) { if (I.coins() < Hs.RECOAT_PRICE) return { ok: false, msg: 'A new coat costs ' + Hs.RECOAT_PRICE + ' coins.' }; I.addCoins(-Hs.RECOAT_PRICE); } r.coat = coat; Hs.applyOwned(); return { ok: true, msg: 'Done.' }; };
+  Hs.setTack = function (id, i) { const r = sv().owned[id], I = S.items; if (!r || !Hs.TACKS[i] || (r.tack | 0) === i) return { ok: false, msg: 'Already fitted.' }; if (I.coins() < Hs.TACK_PRICE) return { ok: false, msg: 'New tack costs ' + Hs.TACK_PRICE + ' coins.' }; I.addCoins(-Hs.TACK_PRICE); r.tack = i; Hs.applyOwned(); return { ok: true, msg: 'Done.' }; };
+  Hs.ownedList = () => horses.filter(h => h.owned);
+  /* call your horse from anywhere: a whistle, and it gallops to you (from out of sight if it is far away) */
+  Hs.callHorse = function () {
+    const ms = mountState; if (!ready || ms.on || root.__interior) return false; const G = S.debug && S.debug.G; if (!G) return false;
+    const id = sv().active, h = horses.find(x => x.owned && x.id === id) || horses.find(x => x.owned); if (!h) { if (S.ui && S.ui.toast) S.ui.toast('You do not own a horse yet. The stable keeper at the farm sells them.', 3400); return false; }
+    if (h.mode === 'come') return true; const p = G.pos(), d = Math.hypot(h.x - p.x, h.z - p.z); au('tack'); setTimeout(() => au('neigh', .55), 350);
+    if (d > 70) { const base = (root.__st && root.__st.wyaw || 0) + Math.PI; let ok = false; for (let i = 0; i < 24 && !ok; i++) { const ang = base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .35, r = 48 - (i > 12 ? 14 : 0), nx = p.x + Math.sin(ang) * r, nz = p.z + Math.cos(ang) * r, gy = groundAt(nx, nz); if (gy > -1.0 && !(root.STORY.nav && S.nav && S.nav.free && !S.nav.free(nx, nz))) { h.x = nx; h.z = nz; h.y = gy; h.yaw = h.tgtYaw = ang + Math.PI; ok = true } } if (!ok) { h.x = p.x + 6; h.z = p.z + 6; h.y = groundAt(h.x, h.z) } h.v = 0; }
+    h.a.hidden = false; h.mode = 'come'; h.comeT = 0; h.modeT = 99; if (S.ui && S.ui.toast) S.ui.toast(h.name + ' hears you and comes.', 2400); return true;
   };
   Hs.PATROL = [[6, -66, 4], [6, -96, 5], [6, -118, 3], [6, -96, 4]];
   Hs.clear = () => { for (const h of horses) { try { root.__actors.remove(h.a.id) } catch (e) { } if (h.npc && h.npc.actor) { try { root.__actors.remove(h.npc.actor.id) } catch (e) { } } } horses.length = 0; spawned = false; mountState.on = false; mountState.h = null; root.__mounted = false; root.__camK = undefined; root.__camH = undefined };

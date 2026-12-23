@@ -50,7 +50,7 @@
   ],
   "onComplete": [
    {
-    "op": "day",
+    "op": "dayprompt",
     "value": 2
    }
   ],
@@ -103,7 +103,7 @@
   ],
   "onComplete": [
    {
-    "op": "day",
+    "op": "dayprompt",
     "value": 3
    }
   ],

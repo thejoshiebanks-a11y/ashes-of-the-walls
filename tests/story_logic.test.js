@@ -32,7 +32,7 @@ ok(S.quests.tracked().id==='bread','objective advances');
 ok(conv(...at('marta'))==='marta_bread','marta bread'); play('marta_bread',[0]);
 play('hannes_gate',[0]); ok(S.quests.status('duty')==='done','side quests done'); ok(!S.data.quests.dreamers&&!S.data.world.points.some(p=>p.id==='kids')&&!S.data.dialogue.kids_canal,'the three children are gone from the story');
 ok(conv(...at('anchor_home'))==='anchor_dinner','dinner available after bread'); ok(S.quests.status('d1_morning')==='active','the day is not over before the farm and the horse'); S.emit('got3:veg'); S.emit('horse:mount'); play('oswin_cellar',[0]); play('anchor_dinner',[0]);
-ok(S.quests.status('d1_morning')==='done','day 1 quest done'); ok(S.state.day===2,'day advanced'); ok(ui.includes('day:2'),'day event'); ok(S.state.clock.hour===7,'clock reset to morning');
+ok(S.quests.status('d1_morning')==='done','day 1 quest done'); ok(S.state.pendingDay===2&&S.state.day===1,'the day is not skipped: the player decides'); S.advanceDay(); ok(S.state.day===2,'day advanced'); ok(ui.includes('day:2'),'day event'); ok(S.state.clock.hour===7,'clock reset to morning');
 // day 2
 ok(S.quests.status('d2_gate')==='active','day 2 quest started'); ok(conv(...at('anchor_home'))==='anchor_day2','day2 anchor');
 play('anchor_day2',[2]); ok(S.quests.status('whispers')==='active','whispers started'); ok(conv(...at('hannes'))==='hannes_lunch','hannes lunch');
@@ -40,7 +40,7 @@ play('hannes_lunch',[0]); ok(S.state.quests.d2_gate.done.lunch,'lunch delivered'
 S.world.tick(0,-30); ok(S.state.quests.d2_gate.done.observe,'watching the gate completes the objective'); S.world.tick(1,-31);
 ok(conv(...at('oswin'))==='oswin_whisper','oswin whisper'); play('oswin_whisper',[1]); ok(conv(...at('hannes'))==='hannes_hum','hannes hum'); play('hannes_hum',[1]);
 ok(S.flag('hannes_admits'),'hannes admits'); ok(conv(...at('oswin'))==='oswin_after','oswin after'); play('oswin_after'); ok(S.quests.status('whispers')==='done','whispers done');
-ok(conv(...at('anchor_home'))==='anchor_evening2','evening'); play('anchor_evening2',[0]); ok(S.state.day===3&&S.quests.status('d3_last')==='active','day 3 begins');
+ok(conv(...at('anchor_home'))==='anchor_evening2','evening'); play('anchor_evening2',[0]); S.advanceDay(); ok(S.state.day===3&&S.quests.status('d3_last')==='active','day 3 begins');
 // day 3
 ok(conv(...at('anchor_home'))==='anchor_day3','day3 anchor'); play('anchor_day3',[1]); ok(conv(...at('marta'))==='marta_day3','marta day3'); play('marta_day3',[0]);
 ok(!conv(...at('anchor_gate'))||true,'gate'); ok(S.quests.status('d3_last')==='active'&&S.state.quests.d3_last.done.ribbons,'ribbons bought');
@@ -49,7 +49,7 @@ ok(S.quests.status('d3_last')==='done','final quest done'); ok(ui.includes('scen
 ok(S.bond('anchor')>=3,'anchor bond grew across three days: '+S.bond('anchor'));
 
 /* ---- data integrity ---- */
-const ops=new Set(['set','add','bond','emit','quest.start','quest.obj','quest.done','quest.fail','hour','day','toast','scene','save','card','flash','shake']);
+const ops=new Set(['set','add','bond','emit','quest.start','quest.obj','quest.done','quest.fail','hour','day','dayprompt','age','toast','scene','save','card','flash','shake']);
 for(const [cid,c] of Object.entries(S.data.dialogue)){ ok(c.nodes[c.start],cid+' start');
   for(const [nid,n] of Object.entries(c.nodes)){
     for(const nx of [n.next,...(n.choices||[]).map(x=>x.next),...(n.branch||[]).map(b=>b.next)].filter(Boolean)) ok(nx.startsWith('conv:')||c.nodes[nx],`${cid}.${nid} -> ${nx}`);

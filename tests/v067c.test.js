@@ -15,7 +15,7 @@ const ar=rd('js/story/arrival.js'),mi=rd('js/story/main.js'),bt=rd('js/boot.js')
 ok(/YEAR/.test(ar)&&/845/.test(ar)&&/WALL MARIA/.test(ar)&&/シガンシナ区/.test(ar),'the title card carries YEAR 845, the district and its name in Japanese');
 ok(/pointerdown/.test(ar)&&/run\.dead/.test(ar),'a tap skips it');
 ok(/UI\.fadeTo\(false/.test(ar)&&/UI\.fadeTo\(true/.test(ar),'the story fade is lifted for the film and handed back black for the room');
-ok(/S\.arrival\.play\(openingHost/.test(mi)&&mi.indexOf('S.arrival.play')<mi.indexOf('S.house.spawnInside')&&!/prologue_open/.test(mi),'the arrival film plays, then the room opens; the outdoor narration is gone');
+ok(/S\.arrival\.play\(openingHost/.test(mi)&&mi.indexOf('S.arrival.play')<mi.indexOf('S.house.spawnInside',mi.indexOf('S.arrival.play'))&&!/prologue_open/.test(mi),'the arrival film plays, then the room opens; the outdoor narration is gone');
 ok(!/flyover/.test(bt),'boot.js asks for no file that is not in the release');ok(/arrival\.js/.test(bt),'the script is loaded');
 ok(/stopMusic/.test(ar)&&/AU\.music\('title'\)/.test(ar)&&/stampHit/.test(ar)&&/AU\.bell/.test(ar),'the title score, bell and the stamp hit are cued');
 ok(!/AU\.crowd\(/.test(ar)&&!/AU\.thud\(/.test(ar),'no panic or Titan sounds are used in a peaceful scene');

@@ -152,6 +152,8 @@
   FX['quest.done'] = e => S.quests.complete(e.id);
   FX['quest.fail'] = e => S.quests.fail(e.id);
   FX.day = e => { S.state.day = e.value; S.state.clock.hour = (S.data.config.start || {}).hour || 7; S.emit('day:change', e.value); };
+  FX.dayprompt = e => { S.state.pendingDay = e.value | 0; S.emit('day:prompt', e.value | 0); };           // the day's work is done: the player decides whether to keep the day going or sleep into the next one
+  S.advanceDay = () => { const v = S.state && S.state.pendingDay | 0; if (!v) return false; S.state.pendingDay = 0; FX.day({ value: v }); return true; };
   FX.hour = e => { S.state.clock.hour = e.value; S.emit('clock', e.value); };
   // UI-level ops (card, toast, scene, save, shake…) are registered by the UI/main layer.
 

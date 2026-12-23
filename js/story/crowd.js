@@ -410,7 +410,7 @@
     const base = f ? 6 + ((rr() * 5) | 0) : 0, elder = n.age === 'elder', kid = n.age === 'child', faces = T.facesFor(base), oid = id => T.OUTFITS.findIndex(o => o.id === id);
     let hairs = T.hairsFor(base).filter(x => !x.h.bald || (elder && !f && rr() < .35)); if (kid && !f) hairs = hairs.filter(x => !x.h.bald);
     const rich = n.occ === 'merchant' || n.occ === 'shopkeeper', guard = n.occ === 'guard';
-    const outfit = guard ? oid('Ranger') : f ? oid(kid ? pk(['CowGirl', 'Gown', 'Tunic'], [3, 2.2, 1.6]) : pk(!rich ? ['CowGirl', 'Gown', 'Tunic', 'Adventurer'] : ['Gown', 'Tunic', 'Adventurer', 'CowGirl'], !rich ? [3, 2.2, 1.6, 1.4] : [3, 2.2, 1.6, .8])) : oid(!kid && rr() < .3 ? 'Dragon' : 'Peasant');
+    const outfit = guard ? oid('Ranger') : f ? oid(kid ? pk(['CowGirl', 'Gown', 'Tunic', 'Villager'], [2.4, 1.6, 1.2, 2.6]) : pk(!rich ? ['CowGirl', 'Gown', 'Tunic', 'Adventurer', 'Villager', 'Duchess'] : ['Gown', 'Tunic', 'Adventurer', 'CowGirl', 'Duchess', 'Villager'], !rich ? [2.2, 1.3, 1.1, 1, 2.6, 1.2] : [2.2, 1.5, 1, .5, 2.6, 1])) : oid(kid ? 'Peasant' : rich ? pk(['Merchant', 'Yeoman', 'Peasant'], [4, 1.5, .6]) : pk(['Peasant', 'Yeoman', 'Merchant', 'Dragon'], [4.4, 2.4, 1.2, 1.2]));
     const hairCol = elder ? pk([8, 7, 8, 1, 3], [5, 3, 5, 1, 1]) : pk([0, 1, 2, 3, 4, 5, 6, 7, 9, 10], [5, 4, 4, 3, 2, 1.2, 1.4, .6, .4, .4]);
     return Object.assign({}, T.DEF, { v: 4, base, face: pk(faces).i, hair: pk(hairs).i, hairCol, eyes: pk([0, 1, 2, 3, 4, 5], [5, 4, 2, 1, 1, 1]), skin: pk([0, 1, 2, 3, 4], [4, 4, 2, 1, .6]), outfit, under: 0, gear: 0, cloak: 0, showCrest: 0,
       top: guard ? 0 : pk([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), pants: guard ? 0 : pk([0, 2, 3, 9, 5, 4], [2, 2, 2, 1, 1, 1]), boots: guard ? 0 : pk([0, 2, 3], [1, 2, 2]), accent: guard ? 0 : pk([0, 1, 2, 7, 10]), shade: rr(), height: rr(), build: elder ? rr() * .5 : kid ? rr() * .5 : rr(), head: rr(), bodyType: 1 });
@@ -432,6 +432,7 @@
     const a = n.actor; if (!a) return; if (FX.dropAll) FX.dropAll(a); n.hh = null; a.cr = null; a.cn = null; a.hidden = true; const i = root.__actors.list.indexOf(a); if (i >= 0) root.__actors.list.splice(i, 1); (pool[a.key] = pool[a.key] || []).push(a); n.actor = null; if (FX.say) { /* bubble expires on its own */ }
   }
   function manage() {
+    if (root.__interior) { for (const n of R) if (n.actor) despawn(n); return; }              // indoors nobody in the street is drawn or simulated: the room runs at full speed
     const draw = D.population.draw[tier], A = root.__actors; let act = 0; const cand = [];
     for (const n of R) { if (n.actor && A.list.indexOf(n.actor) < 0) { n.actor = null; n.hh = null; } if (n.actor) { act++; if (n.d > draw + 10 || n.inside) { despawn(n); act--; } } else if (!n.inside && n.d < draw) cand.push(n); }
     cand.sort((a, b) => a.d - b.d); for (const n of cand) { if (act >= cap) break; spawn(n); if (n.actor) act++; }

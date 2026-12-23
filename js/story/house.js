@@ -36,6 +36,10 @@
     showerIn: { x: .75, z: -.82, to: { x: .47, z: -1.42, yaw: Math.PI }, label: 'Open the shower door', cab: 'shower' },
     showerOut: { x: .47, z: -1.2, to: { x: .75, z: -.62, yaw: 0 }, label: 'Go out', cab: 'shower', inside: true }
   };
+  {                                                                    // the room's inside, in world space: the camera is held in it (game.js camUpdate) so the lens can never pass through a wall and show the street
+    const w = n => BOXES.find(b => b.nm === n);
+    H.roomBox = { x0: w('wW').hi[0], x1: w('wE').lo[0], z0: w('wN').hi[2], z1: w('wS').lo[2] };
+  }
   H.OX = OX; H.OY = OY; H.OZ = OZ; H.BOXES = BOXES; H.SPOTS = SPOTS; H.DOORS = DOORS;
   H.inside = false; H.busy = false; H._cab = v => { cab = v };
   let ready = false, loading = null, main = null, bagA = null, doorA = null, doorY = null, markers = null, cab = null, mirrorOn = false;
@@ -100,14 +104,14 @@
   const attach = () => { const L = root.__actors.list; for (const a of [main, bagA, doorA]) if (a && L.indexOf(a) < 0) L.push(a); };   // ACT.clearAll() empties the list on new game / load
   const setBoxes = on => root.__world.setBoxes(on ? BOXES : []);
   function put(x, z, yaw) {                                                 // room-local -> player
-    const p = W(x, 0, z); root.ODM.tst.setH([p[0], p[1] + hh() + .03, p[2]]); if (yaw != null) root.__st.wyaw = yaw; root.__st.wpitch = .12;
+    const p = W(x, 0, z); root.ODM.tst.setH([p[0], p[1] + hh() + .03, p[2]]); if (yaw != null) root.__st.wyaw = yaw; root.__st.wpitch = .12; root.__camSnap = 1;   // the lens jumps with him: no frame of the street
     if (G() && G().clearKeys) G().clearKeys();
   }
   H.enter = async function (opt) {
     opt = opt || {}; if (H.busy) return; H.busy = true;
     try {
       await H.load(); await UI().fadeTo(true, opt.quick ? 250 : 520);
-      H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; root.__ceilY = OY + 1.55; cab = null; cabCam(null); root.__rad = .17;
+      H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; root.__roomBox = H.roomBox; root.__ceilY = OY + 1.55; cab = null; cabCam(null); root.__rad = .17;
       if (S.crowd && S.crowd.fx && S.crowd.fx.loadClips) { try { await S.crowd.fx.loadClips(); } catch (e) { } }
       const sp = opt.at || { x: 1.45, z: .5, yaw: -Math.PI / 2 }; put(sp.x, sp.z, sp.yaw);
       root.__noTitan = true; ensureMarkers(); await sleep(260); await UI().fadeTo(false, opt.quick ? 250 : 650);
@@ -117,7 +121,7 @@
     if (H.busy) return; H.busy = true;
     try {
       await UI().fadeTo(true, 520); mirror(false); cabCam(null); unlie(); dress(); root.__rad = 0;
-      setBoxes(false); main.hidden = true; bagA.hidden = true; H.inside = false; root.__interior = 0; cab = null; root.__noOdm = H.prevNoOdm; if (S.flag && S.flag('titans_active')) root.__noTitan = false;
+      setBoxes(false); main.hidden = true; bagA.hidden = true; H.inside = false; root.__interior = 0; root.__roomBox = null; cab = null; root.__noOdm = H.prevNoOdm; if (S.flag && S.flag('titans_active')) root.__noTitan = false;
       const e = CFG.ext; const g = G(); const s = g.snap(e.x, e.z); g.teleport(s.x, s.z, e.yaw, .1); root.__st.wyaw = e.yaw;
       if (markers) markers.style.display = 'none';
       await sleep(260); await UI().fadeTo(false, 650);
@@ -126,7 +130,7 @@
     if (H.afterExit) { const f = H.afterExit; H.afterExit = null; try { await f(); } catch (e) { console.error(e); } }
   };
   H.spawnInside = async function () {                                       // new game: wake up next to the bed
-    await H.load(); H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; root.__ceilY = OY + 1.55; cab = null; cabCam(null); unlie(); root.__rad = .17;
+    await H.load(); H.prevNoOdm = root.__noOdm; root.__noOdm = true; setBoxes(true); attach(); main.hidden = false; bagA.hidden = false; H.inside = true; root.__interior = 1; root.__roomBox = H.roomBox; root.__ceilY = OY + 1.55; cab = null; cabCam(null); unlie(); root.__rad = .17;
     ensureMarkers(); put(-1.0, .62, Math.PI * .5);
   };
   H.door = async function (d) {
@@ -141,7 +145,7 @@
   let dressed = null;
   function undress() { const a = act(), pl = S.state && S.state.player; if (!a || !pl || !pl.look || dressed || !S.teen || !S.teen.apply) return; if (!pl.look.outfit) return; dressed = { outfit: pl.look.outfit }; try { S.teen.apply(a, Object.assign({}, pl.look, { outfit: 0 }), pl.wear); } catch (e) { dressed = null; } }
   function dress() { if (!dressed) return; dressed = null; const a = act(), pl = S.state && S.state.player; try { if (a && pl && pl.look) S.teen.apply(a, pl.look, pl.wear); } catch (e) { } }
-  H.undress = undress; H.dress = dress;
+  H.undress = undress; H.dress = dress; H.undressed = () => !!dressed;
   async function passTime(label, hours, msg) {
     if (H.busy) return; H.busy = true;
     try {
@@ -171,7 +175,9 @@
       const h2 = (h + n) % 24; root.ODM.hour = h2; if (S.state && S.state.clock) S.state.clock.hour = h2;
       try { S.state.stamina = 100; if (root.__st && root.__st.rest) root.__st.rest(); } catch (e) { }
       try { if (S.vit && S.vit.rest) S.vit.rest(n >= 5 ? 'sleep' : 'nap') } catch (e) { }
-      await sleep(1300); unlie(); put(-1.0, .5, Math.PI * .5); await sleep(150); await UI().fadeTo(false, 900); UI().toast('You slept until ' + hhmm(h2) + '.', 3200);
+      await sleep(1300); unlie(); put(-1.0, .5, Math.PI * .5); await sleep(150);
+      if (S.state && S.state.pendingDay) { H.busy = false; await UI().fadeTo(false, 200); S.advanceDay(); return; }          // sleeping after the day's work begins the next day (main.js 'day:change')
+      await UI().fadeTo(false, 900); UI().toast('You slept until ' + hhmm(h2) + '.', 3200);
     } finally { H.busy = false; }
   };
   H.bath = () => passTime('bath', .4, 'You wash and feel fresh again.');
@@ -208,7 +214,7 @@
   }
   function cabAim(me) { const c = root.__cine; if (!c || !camCab || mirrorOn) return; c.target = [c.pos[0] + (me.x - c.pos[0]) * .6, OY + .38, me.z - .05]; }
   function mirror(on) {
-    mirrorOn = !!on; const c = root.__cine; if (!c) return;
+    mirrorOn = !!on; const c = root.__cine; if (!c) return; try { S.emit('mirror:view', !!on); } catch (e) { }
     if (on) { const f = W(1.34, .6, -.7), t = W(1.34, .5, -1.32); const p = W(1.34, .62, -1.78), tg = W(1.34, .54, -1.3); put(1.34, -1.3, Math.PI); c.on = true; c.pos = p; c.target = tg; c.fov = .72; if (!H._mf) { H._mf = doc.createElement('div'); H._mf.className = 'hz-mirror'; doc.body.appendChild(H._mf) } H._mf.style.display = 'block'; }
     else { c.on = false; if (H._mf) H._mf.style.display = 'none'; }
   }

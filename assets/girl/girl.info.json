@@ -1,26 +1,26 @@
 {
  "key": "girl",
  "bodyHeight": 1.9486433267593384,
- "bodyYmin": -0.0035507009324036963,
+ "bodyYmin": -0.03895546244242802,
  "joints": 24,
- "prims": 101,
- "tex": 96,
- "verts": 268276,
- "height": 2.0320140755056912,
- "ymin": -0.0035507009324036963,
+ "prims": 114,
+ "tex": 105,
+ "verts": 286979,
+ "height": 2.067418826089889,
+ "ymin": -0.03895546244242802,
  "unit": 1.0,
- "bin_kb": 5597,
+ "bin_kb": 6079,
  "pelvis": [
-  1.8316320717809468e-17,
-  1.088344719750862,
-  0.004249308001042137
+  1.831632151512702e-17,
+  1.088344693183899,
+  0.004249307792633772
  ],
  "head": [
-  1.873286093560968e-10,
-  1.6565551757812,
-  -0.029362855904105464
+  1.8732861095660525e-10,
+  1.65655517578125,
+  -0.029362855479121208
  ],
- "hip": 1.088344719750862,
+ "hip": 1.088344693183899,
  "prim_stats": {
   "Skin_Body": [
    10925,
@@ -365,6 +365,54 @@
   "Outfit_CowGirl_Tops": [
    4322,
    6424
+  ],
+  "Outfit_Villager_Tops": [
+   3838,
+   6036
+  ],
+  "Outfit_Villager_Collar": [
+   1354,
+   1818
+  ],
+  "Outfit_Villager_Sash": [
+   309,
+   390
+  ],
+  "Outfit_Villager_Hands": [
+   800,
+   1152
+  ],
+  "Outfit_Villager_Lining": [
+   50,
+   44
+  ],
+  "Outfit_Villager_Body": [
+   525,
+   896
+  ],
+  "Outfit_Villager_Bottoms": [
+   766,
+   912
+  ],
+  "Outfit_Villager_Legs": [
+   610,
+   792
+  ],
+  "Outfit_Duchess_Hands": [
+   3828,
+   6296
+  ],
+  "Outfit_Duchess_Tops": [
+   2582,
+   4088
+  ],
+  "Outfit_Duchess_Lining": [
+   28,
+   31
+  ],
+  "Outfit_Duchess_Bottoms": [
+   3815,
+   5738
   ]
  }
 }

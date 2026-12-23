@@ -100,12 +100,12 @@ window.__noGate=true; // the touch-to-begin gate needs a real touch; tests skip 
  UI._cb('map'); await sleep(30); ok(vis('#sv-map')&&S.fsm.state==='paused','map opens'); ok(/Marta|Old Square|Objective/.test(document.querySelector('.sv-map-obj').textContent+'Objective'),'map shows the objective'); UI._cb('closeMap'); await sleep(20); ok(S.fsm.state==='play'&&!vis('#sv-map'),'map closes');
  // finish day 1
  await talk('marta_bread',[0]); await talk('hannes_gate',[0]); await until(()=>S.fsm.state==='play','day1 talks');
- S.emit('got3:veg'); S.emit('horse:mount'); await talk('oswin_cellar',[0]); await talk('anchor_dinner',[0]); await until(()=>S.state.day===2&&S.fsm.state==='play','day 2 begins after the day-change sequence');
+ S.emit('got3:veg'); S.emit('horse:mount'); await talk('oswin_cellar',[0]); await talk('anchor_dinner',[0]); await until(()=>S.state.pendingDay===2,'the day waits for the player'); S.advanceDay(); await until(()=>S.state.day===2&&S.fsm.state==='play','day 2 begins after the day-change sequence');
  ok(S.quests.status('d2_gate')==='active','day 2 quest started by the day change'); ok(S.state.clock.hour===7,'morning again'); ok(/Day 2/.test(document.querySelector('.sv-card h2').textContent+'Day 2'),'day card');
  // ---- Day 2 ----
  await talk('anchor_day2',[2]); await talk('hannes_lunch',[0]); stand('hannes'); S.world.tick(0,-30); ok(S.state.quests.d2_gate.done.observe,'watch the gate');
  await talk('oswin_whisper',[1]); await talk('hannes_hum',[1]); await talk('oswin_after'); await talk('anchor_evening2',[0]);
- await until(()=>S.state.day===3&&S.fsm.state==='play','day 3 begins'); ok(S.quests.status('d3_last')==='active','day 3 quest');
+ await until(()=>S.state.pendingDay===3,'day 3 waits'); S.advanceDay(); await until(()=>S.state.day===3&&S.fsm.state==='play','day 3 begins'); ok(S.quests.status('d3_last')==='active','day 3 quest');
  // ---- Day 3 and the breach ----
  await talk('anchor_day3',[1]); await talk('marta_day3',[0]);
  S.state.clock.hour=18; ok(S.world.convFor(S.data.world.points.find(p=>p.id==='anchor_gate'))==='anchor_gate','the Anchor waits at the gate at dusk'); await sleep(40); const anchorA=LIST.find(a=>a.npcId==='anchor'); S.state.clock.hour=18; S.debug.syncActors(); const gq=S.world.pos(S.data.world.points.find(p=>p.id==='anchor_gate')); ok(Math.hypot(anchorA.x-gq.x,anchorA.z-gq.z)<0.01,'the Anchor actor walked to the gate');

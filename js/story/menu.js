@@ -116,9 +116,9 @@
     if (act === 'continue') { sub(); return F.openSaves(); }
     if (act === 'options') { sub(); return UI.optionsPanel(() => M.back()); }
     if (act === 'character') {
-      let pl = null; try { const k = await F.latestKey(); const snap = k && await F.readSave(k); pl = snap && snap.state && snap.state.player; } catch (e) { }
+      let pl = null, snapG = null; try { const k = await F.latestKey(); const snap = k && await F.readSave(k); pl = snap && snap.state && snap.state.player; snapG = snap && snap.state && snap.state.growth; } catch (e) { }
       const l = D.info.latest || {};
-      return modal({ title: pl ? pl.name : 'Character', body: pl ? kv([['Role', 'Recruit, Wall Maria'], ['Bloodline', cap(pl.bloodline && (pl.bloodline.name || pl.bloodline.id || pl.bloodline))], ['Difficulty', cap(pl.difficulty)], ['Progress', l.quest || 'Prologue'], ['Time played', fmtTime(l.playSec)]]) : 'No character found.', buttons: [{ text: 'Close', primary: true, run: closeModal }] });
+      return modal({ title: pl ? pl.name : 'Character', body: pl ? kv([['Role', 'Recruit, Wall Maria'], ['Age', ((snapG && snapG.age) ? Math.floor(snapG.age) : 13) + ' years'], ['Difficulty', cap(pl.difficulty)], ['Progress', l.quest || 'Prologue'], ['Time played', fmtTime(l.playSec)]]) : 'No character found.', buttons: [{ text: 'Close', primary: true, run: closeModal }] });
     }
     if (act === 'extras') {
       const b = el('div', 'mn-sub'); const add = (t, d, f) => { const x = el('button', 'mn-row', '<b>' + t + '</b><span>' + d + '</span>'); x.type = 'button'; x.onclick = () => { (AU.menuSelect || AU.select)(); f(); }; x.onpointerenter = () => AU.hover(); b.append(x); };

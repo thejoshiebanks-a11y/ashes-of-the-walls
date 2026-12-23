@@ -214,7 +214,10 @@
   /* ================= quests / tracker / autosave ================= */
   function refreshTracker() {
     const t = S.quests.tracked();
-    if (t && mode === 'story' && S.fsm.is('play')) UI.setTracker(S.quests.def(t.quest).title, t.text); else UI.track.hidden = true;
+    const pd = S.state && S.state.pendingDay | 0;
+    if (t && mode === 'story' && S.fsm.is('play')) UI.setTracker(S.quests.def(t.quest).title, t.text);
+    else if (pd && mode === 'story' && S.fsm.is('play')) UI.setTracker('Day ' + (pd - 1) + ' is done', 'Go to bed in your house to begin Day ' + pd + ', or keep the day going');
+    else UI.track.hidden = true;
   }
   S.on('quest:start', d => { if (mode === 'story') UI.toast('New: ' + d.def.title); refreshTracker(); autosaveSoon(); });
   S.on('quest:obj', () => { refreshTracker(); syncActors(); autosaveSoon(); });
@@ -300,7 +303,7 @@
     if (!playing) { if (wasPlaying) { UI.syncMarkers([]); UI.setTalk(null); } wasPlaying = false; return; }
     wasPlaying = true; nTick++;
     if (mode !== 'story') return;
-    S.state.playSec += dt;
+    S.state.playSec += dt; if (S.growth) S.growth.tick(dt);
     dlgCamTick(dt);
     if (S.crowd && S.crowd.on) S.crowd.update(dt);
     footTick(dt);
@@ -312,9 +315,10 @@
     if (S.house && S.house.inside) { UI.setTalk(hz ? hz.label : null, hz ? hz.run : null); UI._near = null; UI.syncMarkers([]); return; }
     const ho = S.house && !S.house.inside ? S.house.outTick(me) : null;       // outside: 'Enter your house' at your front door
     const hz2 = S.horse && S.horse.ready() && (S.horse.mounted() || !ho) ? S.horse.prompt(me) : null;       // horses: mount, dismount, feed, brush (js/story/horse.js)
+    const sk = !ho && S.stable ? S.stable.prompt(me) : null;                       // the stable keeper: buy a horse, name it, dress it (js/story/stable.js)
     const fm = !ho && S.farm ? S.farm.tick(me) : null;                          // the farmland: harvest a ripe bed, buy vegetables at the stall (js/story/farm.js)
     const mh = S.horse && S.horse.mounted && S.horse.mounted(); if (mh) { UI.setTalk(hz2 ? hz2.label : null, hz2 ? hz2.run : null); UI._near = null; UI.syncMarkers([]); return; }
-    UI.setTalk(near ? 'Talk to ' + nameOf(near.p) : hz2 ? hz2.label : ho ? ho.label : fm ? fm.label : cn ? cn.label : null, near ? () => startTalk(near) : hz2 ? hz2.run : ho ? ho.run : fm ? fm.run : cn ? cn.run : null); UI._near = near;
+    UI.setTalk(near ? 'Talk to ' + nameOf(near.p) : hz2 ? hz2.label : ho ? ho.label : sk ? sk.label : fm ? fm.label : cn ? cn.label : null, near ? () => startTalk(near) : hz2 ? hz2.run : ho ? ho.run : sk ? sk.run : fm ? fm.run : cn ? cn.run : null); UI._near = near;
     const W = innerWidth, Hh = innerHeight, marks = S.quests.markers(), list = [];
     for (const a of S.world.active()) {
       const p = a.p, q = S.world.pos(p), d = Math.hypot(q.x - me.x, q.z - me.z), obj = marks[p.id];
@@ -358,11 +362,24 @@
   };
 
   /* ================= the three days ================= */
+  S.on('day:prompt', async day => {                              // the day's tasks are finished: the player chooses, the day is never skipped for him
+    if (mode !== 'story' || !day) return; await new Promise(r => setTimeout(r, 2600));
+    for (let i = 0; i < 40 && !S.fsm.is('play'); i++) await new Promise(r => setTimeout(r, 500));
+    if (mode !== 'story' || !(S.state.pendingDay | 0)) return;
+    const close = () => { UI.hideAll(); S.fsm.set('play'); applyFsm(); refreshTracker(); };
+    S.fsm.set('ending');
+    UI.endCard({ title: 'Day ' + (day - 1) + ' is done', lines: ['Everything you set out to do today is finished.', 'Go to bed now and wake up on Day ' + day + ', or stay up and keep the day going. Your bed is always waiting.'] },
+      [{ text: 'Keep the day going', run: () => { close(); UI.toast('Sleep in your bed whenever you are ready to begin Day ' + day + '.', 4200); autosaveSoon(); } },
+       { text: 'Sleep and begin Day ' + day, run: () => { close(); S.advanceDay(); } }]);
+  });
+  S.on('state:loaded', () => { setTimeout(() => { try { refreshTracker(); } catch (e) { } }, 1500); });
   S.on('day:change', async day => {
     if (mode !== 'story' || dayBusy) return; dayBusy = true;
     try {
       S.fsm.set('cutscene'); await UI.fadeTo(true, 900);
-      const w = S.data.world, s = G.snap(w.start.x, w.start.z); G.teleport(s.x, s.z, 0.6, 0.08); root.ODM.hour = S.state.clock.hour;
+      const w = S.data.world, s = G.snap(w.start.x, w.start.z); if (!(S.house && S.house.inside)) G.teleport(s.x, s.z, 0.6, 0.08); root.ODM.hour = S.state.clock.hour;
+      tryA(() => { const me = G.pos(); if (ACT.player) { ACT.player.x = me.x; ACT.player.z = me.z; } syncActors(); });
+      if (S.house) { try { await S.house.spawnInside(); } catch (e) { console.error('[house]', e); } }          // every new day begins in your own room, never on the street
       tryA(() => { const me = G.pos(); if (ACT.player) { ACT.player.x = me.x; ACT.player.z = me.z; } syncActors(); });
       if (DAY_Q[day]) S.quests.start(DAY_Q[day]);
       AU.music(day === 3 ? 'dread' : 'calm'); await settle(900); S.fsm.set('cutscene');
@@ -462,10 +479,10 @@
     await UI.fadeTo(true, 500); UI.hideAll(); UI.setTicker(null); UI.embers(false); cineOff();
     mode = 'story'; root.__noOdm = !S.flag('odm_unlocked'); root.__noTitan = !S.flag('titans_active'); root.__hideAvatar = true;
     setPlayerName((S.state.player && S.state.player.name || 'You').toUpperCase());
-    resolvePoints();
+    resolvePoints(); if (S.growth) { try { S.growth.sync(true); } catch (e) { } }
     if (S.house) { S.house.configure(S.data.world); S.house.load().catch(e => console.error('[house]', e)); }
     if (S.farm) { S.farm.configure(S.data.world); S.farm.load().catch(e => console.error('[farm]', e)); }
-    if (S.horse) { S.horse.clear(); S.horse.spawn().catch(e => console.error('[horse]', e)); }
+    if (S.horse) { S.horse.clear(); S.horse.spawn().then(() => S.stable && S.stable.spawn()).catch(e => console.error('[horse]', e)); }
     const w = S.data.world, st = S.state.pos; let x, z, yaw;
     if (isNew || !st) { const s = G.snap(w.start.x, w.start.z), a = S.world.resolved.anchor_home || { x: s.x + 5, z: s.z + 5 }; x = s.x; z = s.z; yaw = yawTo(x, z, a.x, a.z); S.state.clock.hour = w.start.hour; }
     else { x = st.x; z = st.z; yaw = st.yaw; }

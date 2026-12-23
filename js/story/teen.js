@@ -26,7 +26,7 @@
   T.isFemale = L => (T.BASES[(L && L.base) | 0] || {}).g === 'f';
   T.OUTFITS = [                                          // medieval only. Casual outfits are dyeable; armour and the uniform are earned in the story
     { id: 'Under', name: 'Underclothes', locked: false, dye: true },
-    { id: 'Peasant', name: 'Village clothes', locked: false, dye: true, g: 'm' },
+    { id: 'Peasant', name: 'Peasant tunic', locked: false, dye: true, g: 'm' },
     { id: 'Ranger', name: 'Traveller armour', locked: true, flag: 'ranger_unlocked', note: 'Unlocks during missions', g: 'm' },
     { id: 'Scout', name: 'Scout Regiment', locked: true, flag: 'scout_unlocked', note: 'Unlocks during missions', g: 'm' },
     { id: 'Dragon', name: 'Dragon-guard vest', locked: false, dye: true, legs: true, g: 'm' },
@@ -34,7 +34,11 @@
     { id: 'Adventurer', name: 'Wayfarer corset', locked: true, flag: 'scout_unlocked', note: 'Unlocks during missions', dye: false, g: 'f' },
     { id: 'CowGirl', name: 'Cow girl farm outfit', locked: false, dye: true, g: 'f', npc: true },
     { id: 'FScout', name: 'Scout Regiment', locked: true, flag: 'scout_unlocked', note: 'Unlocks during missions', g: 'f' },
-    { id: 'Tunic', name: 'Hallowed coat', locked: false, dye: true, g: 'f' }];
+    { id: 'Tunic', name: 'Hallowed coat', locked: false, dye: true, g: 'f' },
+    { id: 'Merchant', name: 'Merchant waistcoat', locked: false, dye: true, g: 'm' },
+    { id: 'Yeoman', name: 'Yeoman vest', locked: false, dye: true, g: 'm' },
+    { id: 'Villager', name: 'Village dress', locked: false, dye: true, g: 'f' },
+    { id: 'Duchess', name: 'Green gown', locked: false, dye: true, g: 'f' }];
   T.GEARLOCK = { flag: 'odm_unlocked', note: 'Unlocks after you finish training' };
   T.gearUnlocked = () => !!(S.flag && S.flag(T.GEARLOCK.flag));
   T.HAIR = [{ id: 'B0', name: 'Short fringe', f: 'B0', k: 'B0Back' }, { id: 'D0', name: 'Spiked crop', f: 'D0', k: 'D0Back' },
@@ -72,10 +76,14 @@
   const clamp01 = v => Math.max(0, Math.min(1, v == null ? .5 : v));
   T.heightFactor = L => 0.92 + clamp01(L.height) * 0.16;   // 0.92 .. 1.08 of the base height
   T.heightCm = L => Math.round((T.isFemale(L) ? 151 : 158) * T.heightFactor(L));    // registry height: 158 cm is the base boy
-  T.wide = L => 0.9 + clamp01(L.build) * 0.22;
-  T.headScale = L => 0.93 + clamp01(L.head) * 0.14;
+  /* growing up (js/story/growth.js): look.age (years) eases the body from a 13-year-old's proportions to the adult's by ~19.5; looks without an age (townspeople) are adults */
+  T.ageEase = L => { if (!L || typeof L.age !== 'number') return 1; const t = Math.max(0, Math.min(1, (L.age - 13) / 6.5)); return t * t * (3 - 2 * t); };
+  T.wide = L => (0.9 + clamp01(L.build) * 0.22) * (typeof L.age === 'number' ? (0.93 + 0.07 * T.ageEase(L)) * (1 + 0.075 * clamp01(L.trainK || 0) * (0.35 + 0.65 * T.ageEase(L))) : 1);
+  T.headScale = L => (0.93 + clamp01(L.head) * 0.14) * (typeof L.age === 'number' ? 1.07 - 0.07 * T.ageEase(L) : 1);
+  const HAIRUP = { B0: ['Y0', 'L0'], D0: ['C0', 'N0'], F0: ['C0', 'N0'], Y0: ['L0', 'L0'], C0: ['N0', 'N0'], FD0: ['FA0', 'FC0'], FA0: ['FC0', 'FJ0'], FF0: ['FC0', 'FJ0'], FE0: ['FH0', 'FJ0'], FB0: ['FC0', 'FJ0'], FG0: ['FJ0', 'FJ0'], FH0: ['FJ0', 'FJ0'], FI0: ['FJ0', 'FJ0'] };
+  T.hairGrown = k => { const n = k.hairLen | 0; if (!n) return k.hair; const id = (T.HAIR[k.hair] || {}).id, up = HAIRUP[id]; if (!up) return k.hair; const to = up[Math.min(up.length, n) - 1], i = T.HAIR.findIndex(h => h.id === to); return i >= 0 && T.hairsFor(k.base).some(x => x.i === i) ? i : k.hair; };
   T.buildName = L => { const b = clamp01(L.build); return b < .3 ? 'Slight' : b < .62 ? 'Average' : b < .85 ? 'Sturdy' : 'Heavy-set'; };
-  T.meters = L => T.baseMeters() * T.heightFactor(L);
+  T.meters = L => T.baseMeters() * T.heightFactor(L) * (typeof L.age === 'number' ? 0.8 + 0.2 * T.ageEase(L) : 1);
   T.isUnlocked = o => !o.locked || !!(o.flag && S.flag && S.flag(o.flag));
   T.norm = L => {
     const src = L || {}, k = Object.assign({}, T.DEF, src);
@@ -124,18 +132,19 @@
   const mulc = (c, m) => [Math.min(1, c[0] * m), Math.min(1, c[1] * m), Math.min(1, c[2] * m)];
   const FACEP = /^Face(\d)_(\w+)$/;
   T.apply = function (a, look, wear) {
-    const k = T.norm(look), O = T.OUTFITS[k.outfit], outfit = O.id, H = T.HAIR[k.hair], B = T.baseOf(k);
+    const k = T.norm(look), O = T.OUTFITS[k.outfit], outfit = O.id, H = T.HAIR[T.hairGrown(k)], B = T.baseOf(k);
     const rv = T.reveal ? T.reveal.st : 3;                    // creator intro: 0 clay mannequin, 1 skin + eyes, 2 hair, 3 everything
     const hood = rv > 2 && outfit === 'Ranger' && k.cloak, cloak = rv > 2 && outfit === 'Scout' && k.cloak;
     const clayOutfit = 'Under', gearOn = !!k.gear && T.gearUnlocked();
     a.faceIdx = k.face;
-    a.armOut = T.isFemale(k) ? ({ Gown: .32, Adventurer: .14, FScout: .05, Tunic: .12 }[outfit] || 0) : 0;      // at rest the arms stand clear of a flared skirt, so the hands never sink into the gown
+    a.armOut = T.isFemale(k) ? ({ Gown: .32, Adventurer: .14, FScout: .05, Tunic: .12, Villager: .2, Duchess: .2 }[outfit] || 0) : 0;      // at rest the arms stand clear of a flared skirt, so the hands never sink into the gown
     a.skipRe = { test: m => {
       if (m === 'Skin_Neck') return false;
       if (m === 'Skin_Body') return rv >= 3 && outfit !== clayOutfit;      // bare body with the boxers; a body pressed in under the cloth for every other outfit
       if (m === 'Skin_BodyD') return !(rv >= 3 && outfit !== clayOutfit);
       if (m === 'Skin_BodyL') return !(rv >= 3 && O.legs);                  // bare shins for the outfits whose trousers stop at the calf
       const f = FACEP.exec(m); if (f) return +f[1] !== k.face || (/^(Iris|EyeHL|EyeWhite)$/.test(f[2]) && rv < 1);
+      if (m.startsWith('Beard_')) return !(rv >= 3 && k.beard > 0 && m === 'Beard_' + k.face + '_' + (k.beard >= 2 ? Math.max(2, Math.min(11, k.beardStyle | 0 || 2)) : 1));      // facial hair shells (face packs): stubble or beard once the character is old enough
       if (m.startsWith('Hair_')) { if (rv < 2 || hood) return true; if (H.bald) return true; return m !== 'Hair_' + H.f && m !== 'Hair_' + H.k; }
       if (m.startsWith('Gear_')) return !(gearOn && rv >= 3);
       if (m === 'Outfit_Ranger_HeadHood') return !hood || outfit !== 'Ranger';
@@ -149,6 +158,7 @@
     a.tintFn = m => {
       if (m === 'Skin_Body' || m === 'Skin_BodyD' || m === 'Skin_BodyL' || m === 'Skin_Neck' || /^Face\d_Skin$/.test(m)) return rv < 1 ? CLAY : (k.skin ? [sk[0], sk[1], sk[2], 0] : null);
       if (/^Face\d_Iris$/.test(m)) return ec ? [ec[0], ec[1], ec[2], .82] : null;   // Natural: the donor's own iris
+      if (m.startsWith('Beard_')) return hc ? [hc[0] * .82, hc[1] * .8, hc[2] * .78, .95] : [.1, .08, .07, .95];
       if (m.startsWith('Hair_')) return hc ? [hc[0], hc[1], hc[2], .93] : (wm < 1 ? [wm, wm, wm, 0] : null);
       if (m.startsWith('Outfit_')) { if (rv < 3) return CLAY; if (m === 'Outfit_Under_Bottoms' || m === 'Outfit_Under_Tops') { const bc = T.BOXCOL[k.under].c; return bc ? [bc[0] * wm, bc[1] * wm, bc[2] * wm, .5] : [.34 * wm, .34 * wm, .36 * wm, 0]; }   // plain black boxers (dark charcoal cotton in the pack itself) until a colour is picked
  const d = dyes[slotOf(m)]; return d ? [d[0] * wm, d[1] * wm, d[2] * wm, .5] : (wm < 1 ? [wm, wm, wm, 0] : null); }

@@ -120,6 +120,12 @@
     }, 2300);
     return true;
   };
+  const SELL = 4, SELLABLE = ['potato', 'carrot', 'cabbage', 'wheat'];
+  F.sellable = () => { const I = S.items; if (!I) return 0; let n = 0; for (const id of SELLABLE) n += I.count(id); return n; };
+  F.sell = function () {                                                  // the stall buys what you grew: the honest way to save coins
+    const I = S.items; if (!I || F.busy) return false; let n = 0; for (const id of SELLABLE) { const c = I.count(id); if (c > 0 && I.remove(id, c)) n += c; } if (!n) return false;
+    I.addCoins(n * SELL); S.emit('farm:sold', { n, coins: n * SELL }); if (S.ui && S.ui.toast) S.ui.toast('Sold ' + n + ' for ' + n * SELL + ' coins.', 2600); return true;
+  };
   F.buy = function () {
     const I = S.items; if (!I || F.busy) return false;
     if (I.coins() < PRICE) { S.ui && S.ui.toast && S.ui.toast('A bundle of vegetables costs ' + PRICE + ' coins.', 2600); return false; }
@@ -133,7 +139,7 @@
     const far = Math.hypot(me.x - C.x, me.z - C.z) > 160, all = [actors.main, actors.barn, actors.shed].concat(actors.beds);
     for (const a of all) if (a) a.hidden = far;
     if (far || F.busy) return null;
-    if (F.nearStall(me)) return { label: 'Buy vegetables  ·  ' + PRICE + ' coins', run: () => F.buy() };
+    if (F.nearStall(me)) { const sn = F.sellable(); return sn ? { label: 'Sell your produce  ·  ' + sn + ' for ' + sn * SELL + ' coins', run: () => F.sell() } : { label: 'Buy vegetables  ·  ' + PRICE + ' coins', run: () => F.buy() }; }
     const i = F.bedAt(me); if (i >= 0) return { label: 'Harvest the ' + NAME[F.CROP[i]], run: () => F.harvest(i) };
     return null;
   };

@@ -113,7 +113,7 @@ window.__noGate=true; // the touch-to-begin gate needs a real touch; tests skip 
  await until(()=>S.fsm.state==='dialogue'&&/ground jumps/.test(document.querySelector('.sv-line').textContent),'breach dialogue'); ok(document.body.className.includes('sv-letterbox'),'letterbox on');
  tapAll.pick=[0]; await tapAll(); await until(()=>S.fsm.state==='ending'&&vis('#sv-ending'),'ending card'); ok(S.flag('breach_choice')==='hand','choice saved');
  const auto=await S.save.read('auto'); ok(auto&&auto.state.flags.prologue_part1_done&&auto.state.day===3&&auto.state.player.look.scar===1,'autosave holds day, look and flags');
- document.querySelectorAll('.sv-pbtn').find(b=>/Return to title/.test(b.textContent)).click(); await until(()=>S.fsm.state==='title'&&S.menu.stage()==='menu'&&act('continue'),'back at the menu, directly (no cinematic, no tap screen)');
+ document.querySelectorAll('.sv-pbtn,.sv-ebtn').find(b=>/Return to title/.test(b.textContent)).click(); await until(()=>S.fsm.state==='title'&&S.menu.stage()==='menu'&&act('continue'),'back at the menu, directly (no cinematic, no tap screen)');
  ok(/Sera/.test(act('continue').querySelector('small').textContent),'Load file appears: '+act('continue').querySelector('small').textContent);
  S.reset(); act('continue').click(); await sleep(30); ok(vis('#sv-saves'),'load list'); document.querySelectorAll('.sv-slot').find(b=>/Autosave/.test(b.textContent)).click();
  await until(()=>S.fsm.state==='play'&&S.state.player&&S.state.player.name==='Sera','load restores'); ok(S.state.day===3&&S.flag('breach_choice')==='hand','day and flags restored'); ok(LIST.some(a=>a.isPlayer),'player actor respawned after load');

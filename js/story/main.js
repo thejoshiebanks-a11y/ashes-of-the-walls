@@ -167,7 +167,7 @@
   }
   function gazeOff() { try { if (dActor) { dActor.lookPt = null; dActor._dlg = false; } const P = ACT.player; if (P && P._dlgLook) { P.lookPt = null; P._dlgLook = false } } catch (e) { } }
   function dlgCamTick(dt) {                                       // a slow push-in and the faintest hand-held drift; and a watch that nobody (or nothing) has walked into the lens or in front of it
-    gazeTick();
+    gazeTick(); if (root.__camHold) return;
     if (!dShot || !CINE.on || !S.fsm.is('dialogue')) return; dShot.t = Math.min(dShot.dur, dShot.t + dt); const k = ease(dShot.t / dShot.dur), w = performance.now() * .001, sw = Math.sin(w * .7) * .003 * dShot.u, sh = Math.sin(w * .9 + 1) * .002 * dShot.u;
     CINE.pos = lerp3(dShot.p0, dShot.p1, k); CINE.pos = [CINE.pos[0] + dShot.r[0] * sw, CINE.pos[1] + sh, CINE.pos[2] + dShot.r[1] * sw]; CINE.target = dShot.t0; CINE.fov = dShot.fov * (1 - .04 * k);
     if (shotArgs && (reCut -= dt) <= 0) { reCut = .12; try { const obs = obstacles(CINE.pos[0], CINE.pos[2], 7 * dShot.u + 2); if (shotMargin(CINE.pos, dShot.t0, obs, dShot.keep) < -.005) { reCut = .3; setShot(shotArgs[0], shotArgs[1]); } } catch (e) { } }
@@ -389,9 +389,9 @@
     if (mode !== 'story' || !(S.state.pendingDay | 0)) return;
     const close = () => { UI.hideAll(); S.fsm.set('play'); applyFsm(); refreshTracker(); };
     S.fsm.set('ending');
-    UI.endCard({ title: 'Day ' + (day - 1) + ' is done', lines: ['Everything you set out to do today is finished.', 'Go to bed now and wake up on Day ' + day + ', or stay up and keep the day going. Your bed is always waiting.'] },
-      [{ text: 'Keep the day going', run: () => { close(); UI.toast('Sleep in your bed whenever you are ready to begin Day ' + day + '.', 4200); autosaveSoon(); } },
-       { text: 'Sleep and begin Day ' + day, run: () => { close(); S.advanceDay(); } }]);
+    UI.endCard({ title: 'Day ' + (day - 1) + ' is done', lines: ['Everything you set out to do today is finished.', 'Go to bed now and wake up on Day ' + day + ', or stay up and keep the day going. Your bed is always waiting.'], crest: true },
+      [{ text: 'Keep the day going', sub: 'Stay out in the district; your bed is always waiting', icon: 'sun', run: () => { close(); UI.toast('Sleep in your bed whenever you are ready to begin Day ' + day + '.', 4200); autosaveSoon(); } },
+       { text: 'Sleep and begin Day ' + day, sub: 'Rest, and wake to the next morning', icon: 'moon', primary: true, run: () => { close(); S.advanceDay(); } }]);
   });
   S.on('state:loaded', () => { setTimeout(() => { try { refreshTracker(); } catch (e) { } }, 1500); });
   S.on('day:change', async day => {

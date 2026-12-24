@@ -11,6 +11,6 @@ t('skinning tools weld seams, blur weights and share left/right', () => { const 
 t('stable keeper: hours 7-19, talks through chat.js, moves', () => { const s = rd('js/story/stable.js'); assert(/open: 7, close: 19/.test(s)); assert(/S\.chat\.open/.test(s)); assert(/N:walk/.test(s) && /N:relaxed/.test(s)); assert(!/forceClip = \['N:idle', 1\]/.test(s)); });
 t('stable work has four ranks with their own jobs and pay that rises', () => {
   const src = rd('js/story/stable.js'); const m = src.match(/St\.RANKS = (\[[\s\S]*?\]\s*\}\]);\s*\n/); assert(m, 'ranks'); const R4 = eval(m[1]); assert.strictEqual(R4.length, 4);
-  let last = 0, prevXp = -1; for (const r of R4) { assert(r.xp > prevXp); prevXp = r.xp; assert(r.jobs.length >= 2); for (const j of r.jobs) { assert(j.steps.length >= 3 && j.pay > last * .9, j.id); } last = Math.max(...r.jobs.map(j => j.pay)); } });
+  let last = 0, prevXp = -1; for (const r of R4) { assert(r.xp > prevXp); prevXp = r.xp; assert(r.jobs.length >= 2); for (const j of r.jobs) { assert(j.fw && j.pay > last * .9, j.id); } last = Math.max(...r.jobs.map(j => j.pay)); } });
 t('rental: one cheap horse, time proportional to coins, it goes home', () => { const h = rd('js/story/horse.js'); assert(/RENT_ID = Object\.keys\(Hs\.PRICE\)\.sort/.test(h)); assert(/Hs\.RENT = \{ coins: 25, secs: 360/.test(h)); assert(/mode === 'home'/.test(h)); assert(/Hs\.endRental/.test(h)); });
 console.log(n + ' checks passed');

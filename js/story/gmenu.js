@@ -58,12 +58,30 @@
         root.__shot = { rect: { x, y, s }, n: 224, cb: url => { if (url) done(url); } }; return true;
       } catch (e) { return false; }
     },
+    /* studio: when the story camera never gives a clean view of the face, the lens steps in front of it for three frames, takes the portrait and goes back (the player's body is hidden meanwhile,
+       so the lens is never inside anyone). Always yields a front-facing head-and-shoulders picture. */
+    studio(a, done) {
+      try {
+        if (!CAP.ok() || !a || a.hidden || root.__shot || FACES._st) return false; const G = S.debug.G, cv = root.__E.canvas, W = cv.width, H = cv.height, gy = G.gh(a.x, a.z), u = Math.max(.4, a._hy != null ? a._hy - gy : (a.scale || 1) * 1.6);
+        const yaw = a.yaw || 0, dx = Math.sin(yaw), dz = Math.cos(yaw), fov = .42, hh = u * .27, d = (hh * 1.9) / (2 * Math.tan(fov / 2)), hy = gy + u * .97, C = root.__cine, P = S.actors && S.actors.player;
+        const keep = { on: C.on, pos: C.pos, target: C.target, fov: C.fov }, ph = P ? P.hidden : false; FACES._st = 1; root.__camHold = 1; if (P) P.hidden = true;
+        C.on = true; C.pos = [a.x + dx * d, hy + u * .01, a.z + dz * d]; C.target = [a.x, hy, a.z]; C.fov = fov;
+        const end = url => { C.on = keep.on; C.pos = keep.pos; C.target = keep.target; C.fov = keep.fov; if (P) P.hidden = ph; root.__camHold = 0; FACES._st = 0; if (url) done(url); };
+        let n = 0; const tick = () => { if (++n < 4) return root.requestAnimationFrame(tick); if (root.__shot) return end(null); root.__shot = { rect: { x: W / 2, y: H / 2, s: Math.min(H * .86, W * .5) }, n: 224, cb: url => end(url) }; setTimeout(() => { if (FACES._st) end(null); }, 1200); };
+        root.requestAnimationFrame(tick); return true;
+      } catch (e) { FACES._st = 0; root.__camHold = 0; return false; }
+    },
+    /* a picture counts only if it really holds a face: not flat, not black */
+    valid(url, cb) {
+      try { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 24, 24); const d = g.getImageData(0, 0, 24, 24).data; let m = 0, v = 0, n = d.length / 4; for (let i = 0; i < d.length; i += 4) m += (d[i] + d[i + 1] + d[i + 2]) / 3; m /= n; for (let i = 0; i < d.length; i += 4) { const x = (d[i] + d[i + 1] + d[i + 2]) / 3 - m; v += x * x; } cb(m > 14 && Math.sqrt(v / n) > 9); } catch (e) { cb(true); } }; im.onerror = () => cb(false); im.src = url; } catch (e) { cb(true); }
+    },
     /* watch(getActor, names, cb): keep trying until a clean portrait of that person exists */
     watch(getActor, names, cb) {
       names = [].concat(names).filter(Boolean); if (!names.length) return; const have = names.map(FACES.get).find(Boolean); if (have) { if (cb) cb(have); return; }
       const id = FACES.key(names[0]); if (FACES.busy[id]) { FACES.busy[id].cbs.push(cb); return; } const job = FACES.busy[id] = { cbs: [cb], n: 0 };
       const fin = url => { clearInterval(job.iv); delete FACES.busy[id]; if (url) { names.forEach(n => FACES.put(n, url)); job.cbs.forEach(f => { try { f && f(url); } catch (x) { } }); } };
-      job.iv = setInterval(() => { if (++job.n > 40) return fin(null); const a = typeof getActor === 'function' ? getActor() : getActor; if (a) FACES.snap(a, fin); }, 250);
+      const take = url => FACES.valid(url, ok => { if (ok) fin(url); else job.bad = (job.bad || 0) + 1; });
+      job.iv = setInterval(() => { if (++job.n > 120) return fin(null); const a = typeof getActor === 'function' ? getActor() : getActor; if (!a) return; if (job.n > 2 && job.n % 4 === 2 && (!S.fsm || S.fsm.is('play', 'dialogue'))) FACES.studio(a, take); else FACES.snap(a, take); }, 250);
     }
   };
   if (S.on) S.on('crowd:talk', d => { try { const n = S.crowd && S.crowd.byId && S.crowd.byId(d.id); if (n) FACES.watch(() => n.actor, [n.first, n.name], null); } catch (x) { } });

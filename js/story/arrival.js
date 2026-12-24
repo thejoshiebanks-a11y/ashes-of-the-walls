@@ -67,8 +67,8 @@
     const dip = host.querySelector('.ar-dip'), ttl = host.querySelector('.ar-ttl'), cap = host.querySelector('.ar-cap'), cv = host.querySelector('canvas');
     const run = { dead: false, t0: performance.now() }, safe = f => { try { return f(); } catch (e) { } };
     const black = async (on, ms, fast) => { dip.classList.toggle('fast', !!fast); dip.classList.toggle('off', !on); await sleep(ms == null ? 800 : ms); };
-    const say = c => { if (!c) { cap.classList.remove('on'); return; } cap.innerHTML = '<b lang="ja">' + c[0] + '</b><i>' + c[1] + '</i>'; cap.classList.add('on'); };
-    host.addEventListener('pointerdown', () => { if (performance.now() - run.t0 > 1500) run.dead = true; });
+    const say = c => { if (!c) { cap.classList.remove('on'); return; } cap.innerHTML = '<b lang="ja">' + c[0] + '</b><i>' + c[1] + '</i>'; cap.classList.add('on'); try { if (S.voice) S.voice.speak('narr', c[0], { g: 'm', age: 'adult' }); } catch (e) { } };            // the narrator speaks the Japanese caption
+    host.addEventListener('pointerdown', () => { if (performance.now() - run.t0 > 1500) run.dead = true; try { S.voice && S.voice.stop(); } catch (e) { } });
     // drifting ash and dust (the world's own motes), with a little parallax so the air has depth
     const ctx = cv.getContext && cv.getContext('2d'), parts = []; for (let i = 0; i < 70; i++) parts.push({ x: Math.random(), y: Math.random(), z: .3 + Math.random() * .9, s: Math.random() * 6 });
     const dust = (dt, t) => { if (!ctx) return; const w = cv.width = cv.clientWidth || 640, h = cv.height = cv.clientHeight || 360; ctx.clearRect(0, 0, w, h);
@@ -102,7 +102,7 @@
           if (run.dead) break; cam.t0 = performance.now(); await black(false, 500, true);
         }
         const T0 = performance.now(), hr0 = sh.hour, hr1 = (list[i + 1] || sh).hour;
-        if (sh.title) { setTimeout(() => { if (run.dead) return; safe(() => AU.stampHit()); ttl.classList.add('on'); }, 2600); setTimeout(() => ttl.classList.remove('on'), 8200); }
+        if (sh.title) { setTimeout(() => { if (run.dead) return; safe(() => AU.stampHit()); ttl.classList.add('on'); setTimeout(() => { try { !run.dead && S.voice && S.voice.speak('narr', '八百四十五年。シガンシナ区。', { g: 'm', age: 'adult' }); } catch (e) { } }, 900); }, 2600); setTimeout(() => ttl.classList.remove('on'), 8200); }
         if (sh.cap) setTimeout(() => !run.dead && say(sh.cap), sh.title ? 8600 : 900); if (sh.cap) setTimeout(() => say(null), (sh.dur - .7) * 1000);
         if (i % 2 === 0) safe(() => AU.gust(3)); if (i === 1) safe(() => AU.bell(147)); if (i === 3) safe(() => AU.crow && AU.crow());
         while (!run.dead && performance.now() - T0 < sh.dur * 1000) { hz(lerp(hr0, hr1, clamp((performance.now() - T0) / (sh.dur * 1000), 0, 1))); await sleep(120); }

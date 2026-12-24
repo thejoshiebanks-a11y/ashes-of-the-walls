@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.75
+- Opening scene after character creation is now narrated in Japanese (device voice); skipping stops it.
+- Speaker portraits: a dedicated head-and-shoulders studio capture with image validation, so the circle always fills (Mara and every NPC).
+- "Day is done" card redesigned (crest, gold frame, sun/moon buttons).
+- Stable keeper: the live head layer (which lifted his chin on the farmer model) is off; he stands and moves like other villagers.
+- Stable shop rebuilt: sections, hero header, purse bar, two-step buy confirmation, clearer texts, rent stepper.
+- Stable jobs are now real farm work (js/story/farmwork.js): carry crates, sacks and barrels, water beds, pick crops; props held in hands, gold beacon, give-up button, quick bonus.
+- CALL horse button moved clear of joystick, minimap and jump; its stylesheet now loads even before the shop is opened.
+- Hannes' talking mouth nudged 5 mm on X.
+
 ## 0.9.74
 - Camera: dialogue shots can no longer put the camera inside a head or body (safe-position search + a draw guard); the Anchor, the first person you speak to on Day 1, now meets you, is framed face-on, and his portrait is captured before the talk. Nobody else offers conversation until you have met him.
 - Outfit thumbnails use the royal-blue background. Dragon (men) and the white-and-blue Hallowed coat (women) are locked at the end of the grid until missions unlock them.

@@ -353,7 +353,9 @@
   UI.endCard = function (o, buttons) {
     const s = screens.ending; s.querySelector('h2').textContent = S.fmt(o.title); const p = s.querySelector('.sv-end-lines'); p.textContent = '';
     (o.lines || []).forEach(l => p.append(h('p', { text: S.fmt(l) })));
-    const bx = s.querySelector('.sv-end-btns'); bx.textContent = ''; buttons.forEach((b, i) => bx.append(h('button', { type: 'button', class: 'sv-pbtn', onclick: b.run, 'data-focus': i === 0 ? '' : null }, b.text)));
+    const bx = s.querySelector('.sv-end-btns'); bx.textContent = ''; const ic = { sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>', moon: '<svg viewBox="0 0 24 24"><path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16.5 3.5v3M15 5h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>' };
+    buttons.forEach((b, i) => { const e = h('button', { type: 'button', class: 'sv-ebtn' + (b.primary ? ' primary' : ''), onclick: b.run, 'data-focus': i === 0 ? '' : null }, h('span', { class: 'ei' }), h('span', { class: 'et' }, h('b', { text: b.text }), b.sub ? h('small', { text: b.sub }) : null)); e.querySelector('.ei').innerHTML = ic[b.icon] || ''; bx.append(e); });
+    s.classList.toggle('sv-ending-day', !!o.crest);
     UI.show('ending');
   };
 
@@ -381,7 +383,7 @@
       h('div', { class: 'sv-slots' }),
       h('div', { class: 'sv-sv-ft' }, h('span', { class: 'sv-sv-hint' }), h('span', { class: 'sv-sv-k' }, h('i', { class: 'x' }), 'Select'), h('span', { class: 'sv-sv-k' }, h('i', { class: 'x tri' }), 'Confirm'), btn('Back', null, { class: 'sv-back sv-sv-back' }))));
     screen('credits', 'sv-credits', h('div', { class: 'sv-roll-wrap' }, h('div', { class: 'sv-roll' })), btn('Back', null, { class: 'sv-back sv-ghost' }));
-    screen('ending', 'sv-ending', h('div', { class: 'sv-panel' }, h('h2'), h('div', { class: 'sv-end-lines' }), h('div', { class: 'sv-end-btns' })));
+    screen('ending', 'sv-ending', h('div', { class: 'sv-panel' }, h('div', { class: 'sv-end-crest' }), h('h2'), h('div', { class: 'sv-end-rule' }), h('div', { class: 'sv-end-lines' }), h('div', { class: 'sv-end-btns' })));
   }
   if (typeof module !== 'undefined' && module.exports) module.exports = UI;
 })(typeof window !== 'undefined' ? window : globalThis);

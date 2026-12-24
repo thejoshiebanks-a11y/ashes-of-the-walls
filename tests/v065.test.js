@@ -2,7 +2,7 @@
 const fs=require('fs');let n=0,f=0;const ok=(c,m)=>{n++;if(c)console.log('ok  ',m);else{f++;console.log('FAIL',m)}};
 const g=fs.readFileSync('js/game.js','utf8'),h=fs.readFileSync('js/story/house.js','utf8'),t=fs.readFileSync('js/story/teen.js','utf8'),e=fs.readFileSync('js/engine.js','utf8');
 const cr=JSON.parse(fs.readFileSync('data/story/crowd.json','utf8')).population;
-for(const k of ['npc_hannes','npc_nanaba','npc_eld'])ok(new RegExp(k+':\\[1\\.\\d+,\\.0\\d+\\]').test(g),'mouth anchor for '+k);
+for(const k of ['npc_hannes','npc_nanaba','npc_eld'])ok(new RegExp(k+':\\[1\\.\\d+,\\.0\\d+(,-?\\.?\\d+)?\\]').test(g),'mouth anchor for '+k);
 ok(/cm=CANON_MOUTH\[meta\.name\]/.test(g),'computeMouth uses the canon anchors');
 ok(/'N:talk'.*'N:idle'|N:idle/.test(t)&&/a\.npcId && a\.kind === 'fuse'/.test(t),'story canon people use the upright captured idle/talk set');
 ok(/window\.__rad\|\|\.26/.test(g)&&/__rad = cab \? \.1/.test(h),'the body is narrower inside the cabins');

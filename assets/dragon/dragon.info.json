@@ -9,7 +9,7 @@
  "height": 2.0279806032776833,
  "ymin": -0.04272047430276871,
  "unit": 1.0,
- "bin_kb": 8174,
+ "bin_kb": 8170,
  "pelvis": [
   -6.157831933251146e-08,
   1.06193208694458,
@@ -338,62 +338,6 @@
    468,
    570
   ],
-  "Outfit_Peasant_Tops": [
-   2386,
-   3546
-  ],
-  "Outfit_Peasant_Collar": [
-   2328,
-   3318
-  ],
-  "Outfit_Peasant_Lining": [
-   1570,
-   2776
-  ],
-  "Outfit_Peasant_Bottoms": [
-   1488,
-   2429
-  ],
-  "Outfit_Peasant_Boots": [
-   3300,
-   4848
-  ],
-  "Outfit_Merchant_Tops": [
-   2734,
-   4612
-  ],
-  "Outfit_Merchant_Lining": [
-   738,
-   1278
-  ],
-  "Outfit_Merchant_Bottoms": [
-   1261,
-   2222
-  ],
-  "Outfit_Merchant_Boots": [
-   2460,
-   3424
-  ],
-  "Outfit_Yeoman_Tops": [
-   4561,
-   7354
-  ],
-  "Outfit_Yeoman_Sash": [
-   1353,
-   1732
-  ],
-  "Outfit_Yeoman_Hands": [
-   1740,
-   2976
-  ],
-  "Outfit_Yeoman_Bottoms": [
-   2111,
-   3840
-  ],
-  "Outfit_Yeoman_Boots": [
-   6450,
-   9094
-  ],
   "Beard_0_1": [
    1794,
    3381
@@ -657,6 +601,62 @@
   "Beard_5_11": [
    2040,
    3625
+  ],
+  "Outfit_Peasant_Tops": [
+   2386,
+   3546
+  ],
+  "Outfit_Peasant_Collar": [
+   2328,
+   3318
+  ],
+  "Outfit_Peasant_Lining": [
+   1570,
+   2776
+  ],
+  "Outfit_Peasant_Bottoms": [
+   1488,
+   2429
+  ],
+  "Outfit_Peasant_Boots": [
+   3300,
+   4848
+  ],
+  "Outfit_Merchant_Tops": [
+   2734,
+   4612
+  ],
+  "Outfit_Merchant_Lining": [
+   738,
+   1278
+  ],
+  "Outfit_Merchant_Bottoms": [
+   1261,
+   2222
+  ],
+  "Outfit_Merchant_Boots": [
+   2460,
+   3424
+  ],
+  "Outfit_Yeoman_Tops": [
+   4561,
+   7354
+  ],
+  "Outfit_Yeoman_Sash": [
+   1353,
+   1732
+  ],
+  "Outfit_Yeoman_Hands": [
+   1740,
+   2976
+  ],
+  "Outfit_Yeoman_Bottoms": [
+   2111,
+   3840
+  ],
+  "Outfit_Yeoman_Boots": [
+   6450,
+   9094
   ]
  }
 }

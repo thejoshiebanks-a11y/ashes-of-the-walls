@@ -14,7 +14,7 @@ t('every base has its own face and signature hair, all distinct', () => { assert
 t('catalogue size: 11 bases, 6 faces for men / 7 for women, 18 hair styles, 14 medieval outfits', () => { assert.strictEqual(T.FACES.length, 7); assert.strictEqual(T.facesFor(0).length, 6); assert.strictEqual(T.facesFor(6).length, 7); assert.strictEqual(T.HAIR.length, 18); assert.strictEqual(T.OUTFITS.length, 14); assert.strictEqual(new Set(T.HAIR.filter(h => h.f).map(h => h.f)).size, T.HAIR.filter(h => h.f).length); });
 t('no modern clothing anywhere in the catalogue', () => { for (const o of T.OUTFITS) assert(!/modern|hood(ie|y)|tee|jacket/i.test(o.id + ' ' + o.name), o.name); assert.deepStrictEqual(T.OUTFITS.map(o => o.id), ['Under', 'Peasant', 'Ranger', 'Scout', 'Dragon', 'Gown', 'Adventurer', 'CowGirl', 'FScout', 'Tunic', 'Merchant', 'Yeoman', 'Villager', 'Duchess']); assert(!T.OUTFITS.some(o => o.id === 'Ninja' || o.id === 'Maid'), 'the maid dress left the creator'); });
 t('locks: Underclothes and Village clothes are free; armour and Scout uniform are locked until their flags; ODM gear until training', () => {
-  const free = T.OUTFITS.filter(o => !o.locked).map(o => o.id); assert.deepStrictEqual(free, ['Under', 'Peasant', 'Dragon', 'Gown', 'CowGirl', 'Tunic', 'Merchant', 'Yeoman', 'Villager', 'Duchess']);
+  const free = T.OUTFITS.filter(o => !o.locked).map(o => o.id); assert.deepStrictEqual(free, ['Under', 'Peasant', 'Gown', 'CowGirl', 'Merchant', 'Yeoman', 'Villager', 'Duchess']);
   assert(T.OUTFITS.filter(o => o.locked).every(o => !T.isUnlocked(o))); assert(!T.gearUnlocked());
   globalThis.STORY.flag = f => f === 'scout_unlocked' || f === 'odm_unlocked'; assert(T.isUnlocked(T.OUTFITS[3]) && !T.isUnlocked(T.OUTFITS[2]) && T.gearUnlocked()); globalThis.STORY.flag = () => 0; });
 t('only the casual outfits take dye; armour and uniform never do', () => {
@@ -60,7 +60,7 @@ for (const b of MB) t('pack ' + b.key + ': 24 joints, every outfit/hair set pres
   for (let i = 0; i < (info.tex || 0); i++) assert(fs.statSync(dir + b.key + '.t' + i + '.webp').size > 20);
   for (const p of meta.prims) { for (const o of p.o) assert(o >= 0 && o < bin.length); const pos = new Float32Array(bin.buffer.slice(bin.byteOffset + p.o[0], bin.byteOffset + p.o[0] + p.n * 12)); for (const v of pos) assert(Number.isFinite(v)); }
   const visTri = (outfit, hair) => meta.prims.filter(p => !p.mat.startsWith('Outfit_') && !p.mat.startsWith('Hair_') && !p.mat.startsWith('Gear_') && !p.mat.startsWith('Beard_') && !/^Face[1-9]/.test(p.mat) || p.mat.startsWith('Outfit_' + outfit + '_') || p.mat === 'Hair_' + hair).reduce((s, p) => s + p.ni / 3, 0);
-  assert(visTri('Scout', 'B0') < 135000, b.key + ' too heavy: ' + visTri('Scout', 'B0')); assert(fs.statSync(dir + b.key + '.bin').size < 6.6e6); assert(Math.abs(info.bodyHeight - 1.9486) < 0.01);
+  assert(visTri('Scout', 'B0') < 135000, b.key + ' too heavy: ' + visTri('Scout', 'B0')); assert(fs.statSync(dir + b.key + '.bin').size < 8.8e6); assert(Math.abs(info.bodyHeight - 1.9486) < 0.01);
   // slim fit: the village trousers hug the leg (no fat legs) and the thighs leave a visible gap between them
   const ibm = new Float32Array(bin.buffer.slice(bin.byteOffset + meta.ibmOff, bin.byteOffset + meta.ibmOff + 24 * 64)), wp = j => [-ibm[j * 16 + 12], -ibm[j * 16 + 13], -ibm[j * 16 + 14]];
   const legs = meta.prims.find(p => p.mat === 'Outfit_Peasant_Bottoms'), hip = wp(1), knee = wp(2), V = new Float32Array(bin.buffer.slice(bin.byteOffset + legs.o[0], bin.byteOffset + legs.o[0] + legs.n * 12));

@@ -180,6 +180,13 @@
       if (dm <= 2.6 && h.v < .8) { h.mode = 'idle'; h.modeT = 4; h.tv = 0; h.tgtYaw = h.yaw; au('snort'); }
       return;
     }
+    if (h.mode === 'home') {                                               // a rental that has run out walks back to its stall by itself
+      const dx = h.home.x - h.x, dz = h.home.z - h.z, d = Math.hypot(dx, dz); h.homeT = (h.homeT || 0) + dt; h.tgtYaw = Math.atan2(dx, dz); h.tv = d > 25 ? Hs.TROT + .3 : d > 6 ? 2.0 : d > 1.6 ? 1.0 : 0;
+      h._st = h.v < .25 && d > 3 ? (h._st || 0) + dt : 0;
+      if (h._st > 3 || h.homeT > 60) { h.x = h.home.x; h.z = h.home.z; h.y = groundAt(h.x, h.z); h.v = 0; h._st = 0; h.homeT = 0; }
+      if (d <= 1.6 && h.v < .8) { h.mode = 'idle'; h.modeT = 4; h.tv = 0; h.homeT = 0; au('snort'); }
+      return;
+    }
     h.snortT -= dt; if (h.snortT <= 0 && h.mode !== 'walk') { h.snortT = 14 + Math.random() * 20; if (dm < 40) au(Math.random() < .7 ? 'snort' : 'neigh') }
     if (me && dm < 2.6 && me.sp > 3 && h.mode !== 'shy') { h.mode = 'shy'; h.modeT = 2.2; h.tgtYaw = Math.atan2(h.x - me.x, h.z - me.z) + (Math.random() - .5) * .8; if (dm < 1.6) au('snort') }          // a runner is coming straight at it: it steps aside
     if (h.mode === 'shy') { h.tv = 1.9; if (h.modeT <= 0) { h.mode = 'idle'; h.modeT = 3 } }
@@ -267,7 +274,7 @@
     if (ms.on) { if (ms.t < 1 && ms.dir > 0) return null; const h = ms.h; return { label: h.wantOff ? 'Slowing to dismount…' : 'Dismount  ·  ' + h.name, run: () => Hs.dismount() } }
     let h = Hs.nearest(m.x, m.z, 2.0); if (!h || h.npc) return null;
     if (!h.owned) { const o = horses.find(x => x.owned && !x.rider && Math.hypot(x.x - m.x, x.z - m.z) < 2.0); if (o) h = o; }
-    if (!h.owned) return { label: h.name + '  ·  stable horse  ·  ' + (Hs.PRICE[h.id] || 0) + ' coins', run: () => { if (S.ui && S.ui.toast) S.ui.toast('This horse belongs to the stable. Speak to the stable keeper to buy a horse of your own.', 3600); au('snort'); } };
+    if (!h.owned) return { label: h.name + '  ·  stable horse  ·  ' + (Hs.PRICE[h.id] || 0) + ' coins', run: () => { if (S.ui && S.ui.toast) S.ui.toast('This horse belongs to the stable. Speak to the stable keeper: rent the plainest horse by the hour, or buy one of your own.', 3600); au('snort'); } };
     const hungry = h.energy < .55 && foodItem(), sweaty = h.sweat > .5;
     if (hungry) return { label: 'Feed ' + h.name + '  ·  ' + foodName(hungry), run: () => feed(h, hungry) };
     if (sweaty) return { label: 'Brush ' + h.name, run: () => brush(h) };
@@ -354,7 +361,7 @@
   Hs.tick = function (dt, I) {
     dtLast = dt || .016; try { root.document.body.classList.toggle('hz-ride', !!mountState.on) } catch (e) { }
     if (!mountState.on && Hs._loop) { Hs._loop = false; au('gallop', 0) } if (mountState.on) { Hs._loop = true; if (!Hs._gl) { Hs._gl = 1; au('loadGait') } }
-    if (!ready || !horses.length) return; dt = Math.min(.05, dt); const G = S.debug && S.debug.G; if (!G) return; const p = G.pos(); me = { x: p.x, z: p.z, sp: (I && I.sp) || 0 }; Hs._px = p.x; Hs._pz = p.z;
+    if (!ready || !horses.length) return; try { rentTick(); } catch (e) { } dt = Math.min(.05, dt); const G = S.debug && S.debug.G; if (!G) return; const p = G.pos(); me = { x: p.x, z: p.z, sp: (I && I.sp) || 0 }; Hs._px = p.x; Hs._pz = p.z;
     const ms = mountState;
     for (const h of horses) {
       if (ms.on && ms.h === h) continue;
@@ -379,7 +386,7 @@
     Hs._lv = Hs.level(); Hs.applyOwned();
   };
   Hs.applyOwned = function () {                                              // bought horses carry their name, coat and tack, and are the only ones that can be ridden
-    const o = sv().owned; for (const h of horses) { const r = o[h.id]; h.owned = !!r; if (r) { h.name = r.name || h.name; h.coat = r.coat; h.tack = r.tack; h.a.tintFn = coatFn(r.coat, r.tack); } else if (!h.npc) { h.a.tintFn = coatFn(NAMES[+h.id.slice(1)] || h.name); } }
+    const o = sv().owned, rt = sv().rent; for (const h of horses) { const r = o[h.id]; h.rented = !r && !!rt && rt.id === h.id; h.owned = !!r || h.rented; if (r) { h.name = r.name || h.name; h.coat = r.coat; h.tack = r.tack; h.a.tintFn = coatFn(r.coat, r.tack); } else if (!h.npc) { h.a.tintFn = coatFn(NAMES[+h.id.slice(1)] || h.name); } }
   };
   Hs.buy = function (id) {
     const h = horses.find(x => x.id === id), I = S.items, price = Hs.PRICE[id]; if (!h || !I || !price || h.owned) return { ok: false, msg: 'Not for sale.' };
@@ -390,6 +397,30 @@
   Hs.setCoat = function (id, coat, free) { const r = sv().owned[id], I = S.items; if (!r || !COATS.hasOwnProperty(coat) || r.coat === coat) return { ok: false, msg: 'Already that coat.' }; if (!free) { if (I.coins() < Hs.RECOAT_PRICE) return { ok: false, msg: 'A new coat costs ' + Hs.RECOAT_PRICE + ' coins.' }; I.addCoins(-Hs.RECOAT_PRICE); } r.coat = coat; Hs.applyOwned(); return { ok: true, msg: 'Done.' }; };
   Hs.setTack = function (id, i) { const r = sv().owned[id], I = S.items; if (!r || !Hs.TACKS[i] || (r.tack | 0) === i) return { ok: false, msg: 'Already fitted.' }; if (I.coins() < Hs.TACK_PRICE) return { ok: false, msg: 'New tack costs ' + Hs.TACK_PRICE + ' coins.' }; I.addCoins(-Hs.TACK_PRICE); r.tack = i; Hs.applyOwned(); return { ok: true, msg: 'Done.' }; };
   Hs.ownedList = () => horses.filter(h => h.owned);
+  /* renting: ONE horse only, the cheapest and plainest of the stable, for coins by the block of riding time; when the time is up it leaves you and walks back to the stable */
+  Hs.RENT_ID = Object.keys(Hs.PRICE).sort((a, b) => Hs.PRICE[a] - Hs.PRICE[b])[0];
+  Hs.RENT = { coins: 25, secs: 360, max: 5 };                                  // 25 coins buy 6 minutes in the saddle, up to five blocks at once
+  const clock = () => (S.state && S.state.playSec) || 0;
+  Hs.rentLeft = () => { const r = sv().rent; return r ? Math.max(0, r.until - clock()) : 0; };
+  Hs.rentable = () => { const h = horses.find(x => x.id === Hs.RENT_ID); return !!h && !h.npc && !sv().owned[h.id]; };
+  Hs.rent = function (blocks) {
+    const h = horses.find(x => x.id === Hs.RENT_ID), I = S.items, R = Hs.RENT; blocks = clamp(blocks | 0, 1, R.max); if (!h || !I) return { ok: false, msg: 'Nothing to rent.' };
+    if (sv().owned[h.id]) return { ok: false, msg: 'That horse is already yours.' }; const cost = blocks * R.coins; if (I.coins() < cost) return { ok: false, msg: 'You need ' + cost + ' coins. You have ' + I.coins() + '.' };
+    I.addCoins(-cost); const r = sv().rent, add = blocks * R.secs; sv().rent = { id: h.id, until: (r && r.id === h.id ? Math.max(r.until, clock()) : clock()) + add, warn: 0 };
+    if (!Object.keys(sv().owned).length) sv().active = h.id; if (h.mode === 'home') { h.mode = 'idle'; h.modeT = 3; } Hs.applyOwned(); S.emit('horse:rented', { id: h.id, secs: add }); au('snort');
+    return { ok: true, msg: h.name + ' is yours to ride for ' + Math.round(Hs.rentLeft() / 60) + ' minutes.' };
+  };
+  Hs.endRental = function () {
+    const r = sv().rent; if (!r) return; const h = horses.find(x => x.id === r.id); sv().rent = null; if (sv().active === r.id && !sv().owned[r.id]) sv().active = null; Hs.applyOwned(); if (!h) return;
+    const p = S.debug && S.debug.G && S.debug.G.pos(), d = p ? Math.hypot(h.x - p.x, h.z - p.z) : 999;
+    if (d > 70 || h.a.hidden) { h.x = h.home.x; h.z = h.home.z; h.y = groundAt(h.x, h.z); h.v = 0; h.mode = 'idle'; h.modeT = 3; } else { h.mode = 'home'; h.homeT = 0; }
+    if (S.ui && S.ui.toast) S.ui.toast('Your rental is over. ' + h.name + ' trots back to the stable.', 3600); S.emit('horse:rentend', { id: r.id });
+  };
+  function rentTick() {
+    const r = sv().rent; if (!r) return; const left = r.until - clock(), h = horses.find(x => x.id === r.id);
+    if (left <= 30 && !r.warn) { r.warn = 1; if (S.ui && S.ui.toast) S.ui.toast('Your rented horse is due back in about 30 seconds.', 3200); }
+    if (left > 0) return; if (mountState.on && mountState.h === h) { if (!h.wantOff && !r.asked) { r.asked = 1; if (S.ui && S.ui.toast) S.ui.toast('Time is up: slow down and dismount.', 3000); Hs.dismount(); } return; } Hs.endRental();
+  }
   /* call your horse from anywhere: a whistle, and it gallops to you (from out of sight if it is far away) */
   Hs.callHorse = function () {
     const ms = mountState; if (!ready || ms.on || root.__interior) return false; const G = S.debug && S.debug.G; if (!G) return false;

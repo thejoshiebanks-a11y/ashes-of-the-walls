@@ -129,6 +129,21 @@
     }
     return best || pos;
   }
+  /* the last line of defence: when no preferred angle is clean (you are backed against a wall, in a doorway, among a crowd) search a ring of wider and higher angles for one that is clear of every body
+     and every wall; if even that fails the lens goes straight up above the two heads and looks down. A lens inside a head is never an option. */
+  function safeShot(tg, pos, u, keep, obs) {
+    const base = Math.atan2(pos[0] - tg[0], pos[2] - tg[2]); let best = null, bs = -1e9;
+    for (const r of [1.2, 1.6, 2.1, 2.8, 3.6]) for (let i = 0; i < 24; i++) {
+      const ang = base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .26;
+      for (const h of [.25, .6, 1.0, 1.5]) {
+        const c = [tg[0] + Math.sin(ang) * r * u, tg[1] + h * u, tg[2] + Math.cos(ang) * r * u], g = G.gh(c[0], c[2]); if (isFinite(g) && c[1] < g + u * .12) c[1] = g + u * .12;
+        if (!wallOk(tg, c) || shotMargin(c, tg, obs, keep) < 0) continue;
+        const sc = -(r * .6 + h * .5 + Math.abs(ang - base) * .4); if (sc > bs) { bs = sc; best = c; }
+      }
+    }
+    if (best) return best;
+    let top = tg[1]; for (const o of obs) top = Math.max(top, o.y1); return [tg[0] + .02, top + 1.0 * u, tg[2] + .02];
+  }
   let shotArgs = null, reCut = 0;
   function setShot(kind, a) {
     const p = ACT.player; if (!a || !p) return cineOff(); lastKind = kind; shotArgs = [kind, a];
@@ -138,6 +153,7 @@
     else if (kind === 2) { pos = [a.x + d[0] * u * .75 - r[0] * u * .38, N.hy + u * .02, a.z + d[1] * u * .75 - r[1] * u * .38]; tg = [p.x + r[0] * u * .13, P.hy - u * .05, p.z + r[1] * u * .13]; fov = .56; }                  // reverse: from behind them, to you
     else { pos = [p.x - d[0] * u * .62 + r[0] * u * .42, P.hy + u * .05, p.z - d[1] * u * .62 + r[1] * u * .42]; tg = [a.x - r[0] * u * .13, N.hy - u * .07, a.z - r[1] * u * .13]; fov = .6; }                                  // over your shoulder
     pos = clampCam(tg, cleanShot(tg, pos, u, [a, p]), u * .12);
+    try { const obs = obstacles(tg[0], tg[2], 12 * u + 3); if (shotMargin(pos, tg, obs, [a, p]) < 0 || !wallOk(tg, pos)) pos = safeShot(tg, pos, u, [a, p], obs); } catch (e) { }
     const k = .05; dShot = { p0: pos.slice(), t0: tg.slice(), p1: [pos[0] + (tg[0] - pos[0]) * k, pos[1] + (tg[1] - pos[1]) * k, pos[2] + (tg[2] - pos[2]) * k], t: 0, fov, dur: 9, r, u, keep: [a, p] };
     cineOn(pos, tg, fov);
   }
@@ -179,7 +195,8 @@
     let spoke = false; if (S.voice) { try { spoke = S.voice.speak(l.speaker.id, l.ja, l.voice, showNow, endNow); } catch (e) { } }
     if (!spoke) showNow(); else setTimeout(() => showNow(), 1200);                  // the subtitle starts with the voice; if a phone never reports the start, it still appears
     if (resumeState === 'play' && dActor) {
-      dN++; const isMe = l.speaker.id === 'anchor', sa = isMe ? null : (speakerActor(l.speaker.id) || dActor), k = isMe ? 2 : (dN === 1 ? 0 : lastKind === 1 ? 0 : 1);
+      dN++; const isMe = l.speaker.id === 'player', sa = isMe ? null : (speakerActor(l.speaker.id) || dActor), needPic = !isMe && l.speaker.id !== 'narr' && !!l.speaker.name && S.faces && !S.faces.get(l.speaker.name),
+        k = isMe ? 2 : needPic ? 1 : (dN === 1 ? 0 : lastKind === 1 ? 0 : 1);      // a speaker with no portrait yet is framed face-on (close-up) so the picture can be taken; YOUR lines show you from behind them
       tryA(() => setShot(k, k === 2 ? dActor : (sa || dActor)), 'camera');
     }
   }
@@ -248,7 +265,7 @@
   async function ensureModels(keys) { try { await ACT.ensure(keys); } catch (e) { console.warn('[story] models unavailable, using markers only', e); } }
   const CAST = ['oswin', 'marta', 'hannes', 'nanaba', 'eld'];                  // the story people who stand at their points while the story needs them
   async function spawnCast() {
-    const pl = S.state.player; ACT.clearAll(); root.__hudPortrait = pl && pl.body === 'teen' && pl.look ? (pl.portrait || 'assets/teen/ui/base_' + ((pl.look.base | 0) % 11) + '.webp') : null;   // the HUD face is a snapshot of the character the player made (old saves fall back to the base thumbnail)
+    anchorCalled = false; const pl = S.state.player; ACT.clearAll(); root.__hudPortrait = pl && pl.body === 'teen' && pl.look ? (pl.portrait || 'assets/teen/ui/base_' + ((pl.look.base | 0) % 11) + '.webp') : null;   // the HUD face is a snapshot of the character the player made (old saves fall back to the base thumbnail)
     const need = new Set(); if (pl && pl.body === 'teen') { need.add('teen'); S.teen.want = [S.teen.keyFor(pl.look)]; } else if (pl && pl.body) need.add(pl.body);   /* an old save's own legacy body still loads, nobody else uses it */ await ensureModels([...need]); try { await S.teen.load(['boy', 'girl']); } catch (e) { console.warn('[story] anime bodies unavailable', e); } await ensureModels(['npc_hannes', 'npc_eld', 'npc_nanaba']);
     tryA(() => {
       const me = G.pos(); ACT.spawnPlayer(pl, me.x, me.z, root.__st.wyaw, true);
@@ -310,6 +327,7 @@
     const me = G.pos(); S.world.tick(me.x, me.z);
     if (nTick % 20 === 0) { syncActors(); ACT.faceTowards(me.x, me.z, 9); }
     const near = S.world.nearest(me.x, me.z);
+    if (near && near.p.char === 'anchor' && S.anchorFirst() && !anchorCalled && near.conv && !(S.house && S.house.inside)) { anchorCalled = true; if (!root.__noAutoCall) setTimeout(() => { try { if (S.fsm.is('play') && S.anchorFirst()) startTalk(near); } catch (e) { } }, 450); }
     const cn = !near && S.crowd && S.crowd.on ? S.crowd.talkTarget() : null;       // a civilian in reach, when no story character is
     const hz = S.house && S.house.inside ? S.house.tick(me, dt) : null;           // the player's house: bed, chair, bag, mirror, bath, doors (js/story/house.js)
     if (S.house && S.house.inside) { UI.setTalk(hz ? hz.label : null, hz ? hz.run : null); UI._near = null; UI.syncMarkers([]); return; }
@@ -336,6 +354,9 @@
   }
   (function loop() { let last = performance.now(); const f = now => { const dt = Math.min(0.1, (now - last) / 1000); last = now; try { tick(dt, now); } catch (e) { console.error('[story] tick', e); } requestAnimationFrame(f); }; requestAnimationFrame(f); })();
 
+  /* the very first person you speak to in the game is your Anchor (blueprint: the emotional core). Until that first morning talk is done nobody else offers a conversation, and the Anchor calls you over the moment you are close. */
+  S.anchorFirst = () => { try { return !!(S.state && S.state.player && S.state.player.anchor && (S.state.day || 1) === 1 && !Number(S.flag('talked_anchor_morning'))); } catch (e) { return false; } };
+  let anchorCalled = false;
   function startTalk(n) {
     if (!n || !S.fsm.is('play')) return;
     const me = G.pos(), q = S.world.pos(n.p); root.__st.wyaw = yawTo(me.x, me.z, q.x, q.z); dlgNpc = n.p.char;

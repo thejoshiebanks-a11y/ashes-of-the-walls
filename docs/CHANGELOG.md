@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.74
+- Camera: dialogue shots can no longer put the camera inside a head or body (safe-position search + a draw guard); the Anchor, the first person you speak to on Day 1, now meets you, is framed face-on, and his portrait is captured before the talk. Nobody else offers conversation until you have met him.
+- Outfit thumbnails use the royal-blue background. Dragon (men) and the white-and-blue Hallowed coat (women) are locked at the end of the grid until missions unlock them.
+- Trousers and gowns: weights are now a smooth function of place (welded seams, left/right hand-over across the crotch, hip-hung long skirts), so nothing stretches into a spike while running and the legs stay inside long dresses when walking.
+- Stable: Wendel keeps his post 07:00-19:00, moves about his chores and talks like everyone else; rent the one plain horse by the block of riding time (25 coins = 6 minutes, it walks home when the time is up); four work ranks (Stable hand, Groom, Farrier's mate, Head ostler) with real multi-step chores and rising pay.
+
 ## 0.9.73
 - Day flow: finishing a day's mission no longer skips ahead. A card asks whether to keep the day going or sleep and begin the next day; the next day always starts INSIDE your house (also fixed the Day 1 card after the opening film).
 - Horses: none can be ridden until bought from the stable keeper (Ember 1800, Marrow 2400, Thistle 3200, Willow 4800, Sable 6500 coins). Owned horses can be named, recoloured, given a saddle colour and CALLED from anywhere (button or H key). Earn coins by selling produce at the farm stall (4 each) or working stable shifts (+30).

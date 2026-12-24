@@ -347,10 +347,10 @@
   C.interactions = [];
   C.register = def => { const i = C.interactions.findIndex(d => d.id === def.id); if (i >= 0) C.interactions[i] = def; else C.interactions.push(def); C.interactions.sort((a, b) => (b.pri || 0) - (a.pri || 0)); };
   const facePlayer = (n, secs) => { n.q.unshift({ k: 'do', clip: n.age === 'child' ? 'N:kin_talk' : 'N:talk', t: secs, s: 'interacting', face: [px, pz], social: 0 }); if (n.q[1] && n.q[1].k === 'go') { n.q[1].on = 0; n.path = null; } };
-  C.register({ id: 'trade', pri: 5, label: n => 'Browse ' + n.first + '’s wares', when: n => n.stall >= 0 && n.act === 'stall' && n.state !== 'reacting', run: n => {
+  C.register({ id: 'trade', pri: 5, label: n => 'Browse ' + n.first + '’s wares', when: n => n.stall >= 0 && n.act === 'stall' && n.state !== 'reacting' && !(S.anchorFirst && S.anchorFirst() && n.id !== 'anchor' && n.char !== 'anchor'), run: n => {
     const goods = D.occupations[n.occ].goods, g = pickR(goods), sv = save(); sv.bought[g] = (sv.bought[g] || 0) + 1; facePlayer(n, 4); n.q.splice(1, 0, { k: 'do', clip: 'N:interact2', t: 2, s: 'interacting', face: [px, pz] });
     say(n, 'Take a look at the ' + g + '. ' + pickR(D.lines.occupation[n.occ] || D.lines.chat.any), 4200); S.emit('crowd:trade', { id: n.id, goods: g }); if (S.addBond) S.addBond(n.id, 0); } });
-  C.register({ id: 'talk', pri: 1, label: n => 'Talk to ' + n.first + (S.life && S.life.tag(n.id) ? ' · ' + S.life.tag(n.id) : ''), when: n => n.state !== 'reacting', run: n => {
+  C.register({ id: 'talk', pri: 1, label: n => 'Talk to ' + n.first + (S.life && S.life.tag(n.id) ? ' · ' + S.life.tag(n.id) : ''), when: n => n.state !== 'reacting' && !(S.anchorFirst && S.anchorFirst() && n.id !== 'anchor' && n.char !== 'anchor'), run: n => {
     if (n.actor && S.chat && S.chat.open) { if (n.seat) { n.chat = { until: T + 40 }; } else { facePlayer(n, 900); n.q[0].drop = 1; } S.emit('crowd:talk', { id: n.id, count: 1 }); if (S.chat.open(n)) return; }          // a real conversation (js/story/chat.js); the old one-liner below is the fallback
     const sv = save(), seen = sv.met[n.id] || 0, nm = nameOfPlayer(); sv.met[n.id] = seen + 1; sv.seen++;
     const text = seen > 0 && R_() < .8 ? pickR(D.lines.known).replace('{name}', nm) : (seen === 0 ? pickR(pers(n).hello) + ' I’m ' + n.first + ', ' + D.occupations[n.occ].label.toLowerCase() + '.' : lineFor(n));

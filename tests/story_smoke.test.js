@@ -93,7 +93,7 @@ window.__noGate=true; // the touch-to-begin gate needs a real touch; tests skip 
  ok(window.__freeze===false,'unfrozen in play'); ok(!UI.track.hidden&&/Leave your house/.test(UI.track.textContent),'tracker: '+UI.track.textContent); S.emit('house:exit');
  ok(S.quests.status('d1_morning')==='active','day 1 quest');
  // talk using G, check shoulder camera
- stand('anchor_home'); await sleep(60); ok(!UI.talk.hidden,'talk prompt'); window.__cine.on=false; (window.addEventListener&&0); 
+ window.__noAutoCall=1; stand('anchor_home'); await sleep(60); ok(!UI.talk.hidden,'talk prompt'); window.__cine.on=false; (window.addEventListener&&0); 
  const keyEv=code=>{ /* dispatch to window listeners */ }; 
  await talk('anchor_morning',[0,1]); await until(()=>S.fsm.state==='play','after anchor'); ok(S.quests.tracked().id==='bread','objective advanced');
  // map

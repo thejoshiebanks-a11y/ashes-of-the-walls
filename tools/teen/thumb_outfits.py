@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image
 from build_bases import read_pack, smooth_normals
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets')
-def render(prims, texs, W=150, H=200, ch=1.95, cy=.96, yaw=0., ss=3, bg=(226, 220, 208)):
+def render(prims, texs, W=150, H=200, ch=1.95, cy=.96, yaw=0., ss=3, bg=(41, 42, 64)):
     w, h = W * ss, H * ss; zb = np.full((h, w), -1e9); img = np.zeros((h, w, 3)); img[:] = bg
     sc = h / ch; c, s = np.cos(yaw), np.sin(yaw); L = np.array([.35, .55, .75]); L /= np.linalg.norm(L)
     for p in prims:

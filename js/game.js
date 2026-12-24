@@ -651,6 +651,7 @@ function drawActors(dt){
  for(let pass=0;pass<2;pass++)for(const a of ACTORS){if((pass===1)!==!!a.late)continue;/* held and placed props (a.late) draw after the people so a hand-held prop never lags a frame behind the hand */
   const M=MD[a.key];if(!M||a.hidden)continue;
   if(a.isPlayer&&camDist<(window.__interior?.34:.7)&&!window.__cine)continue;   // the lens is inside the body's reach: draw nothing rather than show the inside of the mesh
+  if(!a.late&&a._hy!=null&&(!a.isPlayer||(window.__cine&&window.__cine.on))){const g0=a._gy!=null?a._gy:(a.gy||0),hu=Math.max(.4,a._hy-g0);if(Math.hypot(cam.pos[0]-a.x,cam.pos[2]-a.z)<.2*hu&&cam.pos[1]>g0+.05*hu&&cam.pos[1]<a._hy+.18*hu)continue}   /* safety net: if a lens ever ends up inside a body, that body is not drawn (never the inside of a head) */
   if(a.isPlayer){const dl=window.__dlgIdle,sp=dl?0:Math.hypot(v[0],v[2]);a.x=H[0];a.z=H[2];a.gy=H[1]-HH;a.swim=swimming;/* in a conversation the world is frozen but the last velocity is still stored: the avatar must stand, not walk on the spot, and turn to face the person he talks to */
     if(dl&&window.__dlgFace){let q=Math.atan2(window.__dlgFace.x-a.x,window.__dlgFace.z-a.z)-a.yaw;while(q>Math.PI)q-=6.2832;while(q<-Math.PI)q+=6.2832;a.yaw+=q*Math.min(1,dt*5)}
     if(sp>.4){const ty=Math.atan2(v[0],v[2]);let d=ty-a.yaw;while(d>Math.PI)d-=6.2832;while(d<-Math.PI)d+=6.2832;a.yaw+=d*Math.min(1,dt*9)}

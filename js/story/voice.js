@@ -14,7 +14,7 @@
   let voices = [], tok = 0, cur = null, timer = 0, ducked = false;
   const load = () => { try { voices = (syn.getVoices() || []).filter(v => /^ja([-_]|$)/i.test(v.lang)); } catch (e) { voices = []; } };
   if (V.supported()) { load(); try { syn.addEventListener('voiceschanged', load); } catch (e) { syn.onvoiceschanged = load; } }
-  V.available = () => V.supported() && voices.length > 0;
+  V.available = () => { if (!V.supported()) return false; if (!voices.length) load(); return voices.length > 0 };      // iOS fills its voice list late: look again every time until it is there
   V.voiceNames = () => voices.map(v => v.name);
 
   /* ---- who sounds like what: g = voice gender, p = pitch, r = rate. Story cast first, then anybody by age. ---- */
@@ -67,7 +67,7 @@
       if (v) u.voice = v; u.lang = (v && v.lang) || 'ja-JP';
       u.pitch = Math.max(.8, Math.min(kid ? 1.5 : 1.3, base * j() * (c.q ? 1.07 : c.x ? 1.03 : c.last && !c.el ? .96 : 1))); u.rate = Math.max(.6, Math.min(1.3, rate0 * j() * (c.x ? 1.05 : c.el ? .9 : 1))); u.volume = c.x ? 1 : .94;
       let fin = false; const next = () => { if (fin || me !== tok) return; fin = true; clearTimeout(V._wd); timer = setTimeout(() => play(i + 1), c.gap); };
-      u.onstart = () => { if (i === 0) begin(); }; u.onend = next; u.onerror = e => { if (e && (e.error === 'interrupted' || e.error === 'canceled')) return; next(); };
+      u.onstart = () => { V._real = 1; if (i === 0) begin(); }; u.onend = next; u.onerror = e => { if (e && (e.error === 'interrupted' || e.error === 'canceled')) return; next(); };
       clearTimeout(V._wd); V._wd = setTimeout(() => { if (fin || me !== tok) return; try { syn.cancel(); } catch (e) { } next(); }, 1500 + c.t.length * 420 / rate0);       // a phrase that never finishes (a known phone quirk) is dropped, not allowed to stall the line
       cur = u; try { if (syn.paused) syn.resume(); syn.speak(u); } catch (e) { cur = null; next(); }
       if (i === 0) setTimeout(begin, 1100);                                                                     // if the device never reports a start, the subtitle must not wait for it
@@ -76,7 +76,10 @@
     return true;
   };
   /* iOS only lets speech start after a tap: any first touch prepares the engine silently */
-  V.unlock = () => { if (!V.supported() || V._u) return; V._u = 1; try { load(); const u = new Utter(' '); u.volume = 0; syn.speak(u); } catch (e) { } };
-  if (root.addEventListener) root.addEventListener('pointerdown', V.unlock, { once: true, passive: true });
+  V.unlock = () => {
+    if (!V.supported() || V._real) return; load();
+    try { const u = new Utter('あ'); u.volume = 0.01; u.rate = 2; u.lang = 'ja-JP'; const v = voices[0]; if (v) u.voice = v; u.onstart = () => { V._real = 1; }; if (syn.paused) syn.resume(); syn.speak(u); } catch (e) { }
+  };                                                       // every touch keeps trying until the phone has really started a (silent) utterance: only then does it let timers speak
+  if (root.addEventListener) { root.addEventListener('pointerdown', V.unlock, { passive: true }); root.addEventListener('touchend', V.unlock, { passive: true }); root.addEventListener('click', V.unlock, { passive: true }); }
   if (typeof module !== 'undefined' && module.exports) module.exports = V;
 })(typeof window !== 'undefined' ? window : globalThis);

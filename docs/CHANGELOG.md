@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.76
+- Horse turning rewritten: capped angular rate, smooth acceleration into/out of turns, speed scrubs in hard turns, and the horse's path now trails its facing (real drift/slip) instead of snapping; pivot-in-place is slow and heavy.
+- Opening Japanese narration: voice unlock hardened for iPhone (voiced near-silent primer retried on every touch until the device confirms speech), voices reload lazily, narration retries once if it stayed silent.
+- Farm work is now physical: crates, sacks, barrels, buckets and a cart exist in the world at the barn, trough, stall and yard; items are lifted from piles, carried at the chest with the arms held steady (no hand flinging), and set down on the cart/stall/yard.
+
 ## 0.9.75
 - Opening scene after character creation is now narrated in Japanese (device voice); skipping stops it.
 - Speaker portraits: a dedicated head-and-shoulders studio capture with image validation, so the circle always fills (Mara and every NPC).

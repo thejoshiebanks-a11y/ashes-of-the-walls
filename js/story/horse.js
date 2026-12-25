@@ -24,13 +24,16 @@
   Hs.gait = v => v < .15 ? 'stand' : v < Hs.WALK ? 'walk' : v < Hs.TROT ? 'trot' : 'gallop';
   const NAT = { walk: 1.15, gallop: 3.6 };                                   // the clips' own ground speed at this scale (m/s), so the legs do not skate
   Hs.clipFor = (v, turn, hasStop) => {                                       // [clip, rate] for a speed and a turn rate (rad/s, + = left)
-    const g = Hs.gait(v), side = Math.abs(turn) > .7 ? (turn > 0 ? '_l' : '_r') : '';
+    const g = Hs.gait(v), side = Math.abs(turn) > .34 ? (turn > 0 ? '_l' : '_r') : '';
     if (g === 'stand') return ['idle', 1];
     if (g === 'walk') return ['walk' + side, clamp(v / NAT.walk, .55, 2.1)];
     return ['gallop' + side, clamp(v / NAT.gallop, .85, 2.05)];
   };
   Hs.accel = (v, tv, brake, dt) => { const a = tv > v ? (v < Hs.WALK ? 2.2 : v < Hs.TROT ? 4.2 : 1.6) : (brake ? 9.5 : 3.0); return v + clamp(tv - v, -a * dt, a * dt); };
-  Hs.turnRate = v => 2.9 - clamp(v / 7, 0, 1) * 1.65;                       // rad/s: nimble when slow, wide at a gallop
+  Hs.turnRate = v => Hs.turnMax(v);
+  /* a real horse cannot spin on the spot or carve at a gallop: its yaw rate is limited by speed (a walking horse swings round at about 45 deg/s, a canter at about 40, a flat gallop at about 27,
+     which is a turning circle of ~15 m), it eases INTO and OUT OF a turn (angular acceleration), and its path slips a little wide of where the body points (drift) before the hooves bite */
+  Hs.turnMax = v => v < .5 ? .6 : Math.min(.8, 4.2 / Math.max(v, 4.4));
   Hs.energyUse = (v, bond) => v > Hs.TROT ? .035 * (1 - .25 * (bond || 0)) : v > Hs.WALK ? .006 : 0;
   Hs.xpFor = (dist, v) => dist * (v > Hs.TROT ? .045 : v > Hs.WALK ? .028 : .012);
 
@@ -206,16 +209,22 @@
 
   /* ---------------- locomotion shared by every horse ---------------- */
   function move(h, dt, brake) {
-    const dy = wrap(h.tgtYaw - h.yaw), tr = Hs.turnRate(h.v), tv = Math.abs(dy) > 1.9 && h.v > 1.5 ? Math.min(h.tv, 1.4) : h.tv;       // a sharp reversal slows first
-    const step = clamp(dy, -tr * dt, tr * dt); h.yaw = wrap(h.yaw + step); const tn = step / dt; h.turn += (tn - h.turn) * Math.min(1, dt * 6);
+    const dy = wrap(h.tgtYaw - h.yaw), wmax = Hs.turnMax(h.v), tv0 = Math.abs(dy) > 1.9 && h.v > 1.5 ? Math.min(h.tv, 1.4) : h.tv;       // a sharp reversal slows first
+    const wd = wmax * clamp(dy / .9, -1, 1), w0 = h.w || 0, acc = Math.abs(wd) > Math.abs(w0) ? 1.9 : 2.8;                               // ease into the turn, ease out of it
+    h.w = w0 + clamp(wd - w0, -acc * dt, acc * dt); let step = h.w * dt; if (Math.abs(step) > Math.abs(dy) && step * dy > 0) { step = dy; h.w = dy / dt * .5 }
+    h.yaw = wrap(h.yaw + step); h.turn = h.w;
+    const tv = tv0 * (1 - .22 * clamp(Math.abs(h.w) / Math.max(.3, wmax), 0, 1) * clamp(h.v / 4, 0, 1));                                   // it gathers itself in a tight turn
     const was = h.v; h.v = Hs.accel(h.v, tv, brake, dt); if (h.v < .05 && tv === 0) h.v = 0;
+    if (h.vd === undefined || (h.v < 1 && Math.abs(wrap(h.yaw - h.vd)) > .5)) h.vd = h.yaw;
+    const kd = h.v < 1 ? 14 : 7.2 - clamp(h.v / 9, 0, 1) * 4.0, slip = clamp(wrap(h.yaw - h.vd) * (1 - Math.min(1, dt * kd)), -.42, .42);   // the path trails the body: a gentle, bounded drift
+    h.vd = wrap(h.yaw - slip); h.slip = slip; if (h.v > 2) h.v = Math.max(0, h.v - Math.abs(slip) * h.v * .35 * dt);
     if (h.v > .01) {
-      const dx = Math.sin(h.yaw) * h.v * dt, dz = Math.cos(h.yaw) * h.v * dt, L = h.v * dt;
+      const dx = Math.sin(h.vd) * h.v * dt, dz = Math.cos(h.vd) * h.v * dt, L = h.v * dt;
       if (blocked(h, dx, dz, L)) { h.v = Math.max(0, h.v - 12 * dt); if (h.v < .6) h.v = 0 } else if (canStep(h, h.x + dx, h.z + dz)) { h.x += dx; h.z += dz; h.dist = (h.dist || 0) + L } else h.v = Math.max(0, h.v - 10 * dt);
     }
     const g = groundAt(h.x, h.z); h.y += (g - h.y) * Math.min(1, dt * 14);
     const gf = groundAt(h.x + Math.sin(h.yaw) * .45, h.z + Math.cos(h.yaw) * .45), gb = groundAt(h.x - Math.sin(h.yaw) * .45, h.z - Math.cos(h.yaw) * .45); h.pitch += (clamp(Math.atan2(gf - gb, .9), -.35, .35) - h.pitch) * Math.min(1, dt * 6);
-    const bank = clamp(-h.turn * h.v * .028, -.2, .2); h.roll += (bank - h.roll) * Math.min(1, dt * 5);
+    const bank = clamp(-h.turn * h.v * .03, -.2, .2) + clamp(-(h.slip || 0) * h.v * .012, -.05, .05); h.roll += (bank - h.roll) * Math.min(1, dt * 5);
     h.bob = 0; return was;
   }
   function animate(h, dt, stopping) {

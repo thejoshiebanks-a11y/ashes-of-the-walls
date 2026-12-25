@@ -67,7 +67,7 @@
     const dip = host.querySelector('.ar-dip'), ttl = host.querySelector('.ar-ttl'), cap = host.querySelector('.ar-cap'), cv = host.querySelector('canvas');
     const run = { dead: false, t0: performance.now() }, safe = f => { try { return f(); } catch (e) { } };
     const black = async (on, ms, fast) => { dip.classList.toggle('fast', !!fast); dip.classList.toggle('off', !on); await sleep(ms == null ? 800 : ms); };
-    const say = c => { if (!c) { cap.classList.remove('on'); return; } cap.innerHTML = '<b lang="ja">' + c[0] + '</b><i>' + c[1] + '</i>'; cap.classList.add('on'); try { if (S.voice) S.voice.speak('narr', c[0], { g: 'm', age: 'adult' }); } catch (e) { } };            // the narrator speaks the Japanese caption
+    const say = c => { if (!c) { cap.classList.remove('on'); return; } cap.innerHTML = '<b lang="ja">' + c[0] + '</b><i>' + c[1] + '</i>'; cap.classList.add('on'); try { if (S.voice) { S.voice.speak('narr', c[0], { g: 'm', age: 'adult' }); setTimeout(() => { if (!S.voice._real && !run.dead && cap.classList.contains('on') && cap.querySelector('b') && cap.querySelector('b').textContent === c[0]) S.voice.speak('narr', c[0], { g: 'm', age: 'adult' }); }, 2600); } } catch (e) { } };            // the narrator speaks the Japanese caption
     host.addEventListener('pointerdown', () => { if (performance.now() - run.t0 > 1500) run.dead = true; try { S.voice && S.voice.stop(); } catch (e) { } });
     // drifting ash and dust (the world's own motes), with a little parallax so the air has depth
     const ctx = cv.getContext && cv.getContext('2d'), parts = []; for (let i = 0; i < 70; i++) parts.push({ x: Math.random(), y: Math.random(), z: .3 + Math.random() * .9, s: Math.random() * 6 });

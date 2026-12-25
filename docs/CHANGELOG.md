@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.9.76
+- Trousers (Peasant, Merchant, Yeoman; all six male bases): skin weights re-derived from the same-side body so inner-thigh cloth no longer follows the other leg, leg-bridging triangles handed to one leg, weights relaxed over the mesh. Peak edge stretch in the run poses fell from ~6.5-7.3 to ~2-4 (p99.5 ~7 -> ~2; the body itself is ~1.3). Tool: tools/teen/fix_trousers.py. Gowns are not changed.
 - Horse turning rewritten: capped angular rate, smooth acceleration into/out of turns, speed scrubs in hard turns, and the horse's path now trails its facing (real drift/slip) instead of snapping; pivot-in-place is slow and heavy.
 - Opening Japanese narration: voice unlock hardened for iPhone (voiced near-silent primer retried on every touch until the device confirms speech), voices reload lazily, narration retries once if it stayed silent.
 - Farm work is now physical: crates, sacks, barrels, buckets and a cart exist in the world at the barn, trough, stall and yard; items are lifted from piles, carried at the chest with the arms held steady (no hand flinging), and set down on the cart/stall/yard.

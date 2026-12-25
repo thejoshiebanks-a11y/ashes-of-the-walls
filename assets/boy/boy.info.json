@@ -5,7 +5,7 @@
  "joints": 24,
  "prims": 161,
  "tex": 77,
- "verts": 336700,
+ "verts": 336773,
  "height": 2.0279806032776833,
  "ymin": -0.04272047430276871,
  "unit": 1.0,
@@ -615,7 +615,7 @@
    2776
   ],
   "Outfit_Peasant_Bottoms": [
-   1488,
+   1510,
    2429
   ],
   "Outfit_Peasant_Boots": [
@@ -631,7 +631,7 @@
    1278
   ],
   "Outfit_Merchant_Bottoms": [
-   1261,
+   1287,
    2222
   ],
   "Outfit_Merchant_Boots": [
@@ -651,7 +651,7 @@
    2976
   ],
   "Outfit_Yeoman_Bottoms": [
-   2111,
+   2136,
    3840
   ],
   "Outfit_Yeoman_Boots": [

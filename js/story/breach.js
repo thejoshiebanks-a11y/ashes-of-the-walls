@@ -17,7 +17,7 @@
   };
   let host = null, snap = null, T = 0, loopOn = false, cv = null, g = null, CW = 0, CH = 0, raf = 0, lastT = 0, fxL = null;
   const chunks = [], civs = [], titans = [], H = { project: (x, y, z) => host.project(x, y, z) };
-  let col = null, hole = 0, grade = { dark: 0, heat: 0, ember: 0 }, ph = 0, hookT = 0, boat = null, quest = null, ending = false;
+  let col = null, hole = 0, grade = { dark: 0, heat: 0, ember: 0, sky: 0 }, ph = 0, hookT = 0, boat = null, quest = null, ending = false;
   const G = () => host.G;
   const world = () => root.__world;
 
@@ -35,6 +35,7 @@
     try { tick(dt); } catch (e) { if (!B._err) { B._err = 1; console.error('[breach] tick', e); } }
     fxL.puffs.update(dt); fxL.bolts.update(T); fxL.shocks.update(T); fxL.flashes.update(T); fxL.rays.update(T); stepChunks(dt);
     g.clearRect(0, 0, CW, CH);
+    if (grade.sky > 0.01) { g.globalCompositeOperation = 'lighter'; const sg = g.createLinearGradient(0, 0, 0, CH * 0.75); sg.addColorStop(0, 'rgba(255,168,48,' + (grade.sky * 0.5).toFixed(3) + ')'); sg.addColorStop(0.55, 'rgba(255,110,30,' + (grade.sky * 0.22).toFixed(3) + ')'); sg.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = sg; g.fillRect(0, 0, CW, CH); g.globalCompositeOperation = 'source-over'; }
     if (grade.dark > 0.01) { g.fillStyle = 'rgba(8,10,22,' + (grade.dark * 0.5).toFixed(3) + ')'; g.fillRect(0, 0, CW, CH); }
     fxL.rays.draw(g, CW, CH); fxL.puffs.draw(g, CW, CH, occ); drawChunks(); fxL.bolts.draw(g, CW, CH); fxL.shocks.draw(g, CW, CH);
     if (grade.heat > 0.01) { g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(CW / 2, CH * 0.42, CH * 0.1, CW / 2, CH * 0.5, CH * 0.95); gr.addColorStop(0, 'rgba(255,120,40,' + (grade.heat * 0.16).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(120,20,0,' + (grade.heat * 0.2).toFixed(3) + ')'); g.fillStyle = gr; g.fillRect(0, 0, CW, CH); g.globalCompositeOperation = 'source-over';
@@ -44,7 +45,12 @@
   /* the overlay has no depth: smoke that is behind the wall (seen from inside the district) is hidden below the wall top */
   const occ = p => { const E = root.__E, c = E && E.camPos; if (!c || c[2] > 1) return 1; return p[2] > 13.5 ? clamp((p[1] - 44) / 7, 0, 1) : 1; };
   /* falling stone, brick and dust: real 3D pieces (gravity, bounce, rest) drawn as tumbling quads */
-  function chunk(p, v, s) { if (chunks.length > 190) chunks.shift(); const tone = 0.55 + rnd() * 0.45; chunks.push({ p: p.slice(), v: v.slice(), r: rnd() * TAU, sp: (rnd() - 0.5) * 9, s, c: [Math.round(112 * tone), Math.round(88 * tone), Math.round(68 * tone)], t: 0, rest: false, life: 9 + rnd() * 5 }); }
+  const CT = [{ c: [128, 118, 104], w: 5 }, { c: [112, 100, 88], w: 4 }, { c: [150, 82, 58], w: 3 }, { c: [62, 44, 30], w: 2 }, { c: [64, 66, 74], w: 1 }];   // wall stone, grey ashlar, red brick (the gate's lower courses), gate planking, iron
+  function chunk(p, v, s, o) {
+    if (chunks.length > 280) chunks.shift(); o = o || {}; let r = rnd() * 15, ty = 0; for (let i = 0; i < CT.length; i++) { r -= CT[i].w; if (r <= 0) { ty = i; break; } }
+    const tone = 0.7 + rnd() * 0.4, base = CT[ty].c, sd = [], nv = 5 + ((rnd() * 3) | 0); for (let i = 0; i < nv; i++) sd.push([0.55 + rnd() * 0.5, 0.45 + rnd() * 0.55]);
+    chunks.push({ p: p.slice(), v: v.slice(), r: rnd() * TAU, sp: (rnd() - 0.5) * 9, s, ty, sd, c: [Math.round(base[0] * tone), Math.round(base[1] * tone), Math.round(base[2] * tone)], t: 0, rest: !!o.rest, life: o.life || (30 + rnd() * 20) });
+  }
   function stepChunks(dt) {
     for (let i = chunks.length - 1; i >= 0; i--) {
       const c = chunks[i]; c.t += dt; if (c.t > c.life) { chunks.splice(i, 1); continue; } if (c.rest) continue;
@@ -54,12 +60,18 @@
   }
   function drawChunks() {
     for (const c of chunks) {
-      const a = scr(c.p[0], c.p[1], c.p[2]), b = scr(c.p[0], c.p[1] + c.s, c.p[2]); if (!a || !b) continue; const pr = clamp(Math.abs(b.y - a.y), 1.3, CH * 0.09); if (a.x < -30 || a.x > CW + 30 || a.y < -30 || a.y > CH + 30) continue;
-      g.save(); g.translate(a.x, a.y); g.rotate(c.r); g.fillStyle = 'rgb(' + c.c[0] + ',' + c.c[1] + ',' + c.c[2] + ')'; g.fillRect(-pr * 0.8, -pr * 0.5, pr * 1.6, pr); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(-pr * 0.8, 0, pr * 1.6, pr * 0.5); g.fillStyle = 'rgba(255,230,190,0.2)'; g.fillRect(-pr * 0.8, -pr * 0.5, pr * 1.6, pr * 0.16); g.restore();
+      const a = scr(c.p[0], c.p[1], c.p[2]), b = scr(c.p[0], c.p[1] + c.s, c.p[2]); if (!a || !b) continue; const pr = clamp(Math.abs(b.y - a.y), 1.4, CH * 0.11); if (a.x < -40 || a.x > CW + 40 || a.y < -40 || a.y > CH + 40) continue;
+      const fade = c.life - c.t < 3 ? clamp((c.life - c.t) / 3, 0, 1) : 1; g.save(); g.globalAlpha = fade; g.translate(a.x, a.y); g.rotate(c.r);
+      const n = c.sd.length; g.beginPath(); for (let i = 0; i < n; i++) { const an = i / n * TAU, rr = c.sd[i]; g.lineTo(Math.cos(an) * pr * rr[0] * 0.9, Math.sin(an) * pr * rr[1] * 0.62); } g.closePath();
+      const lg = g.createLinearGradient(0, -pr * 0.6, 0, pr * 0.6); lg.addColorStop(0, 'rgb(' + Math.min(255, c.c[0] + 34) + ',' + Math.min(255, c.c[1] + 30) + ',' + Math.min(255, c.c[2] + 26) + ')'); lg.addColorStop(1, 'rgb(' + Math.round(c.c[0] * 0.55) + ',' + Math.round(c.c[1] * 0.55) + ',' + Math.round(c.c[2] * 0.55) + ')'); g.fillStyle = lg; g.fill();
+      if (pr > 4) { g.strokeStyle = 'rgba(20,14,10,0.55)'; g.lineWidth = Math.max(1, pr * 0.05); g.stroke(); if (c.ty === 2) { g.strokeStyle = 'rgba(200,190,170,0.55)'; g.beginPath(); g.moveTo(-pr * 0.6, 0); g.lineTo(pr * 0.6, 0); g.moveTo(-pr * 0.1, -pr * 0.3); g.lineTo(-pr * 0.1, 0); g.stroke(); } else if (c.ty === 3) { g.strokeStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.moveTo(-pr * 0.7, -pr * 0.12); g.lineTo(pr * 0.7, -pr * 0.1); g.moveTo(-pr * 0.7, pr * 0.14); g.lineTo(pr * 0.7, pr * 0.16); g.stroke(); } else { g.strokeStyle = 'rgba(255,240,215,0.25)'; g.beginPath(); g.moveTo(-pr * 0.5, -pr * 0.2); g.lineTo(pr * 0.1, -pr * 0.28); g.stroke(); } }
+      g.restore();
     }
   }
   const smoke = (c, n, o) => fxL && fxL.puffs.burst('smoke', c, n, o), dust = (c, n, o) => fxL && fxL.puffs.burst('dust', c, n, o), fire = (c, n, o) => fxL && fxL.puffs.burst('fire', c, n, o), steam = (c, n, o) => fxL && fxL.puffs.burst('steam', c, n, o), embers = (c, n, o) => fxL && fxL.puffs.burst('ember', c, n, o);
   const flash = (peak, dur, col) => fxL && fxL.flashes.add({ peak: peak || 1, dur: dur || 0.6, col: col || [255, 244, 214] });
+  /* the Season-1 strike: one thick, near-vertical column of lightning out of the clouds, landing just behind the wall top */
+  const megaBolt = (x, z, h) => fxL && fxL.bolts.strike({ a: [x + (rnd() - 0.5) * 10, 380, z + 6], b: [x, h, z], t0: T, dur: 1.25, w: 10, forks: 9 });
   const bolt = (x, z, h, w) => fxL && fxL.bolts.strike({ a: [x + (rnd() - 0.5) * 60, 330, z + 60 + (rnd() - 0.5) * 30], b: [x, h || 0, z], t0: T, dur: 0.55, w: w || 3, forks: 5 });
 
   /* ======================================================== the gate: engine hole + debris ======================================================== */
@@ -72,6 +84,7 @@
       dust([K.gateX, 5, -2], 2, { speed: 8, up: 3, r: 2.6, gr: 3, l: 3, a: 0.4, spread: [hw * 2, hh, 3], fz: 1.4 });
       au('stoneCrack', 1); if (i % 3 === 0) au('debris', 1); await sleep(70);
     }
+    for (let i = 0; i < 70; i++) { const a = rnd() * TAU, r = rnd() * 7.5; chunk([K.gateX + Math.cos(a) * r, 0.6 + rnd() * 0.3, 3 + Math.sin(a) * r * 0.55 + rnd() * 3], [0, 0, 0], 0.4 + rnd() * 0.9, { rest: true, life: 400 }); }   // the rubble heap in the opening
     void t0;
   }
 
@@ -98,26 +111,26 @@
 
   /* ======================================================== the Titans ======================================================== */
   /* the Titan cast: the seven AoTWA models (every one correctly rigged on the same Bip001 skeleton as the arena Titan, driven by the same T: clips),
-     two to a model, each pair differing in height, build, skin tone and gait. Heights are real metres against the 1.7 m civilians: 5 to 15 m class as in the anime. */
+     two to a model, each pair differing in height, build, skin tone and gait. Heights are in world units against the 0.74 civilians: 2.8 to 8.4, i.e. the anime's 3 to 15 m class (about 4 to 11 times a person). */
   const CAST = [
-    { k: 'titan_smile', h: 9.0, g: 'run', w: 1.0, c: [1, 1, 1] }, { k: 'titan_skinny', h: 12.0, g: 'norm', w: 1.0, c: [1.04, 0.98, 0.94] },
-    { k: 'titan_fat', h: 8.0, g: 'norm', w: 1.08, c: [1.0, 0.96, 0.92] }, { k: 'titan_muscular', h: 13.0, g: 'norm', w: 1.0, c: [0.94, 0.9, 0.9] },
-    { k: 'titan_bighead', h: 5.5, g: 'run', w: 1.0, c: [1.06, 1.02, 0.96] }, { k: 'titan_bighead', h: 10.0, g: 'walk', w: 0.96, c: [0.98, 1, 1.02] },
-    { k: 'titan_beard', h: 15.0, g: 'norm', w: 0.96, c: [0.92, 0.9, 0.88] }, { k: 'titan_skinny', h: 7.0, g: 'run', w: 0.94, c: [0.9, 0.95, 1.0] },
-    { k: 'titan_smile', h: 11.0, g: 'norm', w: 1.06, c: [0.96, 0.92, 0.9] }, { k: 'titan_fat', h: 6.0, g: 'walk', w: 1.14, c: [1.08, 1.04, 0.98] },
-    { k: 'titan_muscular', h: 9.5, g: 'run', w: 0.96, c: [1.02, 0.96, 0.9] }, { k: 'titan_bighead', h: 8.0, g: 'norm', w: 1.1, c: [0.9, 0.92, 0.96] },
-    { k: 'titan_smile', h: 12.5, g: 'norm', w: 0.92, c: [1.04, 0.98, 0.94] }, { k: 'titan_beard', h: 6.5, g: 'walk', w: 1.1, c: [1.0, 1.0, 0.94] }];
+    { k: 'titan_smile', h: 4.6, g: 'run', w: 1.0, c: [1, 1, 1] }, { k: 'titan_skinny', h: 6.6, g: 'norm', w: 1.0, c: [1.04, 0.98, 0.94] },
+    { k: 'titan_fat', h: 4.0, g: 'norm', w: 1.08, c: [1.0, 0.96, 0.92] }, { k: 'titan_muscular', h: 7.4, g: 'norm', w: 1.0, c: [0.94, 0.9, 0.9] },
+    { k: 'titan_bighead', h: 2.8, g: 'run', w: 1.0, c: [1.06, 1.02, 0.96] }, { k: 'titan_bighead', h: 5.4, g: 'walk', w: 0.96, c: [0.98, 1, 1.02] },
+    { k: 'titan_beard', h: 8.4, g: 'norm', w: 0.96, c: [0.92, 0.9, 0.88] }, { k: 'titan_skinny', h: 3.6, g: 'run', w: 0.94, c: [0.9, 0.95, 1.0] },
+    { k: 'titan_smile', h: 6.0, g: 'norm', w: 1.06, c: [0.96, 0.92, 0.9] }, { k: 'titan_fat', h: 3.2, g: 'walk', w: 1.14, c: [1.08, 1.04, 0.98] },
+    { k: 'titan_muscular', h: 5.0, g: 'run', w: 0.96, c: [1.02, 0.96, 0.9] }, { k: 'titan_bighead', h: 4.0, g: 'norm', w: 1.1, c: [0.9, 0.92, 0.96] },
+    { k: 'titan_smile', h: 6.8, g: 'norm', w: 0.92, c: [1.04, 0.98, 0.94] }, { k: 'titan_beard', h: 3.4, g: 'walk', w: 1.1, c: [1.0, 1.0, 0.94] }];
   const TKEYS = Array.from(new Set(CAST.map(c => c.k)));
   function mkTitan(i, x, z, o) {
     o = o || {}; const c = o.cast || CAST[i % CAST.length], key = c.k, h = o.h || c.h, A = S.actors;
     if (!root.__actors.has(key)) return null; const sc = A.scaleFor(A.bodyH(key), h);
-    const a = root.__actors.add({ key, kind: 'titan', x, z, yaw: Math.PI, scale: sc, idle: 'T:Zombie Idle', vg: G().gh(x, z) }); if (!a) return null; a.noCollide = true; a.fade = 0.2;
+    const a = root.__actors.add({ key, kind: 'titan', x, z, yaw: Math.PI, scale: sc, idle: 'T:Zombie Idle', vg: G().gh(x, z) }); if (!a) return null; a.noCollide = true; a.fade = 0.2; a.armsDown = true;
     a.wide = c.w; const tint = c.c; a.tintFn = () => [tint[0], tint[1], tint[2], 2];
     const gait = o.boss ? 'run' : c.g;
-    const t = { a, key, h, s: sc, gait, x, z, yaw: Math.PI, spd: 0, v: (gait === 'run' ? 8.4 + rnd() * 1.4 : gait === 'walk' ? 3.6 + rnd() * 0.6 : 5.4 + rnd() * 1.2), mode: 'enter', gate: o.gate != null ? o.gate : (rnd() - 0.5) * 7, target: null, eat: 0, step: rnd(), path: null, pi: 0, rp: 0, wp: null, born: T, clip: '', rate: 1, boss: !!o.boss, idle: 0 };
-    t.id = titans.length; t.rc = 0; t.spread = 0; titans.push(t); return t;
+    const t = { a, key, h, s: sc, gait, x, z, yaw: Math.PI, spd: 0, v: (gait === 'run' ? 7.2 + rnd() * 1.0 : gait === 'walk' ? 2.8 + rnd() * 0.5 : 4.4 + rnd() * 0.8), mode: 'enter', gate: o.gate != null ? o.gate : (rnd() - 0.5) * 7, target: null, eat: 0, step: rnd(), path: null, pi: 0, rp: 0, wp: null, born: T, clip: '', rate: 1, boss: !!o.boss, idle: 0 };
+    t.id = titans.length; t.rc = 0; t.spread = 0; t.hunter = (t.id % 2 === 0); t.atkCd = 0; t.smashT = 0; titans.push(t); return t;
   }
-  const runRate = (t, v) => clamp(v / (2.8 * t.h), 0.28, 1.0), walkRate = (t, v) => clamp(v / (0.8 * t.h), 0.3, 1.0);
+  const runRate = (t, v) => clamp(v / (2.0 * t.h), 0.4, 1.1), walkRate = (t, v) => clamp(v / (0.55 * t.h), 0.45, 1.1);
   function tClip(t, name, rate, scrub) {
     const a = t.a; if (scrub != null) { a.forceClip = null; a.idle = 'T:' + name; a.clipT = scrub; t.clip = ''; return; }
     a.clipT = null; if (t.clip !== name || Math.abs(t.rate - rate) > 0.04) { a.forceClip = ['T:' + name, rate]; t.clip = name; t.rate = rate; a.fade = 0.25; }
@@ -136,7 +149,18 @@
     t.step -= dt * moving * 1.6 / Math.max(0.5, t.h * 0.12); if (t.step > 0) return; t.step = 1; const me = G().pos(), d = Math.hypot(t.x - me.x, t.z - me.z); if (d > 90) return;
     au('thud', clamp(t.h / 10 * (1 - d / 95), 0.05, 1)); if (d < 28) { dust([t.x, G().gh(t.x, t.z) + 0.2, t.z], 2, { speed: 3, up: 1.4, r: 1.6 + t.h * 0.12, gr: 2, l: 2, a: 0.35, spread: [1, 0.3, 1] }); if (d < 14 && t.h > 6) ui('shake', 120); }
   }
+  /* a Titan that runs into a house takes a piece of it with him: a ragged hole through the wall (the engine cuts the mesh), bricks, timber, dust */
+  const bitesAt = [];
+  function smash(t) {
+    const N = Nav(); if (!N || !N.free) return; const fx_ = t.x + Math.sin(t.yaw) * (0.42 * t.h + 1.2), fz_ = t.z + Math.cos(t.yaw) * (0.42 * t.h + 1.2); if (N.free(fx_, fz_) || fz_ > -6) return;
+    t.smashT = T + 5; const E = root.__E; if (!E) return; const hh = Math.min(4.8, 1.2 + 0.7 * t.h); const rr = 1.5 + 0.18 * t.h;
+    if (bitesAt.some(b => Math.hypot(b[0] - fx_, b[1] - fz_) < 6)) return; E.holes = E.holes || []; if (E.holes.length >= 4) E.holes.shift(); bitesAt.push([fx_, fz_]); if (bitesAt.length > 4) bitesAt.shift();
+    E.holes.push([fx_ - rr, G().gh(fx_, fz_) + 0.9, fz_ - rr, fx_ + rr, G().gh(fx_, fz_) + 0.9 + hh, fz_ + rr]);
+    for (let i = 0; i < 16; i++) chunk([fx_ + (rnd() - 0.5) * rr, G().gh(fx_, fz_) + 1 + rnd() * hh, fz_ + (rnd() - 0.5) * rr], [(rnd() - 0.5) * 10 + Math.sin(t.yaw) * 5, 3 + rnd() * 8, (rnd() - 0.5) * 10 + Math.cos(t.yaw) * 5], 0.2 + rnd() * 0.45);
+    dust([fx_, G().gh(fx_, fz_) + 2, fz_], 8, { speed: 8, up: 4, r: 2.2, gr: 3, l: 3.5, a: 0.5, spread: [rr * 2, hh, rr * 2], fz: 1.4 }); au('stoneCrack', 1); au('debris', 1); const me = G().pos(); if (Math.hypot(me.x - fx_, me.z - fz_) < 30) ui('shake', 450);
+  }
   function tStep(t, dt) {
+    const pvx = t.x, pvz = t.z;
     const a = t.a, G_ = G(), me = G_.pos(); let moving = 0;
     if (t.mode === 'enter') {                                              // through the broken gate, straight and fast
       const tx = lerp(K.gateX, t.gate, 0.9), tz = -9 - rnd() * 0; const dx = (t.gx != null ? t.gx : tx) - t.x, dz = tz - t.z; const d = Math.hypot(dx, dz);
@@ -144,12 +168,14 @@
     } else if (t.mode === 'hunt' || t.mode === 'roam') {
       t.rp -= dt; if (t.rp <= 0) {                                         // re-plan: the nearest doomed civilian, else the nearest anyone, else a street far from the quay
         t.rp = 2.2 + rnd() * 1.6; t.spread -= t.rp; let tg = t.spread > 0 ? null : (nearestCiv(t.x, t.z, 70, true) || nearestCiv(t.x, t.z, 12, false));
+        if (!tg && t.spread <= 0 && t.hunter && !ride && Math.hypot(t.x - me.x, t.z - me.z) < 34) tg = { n: { x: me.x, z: me.z }, pl: true, mode: 'live' };
         if (tg) { t.target = tg; t.wp = null; t.path = pathTo(t.x, t.z, tg.n.x, tg.n.z); t.pi = 0; t.mode = 'hunt'; }
         else { t.target = null; if (!t.wp || Math.hypot(t.wp[0] - t.x, t.wp[1] - t.z) < 8) { const pick = ROAM[(t.id * 5 + (t.rc++) * 3 + 1) % ROAM.length], q = Nav() && Nav().nearest ? Nav().nearest(pick[0], pick[1], 20) : pick; t.wp = q ? [q.x != null ? q.x : q[0], q.z != null ? q.z : q[1]] : pick; t.path = pathTo(t.x, t.z, t.wp[0], t.wp[1]); t.pi = 0; if (!t.path) { t.rp = 6; } } t.mode = 'roam'; }
       }
+      if (t.target && t.target.pl) { if (ride || Math.hypot(t.x - me.x, t.z - me.z) > 48) { t.target = null; t.rp = 0; } else { t.target.n.x = me.x; t.target.n.z = me.z; } }
       if (t.target && (t.target.mode === 'eaten' || t.target.mode === 'aboard')) { t.target = null; t.rp = 0; }
       const spd = t.mode === 'hunt' ? t.v : t.v * 0.55, h0 = t.x, h1 = t.z;
-      if (t.target) { const dd = Math.hypot(t.target.n.x - t.x, t.target.n.z - t.z); if (dd < 0.34 * t.h + 0.6) { t.mode = 'eat'; t.eat = 0; t.target.mode = 'caught'; t.target.taken = t; } else if (t.path && t.pi < t.path.length) { const p = t.path[t.pi]; turnTo(t, Math.atan2(p[0] - t.x, p[1] - t.z), 2.6, dt); const dd2 = Math.hypot(p[0] - t.x, p[1] - t.z); if (dd2 < 1.2 + t.h * 0.1) t.pi++; else { t.x += Math.sin(t.yaw) * spd * dt; t.z += Math.cos(t.yaw) * spd * dt; } } else { turnTo(t, Math.atan2(t.target.n.x - t.x, t.target.n.z - t.z), 2.6, dt); t.x += Math.sin(t.yaw) * spd * dt; t.z += Math.cos(t.yaw) * spd * dt; } }
+      if (t.target) { const dd = Math.hypot(t.target.n.x - t.x, t.target.n.z - t.z); if (dd < 0.34 * t.h + 0.6) { if (t.target.pl) { if (T > t.atkCd) { t.mode = 'swat'; t.sw = 0; t.hit = false; } } else { t.mode = 'eat'; t.eat = 0; t.target.mode = 'caught'; t.target.taken = t; } } else if (t.path && t.pi < t.path.length) { const p = t.path[t.pi]; turnTo(t, Math.atan2(p[0] - t.x, p[1] - t.z), 2.6, dt); const dd2 = Math.hypot(p[0] - t.x, p[1] - t.z); if (dd2 < 1.2 + t.h * 0.1) t.pi++; else { t.x += Math.sin(t.yaw) * spd * dt; t.z += Math.cos(t.yaw) * spd * dt; } } else { turnTo(t, Math.atan2(t.target.n.x - t.x, t.target.n.z - t.z), 2.6, dt); t.x += Math.sin(t.yaw) * spd * dt; t.z += Math.cos(t.yaw) * spd * dt; } }
       else if (!t.path && t.wp) { turnTo(t, Math.atan2(t.wp[0] - t.x, t.wp[1] - t.z), 1.8, dt); t.x += Math.sin(t.yaw) * spd * dt; t.z += Math.cos(t.yaw) * spd * dt; }
       else if (t.path && t.pi < t.path.length) { const p = t.path[t.pi]; turnTo(t, Math.atan2(p[0] - t.x, p[1] - t.z), 1.8, dt); if (Math.hypot(p[0] - t.x, p[1] - t.z) < 1.2 + t.h * 0.1) t.pi++; else { t.x += Math.sin(t.yaw) * spd * dt; t.z += Math.cos(t.yaw) * spd * dt; } }
       moving = Math.hypot(t.x - h0, t.z - h1) / Math.max(dt, 1e-4); if (t.mode !== 'eat') tClip(t, moving > 4.6 ? 'Running' : 'Zombie Walk', moving > 4.6 ? runRate(t, moving) : walkRate(t, moving));
@@ -157,16 +183,29 @@
       t.eat += dt; const tg = t.target; if (tg) turnTo(t, Math.atan2(tg.n.x - t.x, tg.n.z - t.z), 5, dt); tClip(t, 'Picking Up', 1, Math.min(t.eat * 2.6, 9.4));
       if (tg && t.eat > 1.9 && tg.mode === 'caught') { tg.mode = 'eaten'; if (tg.a) tg.a.hidden = true; au('screech', 0.5); }
       if (t.eat > 3.5) { t.mode = 'hunt'; t.rp = 0; t.target = null; }
+    } else if (t.mode === 'swat') {                                         // a Titan swats at the player: real damage, a real chance to run
+      t.sw += dt; turnTo(t, Math.atan2(me.x - t.x, me.z - t.z), 4, dt); tClip(t, 'Zombie Attack', 1, Math.min(t.sw, 2.6));
+      if (!t.hit && t.sw > 0.95) { t.hit = true; const d = Math.hypot(me.x - t.x, me.z - t.z); if (d < 0.5 * t.h + 1.3 && !ride && performance.now() - (root.__lastRespawn || 0) > 6000) { try { root.__hurt && root.__hurt(48, 'titan'); } catch (e) { } au('thud', 1); au('hurt', 1); ui('shake', 500); } }
+      if (t.sw > 2.3) { t.mode = 'hunt'; t.rp = 0; t.atkCd = T + 1.6; }
+    } else if (t.mode === 'fall') {                                          // over the edge of the canal: down it goes
+      t.fall += dt; tClip(t, 'Zombie Dying', 1, Math.min(t.fall * 1.1, 2.6)); a.vg = G_.gh(t.x, t.z) - Math.min(t.fall, 3.4) * (0.28 * t.h); if (t.fall > 3.6) { a.hidden = true; t.dead = true; }
     } else if (t.mode === 'stare') {                                        // the last Titan: it has seen the boat
       turnTo(t, Math.atan2(boat.x - t.x, boat.z - t.z), 2.5, dt); tClip(t, 'Zombie Idle', 1);
     } else if (t.mode === 'boat') {
       const gx = t.gx, gz = t.gz; const dx = gx - t.x, dz = gz - t.z, d = Math.hypot(dx, dz); turnTo(t, Math.atan2(dx, dz), 2.6, dt);
-      const want = t.hold ? 0 : t.v; if (d > 4 && want > 0) { t.x += Math.sin(t.yaw) * want * dt; t.z += Math.cos(t.yaw) * want * dt; moving = 1; tClip(t, 'Running', clamp(want / (1.15 * t.h), 0.6, 1.3)); } else tClip(t, 'Zombie Idle', 1);
+      const want = t.hold ? 0 : t.v; if (d > 4 && want > 0) { t.x += Math.sin(t.yaw) * want * dt; t.z += Math.cos(t.yaw) * want * dt; moving = 1; tClip(t, 'Running', runRate(t, want)); } else tClip(t, 'Zombie Idle', 1);
     }
     // keep apart (a Titan never walks through another) and out of the player
     for (const o of titans) { if (o === t) continue; const dx = t.x - o.x, dz = t.z - o.z, d = Math.hypot(dx, dz), m = 0.17 * (t.h + o.h); if (d < m && d > 0.01) { const k = (m - d) * 0.5 * Math.min(1, dt * 6); t.x += dx / d * k; t.z += dz / d * k; } }
     { const dx = t.x - me.x, dz = t.z - me.z, d = Math.hypot(dx, dz), m = 0.2 * t.h + 0.6; if (d < m && d > 0.01 && t.mode !== 'enter') { const k = (m - d) * Math.min(1, dt * 5); t.x += dx / d * k; t.z += dz / d * k; } }
-    a.x = t.x; a.z = t.z; a.yaw = t.yaw; a.vg = G_.gh(t.x, t.z); stomp(t, dt, moving ? 1 : 0);
+    if (t.mode !== 'fall' && t.mode !== 'enter' && !t.boss && t.gait !== 'run' && root.__titanCanal) {          // careful Titans keep off the bank edge (only the wild runners and the boat chaser go over)
+      const ax = t.x + Math.sin(t.yaw) * (0.5 * t.h + 1.2), az = t.z + Math.cos(t.yaw) * (0.5 * t.h + 1.2);
+      if (root.__titanCanal(ax, az) || root.__titanCanal(t.x, t.z)) { t.x = pvx; t.z = pvz; t.yaw += (t.id % 2 ? 1 : -1) * 1.3; t.wp = null; t.path = null; t.rp = 0; if (t.target && !t.target.pl && t.target.mode === 'live') { /* keep hunting along the bank */ } }
+    }
+    if (t.mode !== 'fall' && t.mode !== 'enter' && root.__titanCanal && root.__titanCanal(t.x, t.z)) { t.mode = 'fall'; t.fall = 0; au('splash', 1); au('roar', 0.3); ui('shake', 500); try { fxL.puffs.burst('steam', [t.x, 0.4, t.z], 6, { speed: 6, up: 5, r: 2 + t.h * 0.2, gr: 2, l: 2.2, a: 0.5, spread: [2, 1, 2] }); } catch (e) { } }
+    if (t.mode !== 'fall') { a.x = t.x; a.z = t.z; a.yaw = t.yaw; a.vg = G_.gh(t.x, t.z); } else { a.x = t.x; a.z = t.z; }
+    if (moving && t.mode !== 'fall' && t.mode !== 'enter' && T > t.smashT) smash(t);
+    stomp(t, dt, moving ? 1 : 0);
   }
 
   /* ======================================================== the civilians ======================================================== */
@@ -232,8 +271,16 @@
 
   /* ======================================================== the player on the boat ======================================================== */
   let ride = null;
-  function rideStep() {
-    if (!ride || !boat) return; const p = boat.place(ride.x, ride.y, ride.z); root.ODM.tst.setH([p.x, p.y + root.__actors.HH, p.z]);
+  const DECK = { x0: -1.9, x1: 1.9, z0: -8.8, z1: 9.6 };
+  let rideLast = null;
+  function rideStep() {                                                  // the player walks the deck: the stick moves him in the boat's own frame, clamped to the planks; the boat carries him
+    if (!ride || !boat || !boat.xf) return; const cur = G().pos(), p0 = boat.place(0, ride.y, 0), px = boat.place(1, ride.y, 0), pz = boat.place(0, ride.y, 1);
+    if (rideLast && !ride.lock) {
+      const dx = cur.x - rideLast.x, dz = cur.z - rideLast.z, ax = px.x - p0.x, az = px.z - p0.z, bx = pz.x - p0.x, bz = pz.z - p0.z, det = ax * bz - az * bx;
+      if (Math.abs(det) > 1e-6 && Math.hypot(dx, dz) < 1.2) { ride.x = clamp(ride.x + (dx * bz - dz * bx) / det, DECK.x0, DECK.x1); ride.z = clamp(ride.z + (ax * dz - az * dx) / det, DECK.z0, DECK.z1); }
+    }
+    const p = boat.place(ride.x, ride.y, ride.z); root.ODM.tst.setH([p.x, p.y + root.__actors.HH, p.z]); rideLast = { x: p.x, z: p.z };
+    if (!root.__noRideCam) { const c = { x: p.x + 7, y: p.y + 4.6, z: p.z + 7 }; cam([c.x, c.y, c.z], [p.x, p.y + 0.3, p.z], 1.0);   /* verified in render: from this offset the deck, the crew and the canal are all in frame */ try { root.__st.wyaw = Math.atan2(p.x - c.x, p.z - c.z); } catch (e) { } }   // a camera of our own over the stern: the canal walls never get between the lens and the deck
   }
 
   /* ======================================================== per frame ======================================================== */
@@ -265,34 +312,43 @@
     for (let i = 0; i < 12; i++) { await sleep(250); }
     adopt(); void me0;
     try { S.quests.start('breach_escape'); S.state.trackId = 'breach_escape'; } catch (e) { }
-    quest = true; boat = boatSetup();
+    quest = true; root.__respawnAt = [K.plaza[0] + 6, K.plaza[1] - 8]; boat = boatSetup();
+    try {                                                                                  // Hannes' horse: running on foot gets you caught, so the stable's rental horse is lent to you for the escape
+      const Hs = S.horse; if (Hs && Hs.horses && Hs.horses.length && Hs.rentable && Hs.rentable()) {
+        const sv = Hs.sv(), h = Hs.horses.find(x => x.id === Hs.RENT_ID), now = (S.state && S.state.playSec) || 0; sv.rent = { id: Hs.RENT_ID, until: now + 1500, warn: 1 }; Hs.applyOwned();
+        if (h) { h.x = K.plaza[0] + 4; h.z = K.plaza[1] - 3; h.y = G().gh(h.x, h.z); h.v = 0; h.yaw = Math.PI * 0.5; h.mode = 'idle'; h.modeT = 3; if (h.a) h.a.hidden = false; }
+        setTimeout(() => say('Hannes lends you his horse: climb on, it is faster than any Titan on foot.', 4200), 2000);
+      }
+    } catch (e) { }
   }
+  /* director camera: a far, high view from inside the district so the whole wall, the sky and the Colossal are in frame; the player keeps control (the joystick still walks, the camera simply does not follow while the scene plays) */
+  const VANT = () => { const me = G().pos(); return { p: [clamp(me.x * 0.5, -24, 24) - 6, 11, Math.min(me.z - 36, -70)], t: [0, 50, 22] }; };
   async function phase1() {                                              // the strike, the burst: the player keeps control
-    ph = 1; grade.dark = 0; au('rumble', 1); au('wind', 0.2); say('The sky is wrong…', 2600); const me = G().pos();
-    for (let i = 0; i < 20; i++) { grade.dark = i / 20; await sleep(60); }
-    au('thunder', 0.7); bolt(-16, 16, 30, 2); await sleep(1100); au('lightning'); bolt(18, 20, 40, 3); fxL.flashes.add({ peak: 0.5, dur: 0.5 }); ui('shake', 600);
+    ph = 1; grade.dark = 0; au('rumble', 1); au('wind', 0.2); say('The sky is wrong…', 2600); const me = G().pos(); fsm('play'); const V = VANT(); cam(V.p, V.t, 1.2);
+    for (let i = 0; i < 24; i++) { grade.dark = i / 24 * 0.8; grade.sky = i / 24 * 0.5; cam(V.p, [0, 50 + i * 0.1, 22], 1.2); await sleep(60); }
+    au('thunder', 0.7); bolt(-16, 16, 52, 2); await sleep(1100); au('lightning'); bolt(18, 20, 52, 3); fxL.flashes.add({ peak: 0.5, dur: 0.5 }); ui('shake', 600);
     for (const c of civs) c.alarm = T + 99; await sleep(1200);
-    // the transformation: three strikes at one point, light, and the shock
-    au('plasmaCharge', 1); au('riser', 1); fxL.rays.set([K.gateX, 30, 22], T, 2.2, 1.4); await sleep(900);
-    for (let i = 0; i < 3; i++) { bolt(K.gateX + (rnd() - 0.5) * 8, 24 + rnd() * 6, 22, 4.5); flash(0.55 + i * 0.2, 0.45); au('lightning'); await sleep(260); }
-    flash(1, 1.4); au('boom', 1.5); au('thunder', 1); ui('shake', 1600); ui('flash', 900);
-    fxL.shocks.add({ c: [K.gateX, 2, 24], v: 150, life: 2.2 }); fxL.shocks.add({ c: [K.gateX, 2, 24], v: 90, life: 2.8 });
-    fire([K.gateX, 50, 26], 14, { speed: 18, up: 16, r: 7, gr: 6, l: 3, a: 0.75, spread: [30, 14, 8] }); steam([K.gateX, 52, 26], 14, { speed: 16, up: 10, r: 9, gr: 6, l: 6, a: 0.45, spread: [44, 10, 8] });
-    smoke([K.gateX, 50, 24], 10, { speed: 8, up: 10, r: 9, gr: 5, l: 12, a: 0.4, spread: [50, 8, 10] }); embers([K.gateX, 40, 25], 30, { speed: 30, up: 36, r: 0.5, gr: 0, l: 5, a: 1, spread: [10, 20, 10] });
-    grade.heat = 1; const alarmAt = T; for (const c of civs) { const d = Math.hypot(c.n.x - K.gateX, c.n.z - 10); c.alarm = alarmAt + clamp(d / 90, 0, 1.1) * 1.4 + rnd() * 0.6; }
+    // the transformation: the sky turns yellow, one huge bolt lands behind the gate, the world whites out, then the burst
+    au('plasmaCharge', 1); au('riser', 1); fxL.rays.set([K.gateX, 50, 24], T, 2.6, 1.4); for (let i = 0; i < 20; i++) { grade.sky = 0.5 + i / 20 * 0.5; await sleep(45); }
+    megaBolt(K.gateX, 24, 47); flash(0.8, 0.5); au('lightning'); await sleep(240); megaBolt(K.gateX + 2, 25, 47); flash(1, 0.7); au('lightning'); await sleep(200); bolt(K.gateX - 6, 24, 47, 6); bolt(K.gateX + 7, 26, 47, 5); await sleep(260);
+    flash(1, 1.6); au('boom', 1.5); au('thunder', 1); ui('shake', 1800); ui('flash', 1100); grade.heat = 1;
+    fxL.shocks.add({ c: [K.gateX, 2, 24], v: 160, life: 2.4 }); fxL.shocks.add({ c: [K.gateX, 2, 24], v: 95, life: 3 });
+    fire([K.gateX, 50, 26], 20, { speed: 20, up: 18, r: 8, gr: 6, l: 3.2, a: 0.85, spread: [34, 14, 8] }); fire([K.gateX, 56, 26], 14, { speed: 14, up: 24, r: 10, gr: 4, l: 3, a: 0.8, spread: [18, 10, 6] }); steam([K.gateX, 52, 26], 16, { speed: 16, up: 10, r: 10, gr: 6, l: 6, a: 0.5, spread: [50, 10, 8] });
+    smoke([K.gateX, 50, 24], 12, { speed: 8, up: 10, r: 10, gr: 5, l: 12, a: 0.42, spread: [56, 8, 10] }); embers([K.gateX, 44, 25], 40, { speed: 34, up: 40, r: 0.5, gr: 0, l: 5, a: 1, spread: [12, 22, 10] });
+    const alarmAt = T; for (const c of civs) { const d = Math.hypot(c.n.x - K.gateX, c.n.z - 10); c.alarm = alarmAt + clamp(d / 90, 0, 1.1) * 1.4 + rnd() * 0.6; }
     try { S.crowd.alert(me.x, me.z, 'alarm', 900); } catch (e) { }
     au('crowd', 5); await sleep(2200);
   }
   async function phase2() {                                              // the slow-motion reveal
-    ph = 2; fsm('cutscene'); lockOn(true); await spawnColossal(); const t0 = T;
-    cam([-14, 3.2, -44], [0, 55, 22], 1.12); fxL.rays.set([K.gateX, 50, 24], T, 4, 1.0);
+    ph = 2; fsm('play'); await spawnColossal(); const t0 = T; let V = VANT();
+    cam(V.p, [0, 50, 22], 1.2); fxL.rays.set([K.gateX, 50, 24], T, 4, 1.0);
     // the rise (C2:in), at about a quarter of speed
-    const dur = 6.4; while (T - t0 < dur) { const u = (T - t0) / dur; col.vg = G().gh(K.gateX, K.colZ) - 50 * Math.pow(1 - clamp(u * 1.08, 0, 1), 2.2); colClip('idle', 0.4 + u * 0.5); cam([lerp(-14, -7, u), lerp(3.2, 5, u), lerp(-44, -40, u)], [0, lerp(55, 57, u), 22], lerp(1.12, 1.0, u)); if (rnd() < 0.1) steam([K.gateX + (rnd() > 0.5 ? 1 : -1) * (24 + rnd() * 14), 48 + rnd() * 10, 24], 1, { speed: 3, up: 4, r: 7, gr: 4, l: 5, a: 0.35, spread: [6, 4, 4] }); grade.heat = 0.85; await sleep(16); }
-    au('titanRoar', 1); ui('shake', 2400); const t1 = T, rd = 4.4; while (T - t1 < rd) { const u = (T - t1) / rd; colClip('jt_roar', u * 86 / 30); cam([-7 + u * 2, 5.2, -40], [0, 57 + u * 1.5, 22], 1.0 - u * 0.06); if (rnd() < 0.25) fire([K.gateX + (rnd() > 0.5 ? 1 : -1) * (20 + rnd() * 12), 48 + rnd() * 12, 24], 1, { speed: 6, up: 8, r: 7, gr: 5, l: 2.4, a: 0.5, spread: [14, 8, 8] }); await sleep(16); }
-    camOff(); lockOn(false); fsm('play'); say('RUN. The Colossal Titan is at the gate.', 3500);
+    const dur = 6.4; while (T - t0 < dur) { const u = (T - t0) / dur; col.vg = G().gh(K.gateX, K.colZ) - 50 * Math.pow(1 - clamp(u * 1.08, 0, 1), 2.2); colClip('idle', 0.4 + u * 0.5); cam([V.p[0] + u * 6, V.p[1] - u * 2, V.p[2] + u * 8], [0, lerp(50, 56, u), 22], lerp(1.2, 1.08, u)); if (rnd() < 0.1) steam([K.gateX + (rnd() > 0.5 ? 1 : -1) * (24 + rnd() * 14), 48 + rnd() * 10, 24], 1, { speed: 3, up: 4, r: 7, gr: 4, l: 5, a: 0.35, spread: [6, 4, 4] }); grade.heat = 0.85; await sleep(16); }
+    au('titanRoar', 1); ui('shake', 2400); const t1 = T, rd = 4.4; while (T - t1 < rd) { const u = (T - t1) / rd; colClip('jt_roar', u * 86 / 30); cam([V.p[0] + 6 + u * 2, V.p[1] - 2, V.p[2] + 8], [0, 56 + u * 3, 22], 1.08 - u * 0.06); if (rnd() < 0.25) fire([K.gateX + (rnd() > 0.5 ? 1 : -1) * (20 + rnd() * 12), 48 + rnd() * 12, 24], 1, { speed: 6, up: 8, r: 7, gr: 5, l: 2.4, a: 0.5, spread: [14, 8, 8] }); await sleep(16); }
+    grade.sky = 0.35; camOff(); fsm('play'); say('RUN. The Colossal Titan is at the gate.', 3500);
   }
   async function phase3() {                                              // the kick
-    ph = 3; await sleep(2600); fsm('cutscene'); lockOn(true); const t0 = T;
+    ph = 3; await sleep(2600); fsm('play'); const t0 = T;
     cam([-30, 7, -24], [0, 9, 6], 1.1); const dur = 3.6, hit = 0.52; let hitDone = false, started = false;
     while (T - t0 < dur) {
       const u = (T - t0) / dur; colClip('atk02', u * 30 / 30); cam([lerp(-30, -22, u), lerp(7, 4, u), lerp(-24, -18, u)], [0, lerp(9, 8, u), 6], lerp(1.1, 0.95, u));
@@ -325,21 +381,21 @@
   async function phase7() {
     ph = 7; const me0 = G().pos(), lx = boat.spots[0]; void lx;
     // a Titan has seen the boat
-    const big = mkTitan(0, K.bank[0] - 90, K.bank[1] + 30, { h: 10.4, boss: true }); if (big) { big.mode = 'boat'; big.gx = K.bank[0] - 22; big.gz = K.bank[1] + 4; big.v = 5.6; big.hold = false; au('titanRoar', 1); say('A Titan has seen the boat!', 3000); }
+    const big = mkTitan(0, K.bank[0] - 90, K.bank[1] + 30, { h: 6.2, boss: true }); if (big) { big.mode = 'boat'; big.gx = K.bank[0] - 22; big.gz = K.bank[1] + 4; big.v = 5.6; big.hold = false; au('titanRoar', 1); say('A Titan has seen the boat!', 3000); }
     // the player steps aboard
+    try { const m = S.horse && S.horse.mounted && S.horse.mounted(); if (m) { S.horse.dismount(true); await sleep(1400); } } catch (e) { }
     fsm('cutscene'); const from = G().pos(), sideSign = 1, sp = { x: 0.0, y: K.deck, z: -1.0 }; void sideSign; const t0 = T;
     const target = () => boat.place(sp.x, sp.y, sp.z); for (; ;) { const u = clamp((T - t0) / 1.2, 0, 1), p = target(); root.ODM.tst.setH([lerp(from.x, p.x, u), lerp(from.y, p.y + root.__actors.HH, u) + Math.sin(u * Math.PI) * 0.9, lerp(from.z, p.z, u)]); if (u >= 1) break; await sleep(16); }
-    ride = { x: sp.x, y: sp.y, z: sp.z }; fsm('play'); try { S.quests.objDone('breach_escape', 'board'); } catch (e) { }
+    ride = { x: sp.x, y: sp.y, z: sp.z }; rideLast = null; fsm('play'); try { S.quests.objDone('breach_escape', 'board'); } catch (e) { }
     say('Hold on. The captain is waiting for the others.', 3000);
     const w0 = T; while (T - w0 < 22 && civs.filter(c => c.fate === 'live' && c.mode !== 'aboard' && c.mode !== 'eaten').length > 0 && boat.crowd < 6) await sleep(250);
     // the Titan gets close; the captain casts off
     if (big) { big.gx = K.bank[0] - 12; big.gz = K.bank[1] + 2; } await sleep(1200);
-    fsm('cutscene'); lockOn(true); boat.docked = false; boat.departed = true; boat.vmax = 6.2; au('bell', 1); au('splash', 1); say('Cast off!', 2000);
+    fsm('play'); boat.docked = false; boat.departed = true; boat.vmax = 6.2; au('bell', 1); au('splash', 1); say('Cast off!', 2000);
     const t1 = T; let ended = false;
     while (!ended) {
       const u = T - t1; if (big) { big.hold = false; big.gx = lerp(K.bank[0], boat.x, 0.9) + 9; big.gz = K.bank[1] + 6 + Math.sin(T * 0.6) * 3; big.v = 5.2; big.mode = 'boat'; }
-      const p = boat.place(0, 8, -22), tgt = big ? [big.x, big.h * 0.65, big.z] : boat.place(0, 3, -60);
-      cam([p.x, p.y, p.z], Array.isArray(tgt) ? tgt : [tgt.x, tgt.y, tgt.z], 0.95); if (u > 26 || boat.s < 200) ended = true; await sleep(16);
+      if (u > 26 || boat.s < 200) ended = true; await sleep(16);
     }
   }
   async function phase8() {
@@ -358,8 +414,8 @@
   };
   B.abort = async function (restore) {
     ending = true; try { camOff(); lockOn(false); } catch (e) { }
-    for (const t of titans) { try { root.__actors.remove(t.a.id); } catch (e) { } } titans.length = 0; killColossal(); release(); try { setHole(0); } catch (e) { }
-    if (boat) { boat.b.lat = 0; boat.b.speed = 1.3; boat = null; } ride = null; grade.dark = grade.heat = 0; ovClose(); B.running = false; ph = 0;
+    for (const t of titans) { try { root.__actors.remove(t.a.id); } catch (e) { } } titans.length = 0; killColossal(); release(); root.__respawnAt = null; try { setHole(0); if (root.__E) root.__E.holes = []; bitesAt.length = 0; } catch (e) { }
+    if (boat) { boat.b.lat = 0; boat.b.speed = 1.3; boat = null; } ride = null; grade.dark = grade.heat = grade.sky = 0; ovClose(); B.running = false; ph = 0;
     if (restore && snap) {
       for (const k of Object.keys(S.state)) delete S.state[k]; Object.assign(S.state, JSON.parse(JSON.stringify(snap.state))); try { G().teleport(snap.pos.x, snap.pos.z, snap.yaw, 0.1); } catch (e) { }
       try { S.emit('clock', S.state.clock.hour); } catch (e) { } snap = null;
@@ -372,6 +428,6 @@
     try { for (const id of Object.keys(S.state.quests || {})) { if (id === 'breach_escape') delete S.state.quests[id]; } } catch (e) { }
     await B.start({ dev: true });
   };
-  B._dbg = () => ({ titans, civs, boat, ph, chunks, K, col, get hole() { return hole; }, T });
+  B._dbg = () => ({ titans, civs, boat, ph, chunks, K, col, get hole() { return hole; }, T, get ride() { return ride; }, deck() { try { const q = boat.place(0, K.deck, 0), q2 = boat.place(0, 0, 0); return [q.y, q2.y, G().pos().y, root.__actors.HH]; } catch (e) { return String(e); } } });
   S.ready && S.ready('breach');
 })(typeof window !== 'undefined' ? window : globalThis);

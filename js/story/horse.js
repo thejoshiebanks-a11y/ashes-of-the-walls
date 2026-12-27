@@ -115,7 +115,12 @@
 
   /* ---------------- horses ---------------- */
   const NAMES = ['Ember', 'Thistle', 'Marrow', 'Sable', 'Willow', 'Cinder'];
-  function groundAt(x, z) { return root.__world.gh(x, z) }
+  /* terrain height, or the deck of a canal bridge when the horse is on one (the canal bed under a bridge is far below the deck, which is what sank the legs) */
+  function groundAt(x, z) {
+    const W = root.__world, g = W.gh(x, z);
+    if (W.inCanal && W.inCanal(x, z)) { const c = W.cast([x, 7, z], [0, -1, 0], 20); if (c && c.nm === 'bridges' && c.p[1] > -1.2) return Math.max(g, c.p[1]); }
+    return g;
+  }
   /* real-life coats: body colour, mane/tail colour (null = the model's own piebald paint) */
   const COATS = {
     Ember:   { body: [.66, .34, .14], hair: [.55, .28, .12] },                  // chestnut, self-coloured mane

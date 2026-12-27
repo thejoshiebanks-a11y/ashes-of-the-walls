@@ -92,7 +92,7 @@ in vec3 v_p;in vec3 v_n;in vec2 v_uv;in vec4 v_col;in vec4 v_s0;in vec4 v_s1;
 uniform sampler2D u_tex;uniform sampler2D u_norm;uniform sampler2D u_ctl;uniform sampler2D u_ctlH;uniform sampler2D u_dt0;uniform sampler2D u_dt1;uniform sampler2D u_dt2;
 uniform sampler2DShadow u_sm0;uniform sampler2DShadow u_sm1;
 uniform vec3 u_cam;uniform vec3 u_sun;uniform vec4 u_color;uniform float u_cut;uniform float u_uvs;uniform int u_kind;uniform float u_time;uniform float u_shadow;uniform float u_hasNorm;
-uniform vec4 u_ctlRect;uniform float u_fogK;uniform float u_over;uniform float u_grade;uniform vec3 u_h0;uniform vec3 u_h1;
+uniform vec4 u_ctlRect;uniform float u_fogK;uniform float u_over;uniform float u_grade;uniform vec3 u_h0;uniform vec3 u_h1;uniform vec3 u_k0[4];uniform vec3 u_k1[4];
 out vec4 o;
 ${SKY_GLSL}
 
@@ -138,6 +138,7 @@ float holeJag(vec3 p){return (sin(p.x*3.1+p.y*1.7)*.5+sin(p.y*2.3-p.z*2.9)*.35+s
 void main(){
   /* breach hole (u_h0..u_h1, world box): the gate the Colossal kicks in is cut out of the district with a ragged edge */
   if(u_h1.x>u_h0.x){float j=holeJag(v_p);vec3 a=u_h0+vec3(j,max(j,0.)*.0,j*.8),b=u_h1+vec3(j,j*1.2,j*.8);if(all(greaterThan(v_p,a))&&all(lessThan(v_p,b)))discard;}
+  for(int hi=0;hi<4;hi++){if(u_k1[hi].x>u_k0[hi].x){float j=holeJag(v_p*1.9+float(hi)*3.7);vec3 a=u_k0[hi]+vec3(j,j*.6,j*.8),b=u_k1[hi]+vec3(j,j*.7,j*.8);if(all(greaterThan(v_p,a))&&all(lessThan(v_p,b)))discard;}}
   vec3 N=normalize(v_n);if(!gl_FrontFacing)N=-N;
   vec4 al;
   if(u_kind==2){ // ground: control-map splat + anime-style fields outside the walls
@@ -246,8 +247,8 @@ in vec3 a_pos;in vec2 a_uv;in vec4 i_r0;in vec4 i_r1;in vec4 i_r2;
 uniform mat4 u_sh;out vec2 v_uv;out vec3 v_p;
 void main(){vec3 p=vec3(dot(i_r0.xyz,a_pos)+i_r0.w,dot(i_r1.xyz,a_pos)+i_r1.w,dot(i_r2.xyz,a_pos)+i_r2.w);v_p=p;v_uv=a_uv;gl_Position=u_sh*vec4(p,1.);}`;
 const SHADOW_FS=`#version 300 es
-precision highp float;in vec2 v_uv;in vec3 v_p;uniform sampler2D u_tex;uniform float u_cut;uniform float u_uvs;uniform vec3 u_h0;uniform vec3 u_h1;out vec4 o;
-void main(){if(u_h1.x>u_h0.x&&all(greaterThan(v_p,u_h0+vec3(.4)))&&all(lessThan(v_p,u_h1-vec3(.4))))discard;if(u_cut>0.&&texture(u_tex,v_uv*u_uvs).a<u_cut)discard;o=vec4(1);}`;
+precision highp float;in vec2 v_uv;in vec3 v_p;uniform sampler2D u_tex;uniform float u_cut;uniform float u_uvs;uniform vec3 u_h0;uniform vec3 u_h1;uniform vec3 u_k0[4];uniform vec3 u_k1[4];out vec4 o;
+void main(){for(int hi=0;hi<4;hi++){if(u_k1[hi].x>u_k0[hi].x&&all(greaterThan(v_p,u_k0[hi]+vec3(.5)))&&all(lessThan(v_p,u_k1[hi]-vec3(.5))))discard;}if(u_h1.x>u_h0.x&&all(greaterThan(v_p,u_h0+vec3(.4)))&&all(lessThan(v_p,u_h1-vec3(.4))))discard;if(u_cut>0.&&texture(u_tex,v_uv*u_uvs).a<u_cut)discard;o=vec4(1);}`;
 const SKY_VS=`#version 300 es
 out vec2 v_q;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);v_q=p*2.-1.;gl_Position=vec4(v_q,.9999,1.);}`;
 const SKY_FS=`#version 300 es
@@ -313,6 +314,7 @@ class Engine{
   this.flatN=this.texFromPixels(new Uint8Array([128,128,255,255]),1,1,false);
   this.cascades=2;this.initShadow();this.dpr=Math.min(window.devicePixelRatio||1,this.mobile?2:2);this.scale=1;
  }
+ upHoles(u){const gl=this.gl,H=this.holes||[],a=new Float32Array(12),b=new Float32Array(12);for(let i=0;i<4;i++){const h=H[i];if(h){a.set([h[0],h[1],h[2]],i*3);b.set([h[3],h[4],h[5]],i*3)}}if(u['u_k0[0]']){gl.uniform3fv(u['u_k0[0]'],a);gl.uniform3fv(u['u_k1[0]'],b)}}
  texFromPixels(px,w,h,srgb){const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
   gl.texImage2D(gl.TEXTURE_2D,0,srgb?gl.SRGB8_ALPHA8:gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,px);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);return t}
@@ -430,7 +432,7 @@ class Engine{
    const c1=cam.walk?V3.add(cam.pos,V3.mul(f,R1*.5)):cam.target;
    const z0=Math.max(120,R0*2.5),z1=Math.max(220,R1*1.6,150);
    const mats=[this.shadowMatrix(c0,R0,z0+60),this.shadowMatrix(c1,R1,z1+80)];
-   const P=this.progs.shadow;gl.useProgram(P.p);{const h=this.hole||[0,0,0,0,0,0];if(P.u.u_h0){gl.uniform3f(P.u.u_h0,h[0],h[1],h[2]);gl.uniform3f(P.u.u_h1,h[3],h[4],h[5])}}gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(2.2,4);
+   const P=this.progs.shadow;gl.useProgram(P.p);{const h=this.hole||[0,0,0,0,0,0];if(P.u.u_h0){gl.uniform3f(P.u.u_h0,h[0],h[1],h[2]);gl.uniform3f(P.u.u_h1,h[3],h[4],h[5])}this.upHoles(P.u)}gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(2.2,4);
    const one=this.cascades===1;if(one)mats[1]=this.shadowMatrix(c1,Math.min(R1,Math.max(R0*2.4,90)),z1+80);
    for(let i=one?1:0;i<2;i++){const s=this.sm[i];s.m=mats[i];gl.bindFramebuffer(gl.FRAMEBUFFER,s.f);gl.viewport(0,0,s.S,s.S);gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(P.u.u_sh,false,s.m);tris+=this.drawScene(frustumPlanes(s.m),true,P)}
@@ -443,7 +445,7 @@ class Engine{
   {const P=this.progs.sky;gl.useProgram(P.p);gl.depthMask(false);gl.uniformMatrix4fv(P.u.u_ivp,false,M4.inv(vp));gl.uniform3fv(P.u.u_cam,cam.pos);gl.uniform3fv(P.u.u_sun,this.sunDir);gl.uniform1f(P.u.u_time,this.time);this.setLight(P.u);
    gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindVertexArray(this.vao);gl.depthMask(true)}
   const bindCommon=(P)=>{const u=P.u;gl.useProgram(P.p);gl.uniformMatrix4fv(u.u_vp,false,vp);gl.uniformMatrix4fv(u.u_sh0,false,this.cascades===1?this.sm[1].m:this.sm[0].m);gl.uniformMatrix4fv(u.u_sh1,false,this.sm[1].m);
-   gl.uniform3fv(u.u_cam,cam.pos);gl.uniform3fv(u.u_sun,this.sunDir);{const h=this.hole||[0,0,0,0,0,0];if(u.u_h0){gl.uniform3f(u.u_h0,h[0],h[1],h[2]);gl.uniform3f(u.u_h1,h[3],h[4],h[5])}}gl.uniform1f(u.u_time,this.time);gl.uniform1f(u.u_fogK,this.fogK+(this.uwFog||0)+(this.wxFog||0));gl.uniform1f(u.u_shadow,this.shadowOn?1:0);if(u.u_over)gl.uniform1f(u.u_over,this.over||0);if(u.u_grade)gl.uniform1f(u.u_grade,this.grade===undefined?1:this.grade);this.setLight(u);
+   gl.uniform3fv(u.u_cam,cam.pos);gl.uniform3fv(u.u_sun,this.sunDir);{const h=this.hole||[0,0,0,0,0,0];if(u.u_h0){gl.uniform3f(u.u_h0,h[0],h[1],h[2]);gl.uniform3f(u.u_h1,h[3],h[4],h[5])}this.upHoles(u)}gl.uniform1f(u.u_time,this.time);gl.uniform1f(u.u_fogK,this.fogK+(this.uwFog||0)+(this.wxFog||0));gl.uniform1f(u.u_shadow,this.shadowOn?1:0);if(u.u_over)gl.uniform1f(u.u_over,this.over||0);if(u.u_grade)gl.uniform1f(u.u_grade,this.grade===undefined?1:this.grade);this.setLight(u);
    gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,(this.cascades===1?this.sm[1]:this.sm[0]).t);gl.uniform1i(u.u_sm0,4);
    gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,this.sm[1].t);gl.uniform1i(u.u_sm1,5);return u};
   {const P=this.progs.main,u=bindCommon(P);

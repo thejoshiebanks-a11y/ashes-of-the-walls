@@ -9,5 +9,7 @@ t('dev skip in settings',()=>assert(/devSkip/.test(rd('js/story/gmenu.js'))));
 t('gate hole in engine and collision',()=>{assert(/u_h0/.test(rd('js/engine.js')));assert(/E\.hole/.test(rd('js/game.js')))});
 t('titan pose factor',()=>assert(/a\.kind==='titan'&&\/\^T:\//.test(rd('js/game.js'))));
 t('six AoTWA titan models in the pack',()=>{const j=rd('data/npc_models.json');for(const k of ['fat','skinny','muscular','bighead','smile','beard'])assert(j.includes('titan_'+k))});
+t('titans swat the player, fall into the canal, smash houses',()=>{const s=rd('js/story/breach.js');assert(/__hurt/.test(s)&&/__titanCanal/.test(s)&&/function smash/.test(s)&&/armsDown/.test(s))});
+t('engine supports several holes',()=>assert(/u_k0\[4\]/.test(rd('js/engine.js'))));
 t('titans enter in pairs',()=>assert(/two abreast/.test(rd('js/story/breach.js'))));
 t('quest',()=>{const q=JSON.parse(rd('data/story/quests.json'));assert(q.breach_escape.objectives.length===4)});

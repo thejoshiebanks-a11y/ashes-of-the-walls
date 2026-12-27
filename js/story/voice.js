@@ -78,7 +78,7 @@
   /* iOS only lets speech start after a tap: any first touch prepares the engine silently */
   V.unlock = () => {
     if (!V.supported() || V._real) return; load();
-    try { const u = new Utter('あ'); u.volume = 0.01; u.rate = 2; u.lang = 'ja-JP'; const v = voices[0]; if (v) u.voice = v; u.onstart = () => { V._real = 1; }; if (syn.paused) syn.resume(); syn.speak(u); } catch (e) { }
+    try { const u = new Utter('あ'); u.volume = 0; u.rate = 2; u.lang = 'ja-JP'; const v = voices[0]; if (v) u.voice = v; u.onstart = () => { V._real = 1; }; if (syn.paused) syn.resume(); syn.speak(u); } catch (e) { }
   };                                                       // every touch keeps trying until the phone has really started a (silent) utterance: only then does it let timers speak
   if (root.addEventListener) { root.addEventListener('pointerdown', V.unlock, { passive: true }); root.addEventListener('touchend', V.unlock, { passive: true }); root.addEventListener('click', V.unlock, { passive: true }); }
   if (typeof module !== 'undefined' && module.exports) module.exports = V;

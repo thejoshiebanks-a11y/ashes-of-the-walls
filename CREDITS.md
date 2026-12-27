@@ -3,7 +3,6 @@
 Fan project, non-commercial. Attack on Titan and its characters belong to their respective rights holders.
 
 3D models (Sketchfab, CC BY 4.0):
-- Eren Yeager (AoTWA): Prime Slayer3D
 - Smiling Titan (rigged): Prime Slayer3D
 - Shiganshina stage (low poly): AngelGamar
 
@@ -35,3 +34,6 @@ Townspeople (v0.9.39). The living town (civilian routines, props and animations)
 - KinemIQ Free Animation Pack (35 game animations), CC0: walks, runs, carry, sit and interaction clips.
 - "NPC and character animations" (harvest, repair, chop tree, carry walk, push, open chest, sitting talk, talk, water, plant and more): the 3D Valley pack supplied by the project owner; licence as supplied with the pack, to be confirmed before any public release.
 - "anime farmer character", "Sanji anime character" and "Budhist anime character" by Josef (https://sketchfab.com/josef3dartwork), CC-BY 4.0: townspeople (farmer, tunic man, monk), converted for the game's rig.
+
+
+- Fat, Skinny, Muscular, Big-Headed, Smiling and Bearded Titans: AoTWA - Titans pack (supplied by the project owner; fan project, non-commercial)

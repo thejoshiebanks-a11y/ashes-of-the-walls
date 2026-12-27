@@ -526,7 +526,7 @@
       row('text', 'Text speed', chips(['slow', 'normal', 'fast', 'instant'].map(k => [k, cap(k)]), () => UI.settings.textSpeed, v => { UI.settings.textSpeed = v; UI.saveSettings(); })),
       row('shake', 'Screen shake', chips([[true, 'On'], [false, 'Off']], () => UI.settings.shake, v => { UI.settings.shake = v; UI.saveSettings(); })));
     const game = pn('', title('Game'), h('div', { class: 'gm-3' }, h('button', { type: 'button', class: 'gm-btn pri', onclick: () => GM.close(true) }, ic('play'), 'Resume'), h('button', { type: 'button', class: 'gm-btn', onclick: () => API_.save && API_.save() }, ic('save'), 'Save'), h('button', { type: 'button', class: 'gm-btn', onclick: () => API_.load && API_.load() }, ic('load'), 'Load')), h('p', { class: 'dim it', style: 'font-size:calc(1.8*var(--u))', text: 'Progress is autosaved when you return to the title.' }));
-    c.append(nav, h('div', { class: 'gm-col', style: 'flex:1 1 auto' }, h('div', { class: 'gm-sy' }, gfx, aud, ctl, game)));
+    c.append(nav, h('div', { class: 'gm-col', style: 'flex:1 1 auto' }, h('div', { class: 'gm-sy' }, gfx, aud, ctl, game, pn('full', title('Development (temporary)'), h('div', { class: 'gm-3' }, h('button', { type: 'button', class: 'gm-btn', onclick: () => { GM.close(true); setTimeout(() => S.breach && S.breach.devSkip(), 250); } }, ic('play'), 'Skip Days 1-3: jump to the Colossal break-in'))))));
     primary = { label: 'Resume', ps: 'cross', run: () => GM.close(true) };
   }
 

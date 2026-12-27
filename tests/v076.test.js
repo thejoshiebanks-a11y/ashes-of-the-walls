@@ -6,4 +6,6 @@ t('voice unlock retries',()=>{const s=rd('js/story/voice.js');assert(/_real/.tes
 t('arrival retry',()=>{assert(/_real/.test(rd('js/story/arrival.js')))});
 t('carry pose',()=>{const s=rd('js/game.js');assert(/const CARRY=/.test(s));assert(/carryW/.test(s))});
 t('farm world props',()=>{const s=rd('js/story/farmwork.js');assert(/Stall_Cart_Empty/.test(s));assert(/carryW/.test(s))});
-t('version',()=>assert(/0\.9\.76/.test(rd('js/boot.js'))));
+t('version',()=>assert(/0\.9\.7[6-8]/.test(rd('js/boot.js'))));
+t('horse bridge ground',()=>{const s=rd('js/story/horse.js');assert(/c\.nm === 'bridges'/.test(s))});
+t('silent voice unlock',()=>{assert(/u\.volume = 0;/.test(rd('js/story/voice.js')))});

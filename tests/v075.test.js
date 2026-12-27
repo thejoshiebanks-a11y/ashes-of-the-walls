@@ -1,5 +1,5 @@
 const fs = require('fs'), assert = require('assert'), R = __dirname + '/..'; const rd = f => fs.readFileSync(R + '/' + f, 'utf8'); let n = 0; const t = (m, f) => { f(); n++; };
-t('version 0.9.75 and farmwork in boot list before stable', () => { const b = rd('js/boot.js'); assert(/VERSION = '0\.9\.7[56]'/.test(b)); assert(b.indexOf('farmwork.js') > 0 && b.indexOf('farmwork.js') < b.indexOf('stable.js')); });
+t('version 0.9.75 and farmwork in boot list before stable', () => { const b = rd('js/boot.js'); assert(/VERSION = '0\.9\.7[5-8]'/.test(b)); assert(b.indexOf('farmwork.js') > 0 && b.indexOf('farmwork.js') < b.indexOf('stable.js')); });
 t('farm jobs: every rank job names a real physical job with par time', () => {
   globalThis.STORY = { on() { } }; delete require.cache[require.resolve(R + '/js/story/farmwork.js')]; const FW = require(R + '/js/story/farmwork.js');
   const src = rd('js/story/stable.js'), ids = [...src.matchAll(/fw: '(\w+)'/g)].map(m => m[1]); assert.strictEqual(ids.length, 8);

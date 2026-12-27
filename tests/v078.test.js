@@ -1,0 +1,13 @@
+const fs=require('fs'),assert=require('assert');
+const rd=f=>fs.readFileSync(__dirname+'/../'+f,'utf8');
+const t=(n,f)=>{try{f();console.log('ok',n)}catch(e){console.log('FAIL',n,e.message);process.exitCode=1}};
+t('version',()=>assert(/0\.9\.78/.test(rd('js/boot.js'))));
+t('breach module loaded before main',()=>{const b=rd('js/boot.js');assert(b.indexOf('js/story/breach.js')>0&&b.indexOf('js/story/breach.js')<b.indexOf('js/story/main.js'))});
+t('breach phases',()=>{const s=rd('js/story/breach.js');for(const p of ['phase1','phase2','phase3','phase4','phase6','phase7','phase8','devSkip'])assert(s.includes(p))});
+t('dev skip never saves',()=>{assert(/S\.breach && S\.breach\.dev\) return/.test(rd('js/story/main.js')))});
+t('dev skip in settings',()=>assert(/devSkip/.test(rd('js/story/gmenu.js'))));
+t('gate hole in engine and collision',()=>{assert(/u_h0/.test(rd('js/engine.js')));assert(/E\.hole/.test(rd('js/game.js')))});
+t('titan pose factor',()=>assert(/a\.kind==='titan'&&\/\^T:\//.test(rd('js/game.js'))));
+t('six AoTWA titan models in the pack',()=>{const j=rd('data/npc_models.json');for(const k of ['fat','skinny','muscular','bighead','smile','beard'])assert(j.includes('titan_'+k))});
+t('titans enter in pairs',()=>assert(/two abreast/.test(rd('js/story/breach.js'))));
+t('quest',()=>{const q=JSON.parse(rd('data/story/quests.json'));assert(q.breach_escape.objectives.length===4)});

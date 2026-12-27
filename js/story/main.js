@@ -241,7 +241,7 @@
   S.on('quest:complete', () => { refreshTracker(); autosaveSoon(); });
   let asT = 0; const autosaveSoon = () => { clearTimeout(asT); asT = setTimeout(() => { if (mode === 'story' && S.state.player) doSave('auto').catch(() => {}); }, 900); };
   function capture() { if (!G.ready()) return; const p = G.pos(); S.state.pos = (S.house && S.house.inside) ? { x: S.houseCfg.ext.x, z: S.houseCfg.ext.z, yaw: S.houseCfg.ext.yaw } : { x: p.x, z: p.z, yaw: root.__st.wyaw }; S.state.clock.hour = root.ODM.hour; }
-  async function doSave(slot) { if (mode !== 'story' || !S.state.player) return; capture(); const r = SV.write(slot); try { S.gmenu && S.gmenu.snap && S.gmenu.snap(); } catch (e) { } return r; }
+  async function doSave(slot) { if (S.breach && S.breach.dev) return; if (mode !== 'story' || !S.state.player) return; capture(); const r = SV.write(slot); try { S.gmenu && S.gmenu.snap && S.gmenu.snap(); } catch (e) { } return r; }
   doc.addEventListener('visibilitychange', () => { if (doc.hidden && mode === 'story' && S.fsm.is('play', 'paused')) doSave('auto').catch(() => {}); });
   /* keep the player safe from a phone that runs short of memory: save every 40 s and when the page is hidden/closed, so if the browser ever reloads the tab "Continue" puts you back where you were;
      if the graphics context is lost, save, then reload cleanly instead of showing a frozen or broken frame */
@@ -365,6 +365,7 @@
     if (!S.dialogue.active() && S.fsm.is('dialogue')) S.fsm.set('play');
   }
 
+  S.breachHost = { G, cineOn, cineOff, ensureModels: k => ensureModels(k), mode: () => mode, applyFsm: () => applyFsm(), project: (x, y, z) => openingHost.project(x, y, z), showTitle: () => showTitle(), capture: () => capture() };
   /* ================= scenes ================= */
   const scenes = {
     async breach() {
@@ -374,11 +375,7 @@
       const done = once('dialogue:end'); S.dialogue.start('breach_fate'); await done;
       doc.body.classList.remove('sv-letterbox'); UI.letterbox(false); cineOff();
       capture(); await doSave('auto').catch(() => {});
-      const choice = { hand: 'You seized {anchor}\u2019s hand and ran.', ahead: 'You ran ahead and shouted for {anchor} to follow.', frozen: 'You froze, and the world kept moving.' }[S.flag('breach_choice')] || '';
-      const view = { home: 'You told {anchor} the walls were enough.', beyond: 'You told {anchor} you would go beyond them someday.', deflect: 'You changed the subject.' }[S.flag('wall_view')] || '';
-      S.fsm.set('ending');
-      UI.endCard({ title: 'The wall breaks', lines: [view, choice, 'This is where the current build ends. The escape through Shiganshina comes next, and everything you chose has been saved.'].filter(Boolean) },
-        [{ text: 'Keep exploring the district', run: () => { UI.hideAll(); S.fsm.set('play'); } }, { text: 'Return to title', run: () => showTitle() }]);
+      await S.breach.start({ campaign: true });
     }
   };
 

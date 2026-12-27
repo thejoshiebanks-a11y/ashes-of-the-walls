@@ -3,7 +3,7 @@
 tools/add_glb_clips.py understand.   python3 tools/fbx2glb.py in.fbx out.glb --tex DIR --map 'hair=hair_tex.png,body=body_tex.png,...'
 Meshes are baked into the bind pose (the cluster's own Transform), joints get inverse-bind = inverse(TransformLink),
 animation is sampled at 30 fps into local translation/rotation channels."""
-import sys, os, re, json, struct, argparse, io
+import os, sys, os, re, json, struct, argparse, io
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -158,17 +158,19 @@ def main():
         mle = g.first('LayerElementMaterial'); mmp = mle.first('MappingInformationType').props[0]; mats_ = np.array(mle.first('Materials').props[0], np.int64)
         polymat = np.zeros(len(polys), np.int64) if mmp == 'AllSame' else mats_
         # bind transform + weights
-        cls = cl_of_skin[sk.props[0]]; W = {}
+        cls = cl_of_skin[sk.props[0]]; W = {}; TCL = {}
         Mb = None
         for cid in cls:
             c = clusters[cid]; b = bone_of_cl.get(cid)
             if b is None or b not in jidx: continue
-            Mb = np.array(c.first('Transform').props[0], float).reshape(4, 4).T
+            Mb = np.array(c.first('Transform').props[0], float).reshape(4, 4).T; TCL[jidx[b]] = Mb
             ii = c.first('Indexes'); ww = c.first('Weights')
             if ii is None: continue
             for i_, w_ in zip(ii.props[0], ww.props[0]): W.setdefault(int(i_), []).append((jidx[b], float(w_)))
         if SHARED.get('Mb') is not None: Mb = SHARED['Mb']                    # all meshes share the first mesh's bind frame
         else: SHARED['Mb'] = Mb
+        if os.environ.get('AOT_DBG'): print('DBG Mb',np.round(Mb,3).tolist(),'V bounds',V.min(0).round(2),V.max(0).round(2),'G',np.round(G,2).tolist())
+        if os.environ.get('AOT_ZUP'): Mb = np.array([[1,0,0,0],[0,0,1,0],[0,-1,0,0],[0,0,0,1]], float)
         Mb = G @ Mb; Vw = (Mb[:3, :3] @ V.T).T + Mb[:3, 3]
         Nw = (Mb[:3, :3] @ nrm.T).T; Nw /= np.linalg.norm(Nw, axis=1, keepdims=True) + 1e-9
         J = np.zeros((len(V), 4), np.uint16); Wt = np.zeros((len(V), 4), np.float32)
@@ -188,7 +190,24 @@ def main():
             if best is None or err < best[0]: best = (err, Rm, t_, kq * 90)
         SHARED['best'] = best
         print('  mesh-to-skeleton yaw', best[3], 'deg, residual', round(best[0] / max(1, len(cj)), 3), 'per bone, shift', best[2].round(2))
-        Vw = (best[1] @ Vw.T).T + best[2]; Nw = (best[1] @ Nw.T).T
+        if os.environ.get('AOT_BLEND'):
+            Vb = np.zeros_like(Vw); Nb = np.zeros_like(Nw); done = np.zeros(len(V), bool)
+            for vtx, lst in W.items():
+                sw = sum(w_ for _, w_ in lst) or 1; p_ = np.zeros(3); n_ = np.zeros(3)
+                for j_, w_ in lst:
+                    T_ = G @ TCL[j_]; p_ += (w_ / sw) * (T_[:3, :3] @ V[vtx] + T_[:3, 3]); n_ += (w_ / sw) * (T_[:3, :3] @ nrm[vtx] if len(nrm) == len(V) else 0)
+                Vb[vtx] = p_; done[vtx] = True
+            Vw = np.where(done[:, None], Vb, Vw)
+            cj = [(np.mean(Vw[v], 0), link[jorder[j_]][:3, 3]) for j_, v in bcent.items() if len(v) >= 15]
+            print('  BLEND residual', round(float(np.mean([np.linalg.norm(c - p) for c, p in cj])), 3))
+        if os.environ.get('AOT_SIM') and cj:
+            C_ = np.array([c for c, p in cj]); P_ = np.array([p for c, p in cj]); cm, pm = C_.mean(0), P_.mean(0)
+            sc_ = float(((C_ - cm) * (P_ - pm)).sum() / ((C_ - cm) ** 2).sum()); t_ = pm - sc_ * cm
+            res_ = float(np.mean(np.linalg.norm(sc_ * C_ + t_ - P_, axis=1))); print('  SIM fit scale', round(sc_, 3), 'shift', t_.round(2), 'residual', round(res_, 3))
+            if os.environ.get('AOT_SIM') == 'apply': Vw = sc_ * Vw + t_; Nw = Nw
+        if os.environ.get('AOT_NOFIT'):
+            err0 = np.mean([np.linalg.norm(c - p) for c, p in cj]) if cj else -1; print('  NOFIT: bind-frame residual', round(float(err0), 3), 'per bone')
+        else: Vw = (best[1] @ Vw.T).T + best[2]; Nw = (best[1] @ Nw.T).T
         prims = []
         for mi in sorted(set(polymat.tolist())):
             tri = []

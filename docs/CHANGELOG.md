@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.78
+- The Fall of Shiganshina: new Colossal Titan break-in sequence (js/story/breach.js): transformation burst with lightning, shockwave, fire and smoke; slow reveal of the Colossal over the wall; the Colossal kicks the lower gate, which breaks apart (real opening in the render, shadow and collision); the Colossal dissolves into steam.
+- 14 Titans from the six AoTWA models (fat, skinny, muscular, big-headed, smiling, bearded; 5.5-15 m, each model used two or three times with a different height, build, tint and gait) run in through the gap two abreast, pair after pair,, spread over the streets, chase and eat civilians (no gore) with their own steering and collision.
+- Civilians panic and run to the canal quay with varied reactions; a real canal boat docks at the quay, the captain stays, passengers board; a last Titan runs for the boat; the boat casts off along the real canal path.
+- New mission "The Fall of Shiganshina" (normal quest UI) and a Mission complete card.
+- Temporary developer entry: Game Settings > System > Development: skip Days 1-3 and jump to the break-in. It never writes a save and restores your campaign state afterwards.
+- Engine: gate-hole support (main + shadow shader, collision cast). Titan clips: attack/bite poses no longer flip the body.
+- New data: assets/npc.pack (6 Titan models), data/npc_models.json, quests.json, world.json (quay point), credits.
+
+## 0.9.77
+- Opening: the audible "ah" after Touch to Begin is gone (the iPhone speech unlock is now fully silent).
+- Horses standing or galloping on a canal bridge now use the deck height, so their legs no longer sink into the canal bed.
+
 ## 0.9.76
 - Trousers (Peasant, Merchant, Yeoman; all six male bases): skin weights re-derived from the same-side body so inner-thigh cloth no longer follows the other leg, leg-bridging triangles handed to one leg, weights relaxed over the mesh. Peak edge stretch in the run poses fell from ~6.5-7.3 to ~2-4 (p99.5 ~7 -> ~2; the body itself is ~1.3). Tool: tools/teen/fix_trousers.py. Gowns are not changed.
 - Horse turning rewritten: capped angular rate, smooth acceleration into/out of turns, speed scrubs in hard turns, and the horse's path now trails its facing (real drift/slip) instead of snapping; pivot-in-place is slow and heavy.

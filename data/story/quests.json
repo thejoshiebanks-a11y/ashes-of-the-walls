@@ -439,5 +439,36 @@
     "flower": 1
    }
   }
+ },
+ "breach_escape": {
+  "title": "The Fall of Shiganshina",
+  "kind": "main",
+  "act": "breach",
+  "sequential": true,
+  "summary": "The Colossal Titan has broken the gate. Get to the canal and onto the last boat.",
+  "objectives": [
+   {
+    "id": "flee",
+    "text": "Run. The gate has fallen"
+   },
+   {
+    "id": "quay",
+    "text": "Reach the canal quay",
+    "marker": "breach_quay"
+   },
+   {
+    "id": "board",
+    "text": "Board the last boat",
+    "marker": "breach_quay"
+   },
+   {
+    "id": "escape",
+    "text": "Escape down the canal"
+   }
+  ],
+  "reward": {
+   "coins": 0,
+   "xp": 0
+  }
  }
 }

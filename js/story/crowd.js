@@ -434,9 +434,9 @@
   function manage() {
     if (root.__interior) { for (const n of R) if (n.actor) despawn(n); return; }              // indoors nobody in the street is drawn or simulated: the room runs at full speed
     const draw = D.population.draw[tier], A = root.__actors; let act = 0; const cand = [];
-    for (const n of R) { if (n.actor && A.list.indexOf(n.actor) < 0) { n.actor = null; n.hh = null; } if (n.actor) { act++; if (n.d > draw + 10 || n.inside) { despawn(n); act--; } } else if (!n.inside && n.d < draw) cand.push(n); }
+    for (const n of R) { if (n.actor && A.list.indexOf(n.actor) < 0) { n.actor = null; n.hh = null; } if (n.actor) { act++; if (!n.own && (n.d > draw + 10 || n.inside)) { despawn(n); act--; } } else if (!n.inside && n.d < draw) cand.push(n); }
     cand.sort((a, b) => a.d - b.d); for (const n of cand) { if (act >= cap) break; spawn(n); if (n.actor) act++; }
-    if (act > cap) { const act_ = R.filter(n => n.actor).sort((a, b) => b.d - a.d); for (let i = 0; i < act - cap; i++) despawn(act_[i]); }
+    if (act > cap) { const act_ = R.filter(n => n.actor && !n.own).sort((a, b) => b.d - a.d); for (let i = 0; i < act - cap; i++) despawn(act_[i]); }
     for (const n of R) n.tier = n.actor ? 0 : (n.d < D.population.sim.mid ? 1 : 2);
     C.stats = { roster: R.length, actors: R.filter(n => n.actor).length, mid: R.filter(n => n.tier === 1).length, far: R.filter(n => n.tier === 2).length, inside: R.filter(n => n.inside).length, cap, tier, groups: groups.length };
   }
@@ -504,7 +504,7 @@
     if (T - lastSlow > .5) { lastSlow = T; manage(); showPlaced(); schedCheck(); playerReactions(); if (T - lastSoc > 1) { lastSoc = T; social(); } streetLife(); }
     if (T - (C._gov || 0) > 2.5) { C._gov = T; if (ema > .042 && cap > Math.max(8, Math.round(capMax * .45))) cap -= 2; else if (ema < .02 && cap < capMax) cap += 1; }               // frame-time governor: fewer visible people when the phone struggles
     for (const n of R) {
-      if (n.inside) continue; try {
+      if (n.inside || n.own) continue; try {
         if (n.actor) stepN(n, dt); else { n.acc += dt; const per = n.tier === 1 ? .2 : 1; if (n.acc >= per) { stepN(n, n.acc); n.acc = 0; } }
       } catch (e) { if (!C._err) { C._err = 1; console.error('[crowd] npc step', n.id, e); } n.q.length = 0; n.path = null; n.cool = 3; }
       const a = n.actor; if (a) { a.x = n.x; a.z = n.z; a.yaw = n.yaw; if (n.state === 'sitting' || n.state === 'eating') a.sit = 1; headGaze(n, a); }

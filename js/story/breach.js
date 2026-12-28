@@ -160,7 +160,7 @@
   function mkTitan(i, x, z, o) {
     o = o || {}; const c = o.cast || CAST[i % CAST.length], key = c.k, h = o.h || c.h, A = S.actors;
     if (!root.__actors.has(key)) return null; const sc = A.scaleFor(A.bodyH(key), h);
-    const a = root.__actors.add({ key, kind: 'titan', x, z, yaw: Math.PI, scale: sc, idle: 'T:Zombie Idle', vg: G().gh(x, z) }); if (!a) return null; a.noCollide = true; a.fade = 0.2; a.armsDown = true;
+    const a = root.__actors.add({ key, kind: 'titan', x, z, yaw: Math.PI, scale: sc, idle: 'T:Zombie Walk', vg: G().gh(x, z) }); if (!a) return null; a.noCollide = true; a.fade = 0.2; a.armsDown = true;
     a.wide = c.w; const tint = c.c; a.tintFn = () => [tint[0], tint[1], tint[2], 2];
     const gait = o.boss ? 'run' : c.g;
     const t = { a, key, h, s: sc, gait, x, z, yaw: Math.PI, spd: 0, v: (gait === 'run' ? 7.2 + rnd() * 1.0 : gait === 'walk' ? 2.8 + rnd() * 0.5 : 4.4 + rnd() * 0.8), mode: 'enter', gate: o.gate != null ? o.gate : (rnd() - 0.5) * 7, target: null, eat: 0, step: rnd(), path: null, pi: 0, rp: 0, wp: null, born: T, clip: '', rate: 1, boss: !!o.boss, idle: 0 };
@@ -229,10 +229,10 @@
     } else if (t.mode === 'fall') {                                          // over the edge of the canal: down it goes
       t.fall += dt; tClip(t, 'Zombie Dying', 1, Math.min(t.fall * 1.1, 2.6)); a.vg = G_.gh(t.x, t.z) - Math.min(t.fall, 3.4) * (0.28 * t.h); if (t.fall > 3.6) { a.hidden = true; t.dead = true; }
     } else if (t.mode === 'stare') {                                        // the last Titan: it has seen the boat
-      turnTo(t, Math.atan2(boat.x - t.x, boat.z - t.z), 2.5, dt); tClip(t, 'Zombie Idle', 1);
+      turnTo(t, Math.atan2(boat.x - t.x, boat.z - t.z), 2.5, dt); tClip(t, 'Zombie Walk', 1, 0.2 + 0.05 * Math.sin(T * 1.3 + t.id));
     } else if (t.mode === 'boat') {
       const gx = t.gx, gz = t.gz; const dx = gx - t.x, dz = gz - t.z, d = Math.hypot(dx, dz); turnTo(t, Math.atan2(dx, dz), 2.6, dt);
-      const want = t.hold ? 0 : t.v; if (d > 4 && want > 0) { t.x += Math.sin(t.yaw) * want * dt; t.z += Math.cos(t.yaw) * want * dt; moving = 1; tClip(t, 'Running', runRate(t, want)); } else tClip(t, 'Zombie Idle', 1);
+      const want = t.hold ? 0 : t.v; if (d > 4 && want > 0) { t.x += Math.sin(t.yaw) * want * dt; t.z += Math.cos(t.yaw) * want * dt; moving = 1; tClip(t, 'Running', runRate(t, want)); } else tClip(t, 'Zombie Walk', 1, 0.2 + 0.05 * Math.sin(T * 1.3 + t.id));
     }
     // keep apart (a Titan never walks through another) and out of the player
     for (const o of titans) { if (o === t) continue; const dx = t.x - o.x, dz = t.z - o.z, d = Math.hypot(dx, dz), m = 0.17 * (t.h + o.h); if (d < m && d > 0.01) { const k = (m - d) * 0.5 * Math.min(1, dt * 6); t.x += dx / d * k; t.z += dz / d * k; } }

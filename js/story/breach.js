@@ -18,7 +18,11 @@
   let host = null, snap = null, T = 0, loopOn = false, cv = null, g = null, CW = 0, CH = 0, raf = 0, lastT = 0, fxL = null;
   const chunks = [], civs = [], titans = [], H = { project: (x, y, z) => host.project(x, y, z) };
   let col = null, hole = 0, grade = { dark: 0, heat: 0, ember: 0, sky: 0, ball: 0 }, ph = 0, hookT = 0, boat = null, quest = null, ending = false;
+  const AK = { swat: { clip: 'Zombie Attack', rate: 1.5, hit: 0.72, dur: 1.7, dmg: 48 }, combo: { clip: 'Zombie Attack (1)', rate: 2.5, hit: 0.7, dur: 1.85, dmg: 44 }, head: { clip: 'Zombie Headbutt', rate: 1.7, hit: 0.5, dur: 1.5, dmg: 50 } };
   const G = () => host.G;
+  const P3 = () => S.props3d;
+  let DK = null;                                                       // the dock frame once built {x,z,ux,uz,WX,WZ,y,gang:[x,y,z],gs:[x,z]}
+  const dockSpot = () => { if (!DK) return [K.bank[0] + (rnd() - 0.5) * 3, K.bank[1] + (rnd() - 0.5) * 3]; const u = (rnd() - 0.5) * 12, w = 1.3 + rnd() * 3.8; return [DK.x + DK.ux * u + DK.WX * w, DK.z + DK.uz * u + DK.WZ * w]; };
   const world = () => root.__world;
 
   /* ======================================================== overlay: smoke, fire, lightning, debris, light ======================================================== */
@@ -28,7 +32,7 @@
     fxL = { puffs: S.fx.puffs(H), bolts: S.fx.bolts(H), shocks: S.fx.shocks(H), flashes: S.fx.flashes(), rays: S.fx.rays(H) };
     resize(); root.addEventListener('resize', resize); T = 0; lastT = performance.now(); loopOn = true; raf = root.requestAnimationFrame(loop);
   }
-  function ovClose() { loopOn = false; if (raf) root.cancelAnimationFrame(raf); root.removeEventListener('resize', resize); if (cv && cv.parentNode) cv.parentNode.removeChild(cv); cv = g = fxL = null; chunks.length = 0; }
+  function ovClose() { try { const p3 = P3(); p3 && p3.ready && p3.hideAll(); PILES.length = 0; } catch (e) { } loopOn = false; if (raf) root.cancelAnimationFrame(raf); root.removeEventListener('resize', resize); if (cv && cv.parentNode) cv.parentNode.removeChild(cv); cv = g = fxL = null; chunks.length = 0; }
   function resize() { if (!cv) return; const k = Math.min(1, 900 / Math.max(root.innerWidth, 1)); CW = Math.max(320, Math.round(root.innerWidth * k)); CH = Math.round(root.innerHeight * k); cv.width = CW; cv.height = CH; }
   const scr = (x, y, z) => { const p = host.project(x, y, z); if (!p || p.cw <= 0.05) return null; return { x: (p.cx / p.cw * 0.5 + 0.5) * CW, y: (0.5 - p.cy / p.cw * 0.5) * CH, w: p.cw }; };
   /* the transformation's lightning ball (as in the anime): a white-gold plasma sphere that swells behind the wall top, with a halo, ragged rays and arcs; it is clipped to the sky above the wall so it reads as being BEHIND the wall */
@@ -63,19 +67,33 @@
   /* falling stone, brick and dust: real 3D pieces (gravity, bounce, rest) drawn as tumbling quads */
   const CT = [{ c: [128, 118, 104], w: 5 }, { c: [112, 100, 88], w: 4 }, { c: [150, 82, 58], w: 3 }, { c: [62, 44, 30], w: 2 }, { c: [64, 66, 74], w: 1 }];   // wall stone, grey ashlar, red brick (the gate's lower courses), gate planking, iron
   function chunk(p, v, s, o) {
-    if (chunks.length > 280) chunks.shift(); o = o || {}; let r = rnd() * 15, ty = 0; for (let i = 0; i < CT.length; i++) { r -= CT[i].w; if (r <= 0) { ty = i; break; } }
+    if (chunks.length > 420) chunks.shift(); o = o || {}; let r = rnd() * 15, ty = 0; for (let i = 0; i < CT.length; i++) { r -= CT[i].w; if (r <= 0) { ty = i; break; } }
     const tone = 0.7 + rnd() * 0.4, base = CT[ty].c, sd = [], nv = 5 + ((rnd() * 3) | 0); for (let i = 0; i < nv; i++) sd.push([0.55 + rnd() * 0.5, 0.45 + rnd() * 0.55]);
-    chunks.push({ tx: (rnd() * 3) | 0, ox: rnd(), oy: rnd(), p: p.slice(), v: v.slice(), r: rnd() * TAU, sp: (rnd() - 0.5) * 9, s, ty, sd, c: [Math.round(base[0] * tone), Math.round(base[1] * tone), Math.round(base[2] * tone)], t: 0, rest: !!o.rest, life: o.life || (30 + rnd() * 20) });
+    const ax = [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], rk = P3() && P3().ready && ty < 2 && rnd() < 0.55 && P3().rockNames.length ? P3().rockNames[(rnd() * P3().rockNames.length) | 0] : null, pn = ['dbWall', 'dbAsh', 'dbBrick', rnd() < 0.5 ? 'dbPlank' : 'dbBeam', 'dbIron'][ty];
+    chunks.push({ m3: !!(P3() && P3().ready), pn: rk || pn, rk: !!rk, ax, sq: 0.7 + rnd() * 0.9, tx: (rnd() * 3) | 0, ox: rnd(), oy: rnd(), p: p.slice(), v: v.slice(), r: rnd() * TAU, sp: (rnd() - 0.5) * 9, s, ty, sd, c: [Math.round(base[0] * tone), Math.round(base[1] * tone), Math.round(base[2] * tone)], t: 0, rest: !!o.rest, life: o.life || (30 + rnd() * 20) });
   }
   function stepChunks(dt) {
     for (let i = chunks.length - 1; i >= 0; i--) {
       const c = chunks[i]; c.t += dt; if (c.t > c.life) { chunks.splice(i, 1); continue; } if (c.rest) continue;
-      c.v[1] -= 24 * dt; c.p[0] += c.v[0] * dt; c.p[1] += c.v[1] * dt; c.p[2] += c.v[2] * dt; c.r += c.sp * dt; const gy = (world().gh(c.p[0], c.p[2]) || 0) + c.s * 0.3;
+      c.v[1] -= 24 * dt; c.p[0] += c.v[0] * dt; c.p[1] += c.v[1] * dt; c.p[2] += c.v[2] * dt; c.r += c.sp * dt; const gy = (world().gh(c.p[0], c.p[2]) || 0) + c.s * (c.m3 ? 0.55 : 0.3);
       if (c.p[1] < gy) { c.p[1] = gy; if (Math.abs(c.v[1]) > 2.5) { c.v[1] *= -0.32; c.v[0] *= 0.6; c.v[2] *= 0.6; c.sp *= 0.5; if (rnd() < 0.5 && fxL) fxL.puffs.add({ kind: 'dust', p: c.p.slice(), v: [0, 1.2, 0], r: c.s * 1.4, gr: 1.8, l: 1.6, a: 0.45 }); } else { c.rest = true; c.sp = 0; } }
     }
   }
-  function drawChunks() {
+  const PILES = [];
+  function draw3D() {
+    const p3 = P3(); if (!p3 || !p3.ready) return; p3.begin();
     for (const c of chunks) {
+      if (!c.m3) continue; const fade = c.life - c.t < 2 ? clamp((c.life - c.t) / 2, 0, 1) : 1; if (fade <= 0.02) continue;
+      const k = c.rk ? c.s * 2.4 * c.sq : c.s * 2.0 * c.sq, tn = c.rk ? [0.78 + c.c[0] / 700, 0.74 + c.c[1] / 700, 0.7 + c.c[2] / 700] : [0.8 + c.c[0] / 600, 0.8 + c.c[1] / 600, 0.8 + c.c[2] / 600];
+      p3.add(c.pn, c.p[0], c.p[1] - (c.rk ? k * 0.1 : 0), c.p[2], c.ax[0], c.ax[1], c.ax[2], c.r, k * fade, k * fade, k * fade, tn);
+    }
+    for (const q of PILES) p3.add('pile0', q.x, q.y, q.z, 0, 1, 0, q.yaw, q.s * q.k, q.s * q.k * q.h, q.s * q.k, q.tint);
+    p3.end();
+  }
+  function drawChunks() {
+    draw3D();
+    for (const c of chunks) {
+      if (c.m3) continue;
       const a = scr(c.p[0], c.p[1], c.p[2]), b = scr(c.p[0], c.p[1] + c.s, c.p[2]); if (!a || !b) continue; const pr = clamp(Math.abs(b.y - a.y), 1.4, CH * 0.11); if (a.x < -40 || a.x > CW + 40 || a.y < -40 || a.y > CH + 40) continue;
       const fade = c.life - c.t < 3 ? clamp((c.life - c.t) / 3, 0, 1) : 1; g.save(); g.globalAlpha = fade; g.translate(a.x, a.y); g.rotate(c.r);
       const n = c.sd.length; g.beginPath(); for (let i = 0; i < n; i++) { const an = i / n * TAU, rr = c.sd[i]; g.lineTo(Math.cos(an) * pr * rr[0] * 0.9, Math.sin(an) * pr * rr[1] * 0.62); } g.closePath();
@@ -97,11 +115,12 @@
     const t0 = T, n = 16;
     for (let i = 1; i <= n; i++) {
       const u = Math.pow(i / n, 0.6) * strength; setHole(Math.max(u, hole)); const hw = 1.8 + 4.7 * u, hh = 2.6 + 13.4 * u;
-      for (let k = 0; k < 4; k++) chunk([K.gateX + (rnd() - 0.5) * hw * 2, 0.8 + rnd() * hh, -3.2 + rnd() * 2], [(rnd() - 0.5) * 16, 3 + rnd() * 11, -(5 + rnd() * 16)], 0.25 + rnd() * 0.55);
+      for (let k = 0; k < 8; k++) chunk([K.gateX + (rnd() - 0.5) * hw * 2, 0.8 + rnd() * hh, -3.2 + rnd() * 2], [(rnd() - 0.5) * 16, 3 + rnd() * 11, -(5 + rnd() * 16)], 0.25 + rnd() * 0.55);
       dust([K.gateX, 5, -2], 2, { speed: 8, up: 3, r: 2.6, gr: 3, l: 3, a: 0.4, spread: [hw * 2, hh, 3], fz: 1.4 });
       au('stoneCrack', 1); if (i % 3 === 0) au('debris', 1); await sleep(70);
     }
     for (let i = 0; i < 70; i++) { const a = rnd() * TAU, r = rnd() * 7.5; chunk([K.gateX + Math.cos(a) * r, 0.6 + rnd() * 0.3, 3 + Math.sin(a) * r * 0.55 + rnd() * 3], [0, 0, 0], 0.4 + rnd() * 0.9, { rest: true, life: 400 }); }   // the rubble heap in the opening
+    for (const [px, pz, ps, py] of [[-5.2, 6.5, 0.62, 0.8], [5.6, 7.2, 0.58, 0.7], [0.4, 3.6, 0.34, 0.6], [-1.8, -4.8, 0.3, 0.7], [3.4, -5.6, 0.36, 0.8], [-8.5, 3, 0.3, 0.8]]) PILES.push({ x: K.gateX + px, y: (world().gh(K.gateX + px, pz) || 0) - 0.05, z: pz, s: ps, k: 1, h: py, yaw: rnd() * TAU, tint: [1.0, 0.9, 0.8] });
     void t0;
   }
 
@@ -172,8 +191,9 @@
     const N = Nav(); if (!N || !N.free) return; const fx_ = t.x + Math.sin(t.yaw) * (0.42 * t.h + 1.2), fz_ = t.z + Math.cos(t.yaw) * (0.42 * t.h + 1.2); if (N.free(fx_, fz_) || fz_ > -6) return;
     t.smashT = T + 5; const E = root.__E; if (!E) return; const hh = Math.min(4.8, 1.2 + 0.7 * t.h); const rr = 1.5 + 0.18 * t.h;
     if (bitesAt.some(b => Math.hypot(b[0] - fx_, b[1] - fz_) < 6)) return; E.holes = E.holes || []; if (E.holes.length >= 4) E.holes.shift(); bitesAt.push([fx_, fz_]); if (bitesAt.length > 4) bitesAt.shift();
-    E.holes.push([fx_ - rr, G().gh(fx_, fz_) + 0.9, fz_ - rr, fx_ + rr, G().gh(fx_, fz_) + 0.9 + hh, fz_ + rr]);
-    for (let i = 0; i < 16; i++) chunk([fx_ + (rnd() - 0.5) * rr, G().gh(fx_, fz_) + 1 + rnd() * hh, fz_ + (rnd() - 0.5) * rr], [(rnd() - 0.5) * 10 + Math.sin(t.yaw) * 5, 3 + rnd() * 8, (rnd() - 0.5) * 10 + Math.cos(t.yaw) * 5], 0.2 + rnd() * 0.45);
+    const hb = [fx_ - rr, G().gh(fx_, fz_) + 0.9, fz_ - rr, fx_ + rr, G().gh(fx_, fz_) + 0.9 + hh, fz_ + rr]; E.holes.push(hb);
+    (async () => { for (let k = 1; k <= 8; k++) { await sleep(150); const q = 1 + k * 0.09, hq = 1 + k * 0.18; hb[0] = fx_ - rr * q; hb[2] = fz_ - rr * q; hb[3] = fx_ + rr * q; hb[5] = fz_ + rr * q; hb[4] = hb[1] + hh * hq; if (k % 2) { chunk([fx_ + (rnd() - 0.5) * rr * 2, hb[1] + rnd() * hh * hq, fz_ + (rnd() - 0.5) * rr * 2], [(rnd() - 0.5) * 8, 1 + rnd() * 5, (rnd() - 0.5) * 8], 0.25 + rnd() * 0.5); dust([fx_, hb[1] + 1, fz_], 2, { speed: 6, up: 3, r: 2, gr: 3, l: 3, a: 0.45, spread: [rr * 2, hh, rr * 2], fz: 1.4 }); } } PILES.push({ x: fx_, y: G().gh(fx_, fz_) - 0.1, z: fz_, s: 0.2 + rr * 0.04, k: 1, h: 0.7, yaw: rnd() * TAU, tint: [1, 0.92, 0.84] }); if (PILES.length > 14) PILES.shift(); })();
+    for (let i = 0; i < 26; i++) chunk([fx_ + (rnd() - 0.5) * rr, G().gh(fx_, fz_) + 1 + rnd() * hh, fz_ + (rnd() - 0.5) * rr], [(rnd() - 0.5) * 10 + Math.sin(t.yaw) * 5, 3 + rnd() * 8, (rnd() - 0.5) * 10 + Math.cos(t.yaw) * 5], 0.2 + rnd() * 0.45);
     dust([fx_, G().gh(fx_, fz_) + 2, fz_], 8, { speed: 8, up: 4, r: 2.2, gr: 3, l: 3.5, a: 0.5, spread: [rr * 2, hh, rr * 2], fz: 1.4 }); au('stoneCrack', 1); au('debris', 1); const me = G().pos(); if (Math.hypot(me.x - fx_, me.z - fz_) < 30) ui('shake', 450);
   }
   function tStep(t, dt) {
@@ -201,9 +221,11 @@
       if (tg && t.eat > 1.9 && tg.mode === 'caught') { tg.mode = 'eaten'; if (tg.a) tg.a.hidden = true; au('screech', 0.5); }
       if (t.eat > 3.5) { t.mode = 'hunt'; t.rp = 0; t.target = null; }
     } else if (t.mode === 'swat') {                                         // a Titan swats at the player: real damage, a real chance to run
-      t.sw += dt; turnTo(t, Math.atan2(me.x - t.x, me.z - t.z), 4, dt); tClip(t, 'Zombie Attack', 1, Math.min(t.sw, 2.6));
-      if (!t.hit && t.sw > 0.95) { t.hit = true; const d = Math.hypot(me.x - t.x, me.z - t.z); if (d < 0.5 * t.h + 1.3 && !ride && performance.now() - (root.__lastRespawn || 0) > 6000) { try { root.__hurt && root.__hurt(48, 'titan'); } catch (e) { } au('thud', 1); au('hurt', 1); ui('shake', 500); } }
-      if (t.sw > 2.3) { t.mode = 'hunt'; t.rp = 0; t.atkCd = T + 1.6; }
+      t.sw += dt; turnTo(t, Math.atan2(me.x - t.x, me.z - t.z), 4, dt);
+      if (!t.ak || t.sw <= dt * 1.5) { const r = rnd(); t.ak = r < 0.4 ? AK.swat : r < 0.7 ? AK.combo : AK.head; }              // the arena Titan's own attack set: swat, back-hand combo, headbutt
+      const ak = t.ak; tClip(t, ak.clip, 1, Math.min(t.sw * ak.rate, 4.7));
+      if (!t.hit && t.sw > ak.hit) { t.hit = true; const d = Math.hypot(me.x - t.x, me.z - t.z); if (d < 0.5 * t.h + 1.3 && !ride && performance.now() - (root.__lastRespawn || 0) > 6000) { try { root.__hurt && root.__hurt(ak.dmg, 'titan'); } catch (e) { } au('thud', 1); au('hurt', 1); ui('shake', 500); } }
+      if (t.sw > ak.dur) { t.mode = 'hunt'; t.rp = 0; t.atkCd = T + 1.4 + rnd() * 0.5; t.ak = null; }
     } else if (t.mode === 'fall') {                                          // over the edge of the canal: down it goes
       t.fall += dt; tClip(t, 'Zombie Dying', 1, Math.min(t.fall * 1.1, 2.6)); a.vg = G_.gh(t.x, t.z) - Math.min(t.fall, 3.4) * (0.28 * t.h); if (t.fall > 3.6) { a.hidden = true; t.dead = true; }
     } else if (t.mode === 'stare') {                                        // the last Titan: it has seen the boat
@@ -244,7 +266,7 @@
     if (c.mode === 'idle') { if (c.t > 0.01 && (c.alarm != null)) { if (T >= c.alarm) { c.mode = 'react'; c.t = 0; c.rt = 0.4 + rnd() * 1.6; setClip(c, c.react === 'freeze' || c.react === 'stare' ? 'N:startle' : 'N:flinch', 1, true, 0); } } }
     else if (c.mode === 'react') {
       n.ct = c.t; if (c.react === 'stare') { turnTo(n, Math.atan2(K.gateX - n.x, 20 - n.z), 3, dt); } else if (c.react === 'turn') turnTo(n, Math.atan2(n.x - K.gateX, n.z - 10), 6, dt);
-      if (c.t > c.rt + (c.react === 'freeze' ? 1.8 : c.react === 'stare' ? 1.2 : 0)) { c.mode = 'flee'; c.t = 0; c.path = pathTo(n.x, n.z, K.bank[0] + (rnd() - 0.5) * 3, K.bank[1] + (rnd() - 0.5) * 3); c.pi = 0; c.re = 4; }
+      if (c.t > c.rt + (c.react === 'freeze' ? 1.8 : c.react === 'stare' ? 1.2 : 0)) { c.mode = 'flee'; c.t = 0; { const ds = dockSpot(); c.path = pathTo(n.x, n.z, ds[0], ds[1]); } c.pi = 0; c.re = 4; }
     } else if (c.mode === 'flee') {
       c.re -= dt; const pan = c.react === 'panic' && c.t < 1.0; setClip(c, c.spd > 3.3 ? 'N:kin_run' : 'N:sprint', 1, false);
       if (!c.path) { c.path = pathTo(n.x, n.z, K.bank[0], K.bank[1]); c.pi = 0; if (!c.path) c.path = [[K.bank[0], K.bank[1]]]; }
@@ -256,11 +278,16 @@
       turnTo(n, Math.atan2(dx, dz), 9, dt); const sp = c.spd * (pan ? 0.8 : 1), nx = n.x + Math.sin(n.yaw) * sp * dt, nz = n.z + Math.cos(n.yaw) * sp * dt;
       const N = Nav(); if (!N || N.free(nx, nz)) { n.x = nx; n.z = nz; } else { const s = N.slide ? N.slide(n.x, n.z, nx, nz) : null; if (s) { n.x = s[0] != null ? s[0] : s.x; n.z = s[1] != null ? s[1] : s.z; } }
       if (Math.hypot(tx - n.x, tz - n.z) < 1.4) { c.pi++; if (c.pi >= c.path.length) { c.mode = 'wait'; c.t = 0; } }
-      if (c.re <= 0) { c.re = 3.5; c.path = pathTo(n.x, n.z, K.bank[0] + (rnd() - 0.5) * 3, K.bank[1] + (rnd() - 0.5) * 3); c.pi = 0; }
+      if (c.re <= 0) { c.re = 3.5; { const ds = dockSpot(); c.path = pathTo(n.x, n.z, ds[0], ds[1]); } c.pi = 0; }
     } else if (c.mode === 'wait') { setClip(c, 'N:idle', 1, false); if (boat && boat.docked && c.fate === 'live') { c.mode = 'hop'; c.t = 0; c.h0 = [n.x, n.z]; c.seat = boat.seats++; } else if (c.t > 60) { c.t = 0; } turnTo(n, Math.atan2(boat ? boat.x - n.x : 0, boat ? boat.z - n.z : 1), 4, dt); }
     else if (c.mode === 'hop') {
-      const u = clamp(c.t / 1.0, 0, 1), sp = boat.spots[c.seat % boat.spots.length], p = boat.place(sp.x, sp.y, sp.z); n.x = lerp(c.h0[0], p.x, u); n.z = lerp(c.h0[1], p.z, u); if (a) { a.gy = lerp(G().gh(c.h0[0], c.h0[1]), p.y, u) + Math.sin(u * Math.PI) * 0.9; a.carried = true; a.noCollide = true; }
-      setClip(c, 'N:jog', 1, false); turnTo(n, Math.atan2(p.x - n.x, p.z - n.z), 8, dt); if (u >= 1) { c.mode = 'aboard'; c.aboard = true; boat.crowd++; setClip(c, c.seat % 3 === 0 ? 'N:sit' : (c.seat % 3 === 1 ? 'N:kin_idle' : 'N:relaxed'), 1, false); }
+      const sp = boat.spots[c.seat % boat.spots.length], p = boat.place(sp.x, sp.y, sp.z), gy0 = G().gh(c.h0[0], c.h0[1]);
+      // walk to the gangplank foot, up/down it, then onto the deck: a polyline, not a jump
+      const gs = DK ? DK.gs : [c.h0[0], c.h0[1]], gp = DK ? boat.place(DK.gl[0], DK.gl[1], DK.gl[2]) : p, pts = [[c.h0[0], c.h0[1], gy0], [gs[0], gs[1], DK ? DK.y + 0.11 : gy0], [gp.x, gp.z, gp.y], [p.x, p.z, p.y]];
+      let tot = 0; const seg = []; for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot += d; }
+      const dist = Math.min(tot, c.t * 3.4), u = dist / Math.max(tot, 0.01); let rem = dist, k = 0; while (k < seg.length - 1 && rem > seg[k]) { rem -= seg[k]; k++; } const f = seg[k] > 0 ? rem / seg[k] : 1;
+      n.x = lerp(pts[k][0], pts[k + 1][0], f); n.z = lerp(pts[k][1], pts[k + 1][1], f); if (a) { a.gy = lerp(pts[k][2], pts[k + 1][2], f); a.carried = true; a.noCollide = true; }
+      setClip(c, 'N:jog', 1, false); turnTo(n, Math.atan2(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]), 9, dt); if (u >= 1) { c.mode = 'aboard'; c.aboard = true; boat.crowd++; setClip(c, c.seat % 3 === 0 ? 'N:sit' : (c.seat % 3 === 1 ? 'N:kin_idle' : 'N:relaxed'), 1, false); }
     } else if (c.mode === 'aboard') {
       const sp = boat.spots[c.seat % boat.spots.length]; if (c.lx == null) { c.lx = sp.x; c.lz = sp.z; c.lt = 1 + rnd() * 3; c.lyaw = sp.yaw; c.mv = false; }
       if (c.seat % 3 !== 0) {                                                              // passengers do not freeze: they steady themselves, move about the deck, look at the Titans on the quay
@@ -323,6 +350,23 @@
   }
 
   /* ======================================================== the sequence ======================================================== */
+  /* the dock: a real wooden quay (planks, piles, bollards, crates, barrels, lamps, gangplank) built from engine meshes along the berth */
+  async function buildDock() {
+    const p3 = P3(); if (!p3 || !boat) return; await p3.init(); if (!p3.ready) return;
+    if (p3.dockBuilt()) { p3.dockHide(false); return; }
+    for (let i = 0; i < 40 && !boat.xf; i++) await sleep(100); if (!boat.xf) return;
+    const E = root.__E, cp = E.J.canalPath, pts = cp.pts, cum = cp.cum; let i = 1; while (i < cum.length - 1 && cum[i] < K.dockS) i++;
+    let ux = pts[i][0] - pts[i - 1][0], uz = pts[i][1] - pts[i - 1][1]; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+    const f = (K.dockS - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]), cx = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, cz = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f;
+    const sg = ((K.bank[0] - cx) * -uz + (K.bank[1] - cz) * ux) >= 0 ? 1 : -1, WX = -uz * sg, WZ = ux * sg, HW = 7.9;
+    // slide along the canal so the dock's middle sits at the bank point, edge exactly on the quay wall
+    const t = (K.bank[0] - cx) * ux + (K.bank[1] - cz) * uz, ox = cx + ux * t + WX * HW, oz = cz + uz * t + WZ * HW;
+    let y = -1e9; for (let w = 0.5; w <= 5.5; w += 1) for (let u = -8; u <= 8; u += 4) y = Math.max(y, G().gh(ox + ux * u + WX * w, oz + uz * u + WZ * w) || 0);
+    // the gunwale point of the boat nearest the quay
+    const a = boat.place(1.5, K.deck, 0), c2 = boat.place(-1.5, K.deck, 0), da = (a.x - ox) * WX + (a.z - oz) * WZ, dc = (c2.x - ox) * WX + (c2.z - oz) * WZ, gl = da > dc ? [1.5, K.deck, 0] : [-1.5, K.deck, 0], gp = boat.place(gl[0], gl[1], gl[2]);
+    p3.dock({ x: ox, z: oz, ux, uz, out: sg, y, gang: [gp.x, gp.y, gp.z] });
+    DK = { x: ox, z: oz, ux, uz, WX, WZ, y, gl, gs: [ox + ux * 0.4 + WX * 0.5, oz + uz * 0.4 + WZ * 0.5], gang: [gp.x, gp.y, gp.z] };
+  }
   async function prepare(o) {
     const me0 = G().pos(); host.setHourForBreach && host.setHourForBreach();
     const keys = ['colossal2'].concat(TKEYS); await host.ensureModels(keys);
@@ -333,7 +377,7 @@
     for (let i = 0; i < 12; i++) { await sleep(250); }
     adopt(); void me0;
     try { S.quests.start('breach_escape'); S.state.trackId = 'breach_escape'; } catch (e) { }
-    quest = true; root.__respawnAt = [K.plaza[0] + 6, K.plaza[1] - 8]; boat = boatSetup();
+    quest = true; root.__respawnAt = [K.plaza[0] + 6, K.plaza[1] - 8]; boat = boatSetup(); try { await buildDock(); } catch (e) { console.warn('[breach] dock', e); }
     try {                                                                                  // Hannes' horse: running on foot gets you caught, so the stable's rental horse is lent to you for the escape
       const Hs = S.horse; if (Hs && Hs.horses && Hs.horses.length && Hs.rentable && Hs.rentable()) {
         const sv = Hs.sv(), h = Hs.horses.find(x => x.id === Hs.RENT_ID), now = (S.state && S.state.playSec) || 0; sv.rent = { id: Hs.RENT_ID, until: now + 1500, warn: 1 }; Hs.applyOwned();
@@ -436,7 +480,7 @@
   B.abort = async function (restore) {
     ending = true; try { camOff(); lockOn(false); } catch (e) { }
     for (const t of titans) { try { root.__actors.remove(t.a.id); } catch (e) { } } titans.length = 0; killColossal(); release(); root.__respawnAt = null; try { setHole(0); if (root.__E) root.__E.holes = []; bitesAt.length = 0; } catch (e) { }
-    if (boat) { boat.b.lat = 0; boat.b.speed = 1.3; boat = null; } ride = null; grade.dark = grade.heat = grade.sky = grade.ball = 0; ovClose(); B.running = false; ph = 0;
+    try { P3() && P3().dockBuilt() && P3().dockHide(true); } catch (e) { } DK = null; if (boat) { boat.b.lat = 0; boat.b.speed = 1.3; boat = null; } ride = null; grade.dark = grade.heat = grade.sky = grade.ball = 0; ovClose(); B.running = false; ph = 0;
     if (restore && snap) {
       for (const k of Object.keys(S.state)) delete S.state[k]; Object.assign(S.state, JSON.parse(JSON.stringify(snap.state))); try { G().teleport(snap.pos.x, snap.pos.z, snap.yaw, 0.1); } catch (e) { }
       try { S.emit('clock', S.state.clock.hour); } catch (e) { } snap = null;
@@ -449,6 +493,6 @@
     try { for (const id of Object.keys(S.state.quests || {})) { if (id === 'breach_escape') delete S.state.quests[id]; } } catch (e) { }
     await B.start({ dev: true });
   };
-  B._dbg = () => ({ titans, civs, boat, ph, chunks, K, col, get hole() { return hole; }, T, get ride() { return ride; }, deck() { try { const q = boat.place(0, K.deck, 0), q2 = boat.place(0, 0, 0); return [q.y, q2.y, G().pos().y, root.__actors.HH]; } catch (e) { return String(e); } } });
+  B._dbg = () => ({ get DK() { return DK; }, p3: P3() ? { ready: P3().ready, dock: P3().dockBuilt(), hid: root.__E && root.__E.hidden ? [...root.__E.hidden].join(",") : "" } : null, titans, civs, boat, ph, chunks, K, col, get hole() { return hole; }, T, get ride() { return ride; }, deck() { try { const q = boat.place(0, K.deck, 0), q2 = boat.place(0, 0, 0); return [q.y, q2.y, G().pos().y, root.__actors.HH]; } catch (e) { return String(e); } } });
   S.ready && S.ready('breach');
 })(typeof window !== 'undefined' ? window : globalThis);

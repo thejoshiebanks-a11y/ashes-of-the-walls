@@ -165,6 +165,10 @@
    {
     "op": "quest.start",
     "id": "d3_farewells"
+   },
+   {
+    "op": "quest.start",
+    "id": "d3_horse"
    }
   ]
  },
@@ -469,6 +473,36 @@
   "reward": {
    "coins": 0,
    "xp": 0
+  }
+ },
+ "d3_horse": {
+  "title": "A horse for tomorrow",
+  "kind": "side",
+  "act": "prologue",
+  "summary": "Wendel's stable rents out a plain mare by the hour. If anything ever goes wrong in the district, you will want something faster than your own legs.",
+  "objectives": [
+   {
+    "id": "rent",
+    "text": "Rent a horse at the farm stable",
+    "marker": "stable_pt",
+    "on": "horse:rented"
+   },
+   {
+    "id": "mount",
+    "text": "Mount the horse",
+    "marker": "stable_pt",
+    "on": "horse:mount"
+   }
+  ],
+  "onComplete": [
+   {
+    "op": "toast",
+    "text": "Journal updated: A horse for tomorrow"
+   }
+  ],
+  "reward": {
+   "coins": 10,
+   "xp": 30
   }
  }
 }

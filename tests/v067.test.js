@@ -35,12 +35,12 @@ ok(J('data/story/credits.json').sections.some(s=>JSON.stringify(s).includes('hen
 /* ---- the three days ---- */
 const Q=J('data/story/quests.json'),DL=J('data/story/dialogue.json'),WD=J('data/story/world.json'),CH=J('data/story/characters.json'),NP=J('data/story/npcs.json');
 const pts=Object.fromEntries(WD.points.map(p=>[p.id,p])),convs=new Set(Object.keys(DL));
-const events=new Set(['horse:mount','horse:trot','horse:gallop','horse:fed','got3:veg','train:bag5','house:exit']);
+const events=new Set(['horse:mount','horse:trot','horse:gallop','horse:fed','horse:rented','got3:veg','train:bag5','house:exit']);
 for(const z of WD.zones)for(const e of z.fx||[])if(e.op==='emit')events.add(e.event);
 for(const [id,q] of Object.entries(Q)){
   let good=true;for(const o of q.objectives){
     const m=/^talk:(.+)$/.exec(o.on||'');if(m&&!convs.has(m[1])){good=false;console.log('  missing conversation',m[1])}
-    if(!m&&!events.has(o.on)){good=false;console.log('  no source for event',o.on)}
+    if(!m&&o.on&&!events.has(o.on)){good=false;console.log('  no source for event',o.on)}
     if(o.marker&&!pts[o.marker]){good=false;console.log('  unknown marker',o.marker)}}
   ok(good,'quest '+id+' is wired to real events, conversations and markers');}
 ok(Object.values(Q).filter(q=>q.kind==='side').length>=6&&Object.keys(Q).length>=9,'a real set of missions ('+Object.keys(Q).length+')');

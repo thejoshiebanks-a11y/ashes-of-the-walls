@@ -366,6 +366,24 @@ class Engine{
   this.draws=J.draws;this.collide=J.collide;
   onprog&&onprog('Ready',1);
  }
+ /* runtime meshes (0.9.78 r3): append a static/instanced mesh to the district buffers.
+    addMesh(name,{v:Float32Array(8/vertex: pos,nrm,uv), idx:Uint32Array, mat:index into J.mats | {tex:texIndex|-1,color}, cap:instance capacity})
+    returns {set(f32 of 16/instance, count, bb)}; instances are rows [R00 R01 R02 px | R10 R11 R12 py | R20 R21 R22 pz | tr tg tb 1]. Hide/show with E.hidden (a Set of mesh names). */
+ addMesh(name,o){const gl=this.gl,J=this.J;if(J.geoms[name])return J.geoms[name].h;
+  const nv=o.v.length>>3,ni=o.idx.length;let mi=o.mat;if(typeof mi==='object'){mi=J.mats.length;J.mats.push({name:name,tex:mi0(o.mat.tex),color:o.mat.color||[1,1,1],cut:o.mat.cut||0,dbl:true,spec:0,norm:-1,uvs:1,kind:0})}
+  function mi0(t){return t==null?-1:t}
+  const v0=this._vb.length/36,i0=this._ib.length,inst0=this._inst.length/16,cap=o.cap||1;
+  const vb=new Uint8Array(this._vb.length+nv*36);vb.set(this._vb);const vf=new Float32Array(vb.buffer),vu=new Uint32Array(vb.buffer);let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+  for(let q=0;q<nv;q++){const w=(v0+q)*9;for(let k=0;k<8;k++)vf[w+k]=o.v[q*8+k];vu[w+8]=0xffffffff;for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],o.v[q*8+k]);mx[k]=Math.max(mx[k],o.v[q*8+k])}}
+  const ib=new Uint32Array(this._ib.length+ni);ib.set(this._ib);ib.set(o.idx,i0);
+  const inst=new Float32Array(this._inst.length+cap*16);inst.set(this._inst);
+  this._vb=vb;this._ib=ib;this._inst=inst;
+  gl.bindBuffer(gl.ARRAY_BUFFER,this.vbuf);gl.bufferData(gl.ARRAY_BUFFER,vb,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.ibuf);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ib,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,this.instbuf);gl.bufferData(gl.ARRAY_BUFFER,inst,gl.DYNAMIC_DRAW);
+  const g={v:v0,vn:nv,i:i0,in:ni,mat:mi,bb:[mn[0],mn[1],mn[2],mx[0],mx[1],mx[2]]};const ch={bb:[-1,-1,-1,-1,-1,-1],o:inst0,n:0};const d={g:name,chunks:[ch]};
+  const h={g,ch,d,set:(f,n,bb)=>{n=Math.min(n,cap);inst.set(f.subarray?f.subarray(0,n*16):f.slice(0,n*16),inst0*16);gl.bindBuffer(gl.ARRAY_BUFFER,this.instbuf);gl.bufferSubData(gl.ARRAY_BUFFER,inst0*64,inst,inst0*16,n*16);ch.n=n;ch.bb=bb||[-1e4,-1e3,-1e4,1e4,1e3,1e4]}};
+  g.h=h;J.geoms[name]=g;J.draws.push(d);return h}
  setGeomPtr(g){const gl=this.gl,S=36,o=g.v*S;gl.bindBuffer(gl.ARRAY_BUFFER,this.vbuf);
   gl.vertexAttribPointer(0,3,gl.FLOAT,false,S,o);gl.vertexAttribPointer(1,3,gl.FLOAT,false,S,o+12);gl.vertexAttribPointer(2,2,gl.FLOAT,false,S,o+24);gl.vertexAttribPointer(3,4,gl.UNSIGNED_BYTE,true,S,o+32)}
  setInstPtr(off){const gl=this.gl;gl.bindBuffer(gl.ARRAY_BUFFER,this.instbuf);const S=64,o=off*S;

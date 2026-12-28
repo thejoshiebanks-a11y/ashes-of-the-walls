@@ -137,7 +137,7 @@
    "id": "anchor_gate",
    "char": "anchor",
    "x": -5,
-   "z": -46,
+   "z": -72,
    "r": 4.5,
    "show": "day==3 and obj.d3_last.ribbons and not talked_anchor_gate and (hour>=17 or hour<5)",
    "talk": [

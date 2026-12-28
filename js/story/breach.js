@@ -11,18 +11,19 @@
   const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; };
   /* ---------------- fixed places (measured in the engine) ---------------- */
   const K = {
-    gateX: 0, wallZ0: 0.1, wallZ1: 13.2, colZ: 27.4, colH: 62, plaza: [0, -34],
+    gateX: 0, wallZ0: 0.1, wallZ1: 13.2, colZ: 27.4, colH: 62, plaza: [0, -72],
     dockS: 288.2, dockLat: -3.2, bank: [96.7, -59.8], dockDir: -1,                 // the berth: the straight reach of the canal at x~95, the gate-side bank, bow pointing east (away from the gate)
     deck: 1.0
   };
   let host = null, snap = null, T = 0, loopOn = false, cv = null, g = null, CW = 0, CH = 0, raf = 0, lastT = 0, fxL = null;
   const chunks = [], civs = [], titans = [], H = { project: (x, y, z) => host.project(x, y, z) };
-  let col = null, hole = 0, grade = { dark: 0, heat: 0, ember: 0, sky: 0 }, ph = 0, hookT = 0, boat = null, quest = null, ending = false;
+  let col = null, hole = 0, grade = { dark: 0, heat: 0, ember: 0, sky: 0, ball: 0 }, ph = 0, hookT = 0, boat = null, quest = null, ending = false;
   const G = () => host.G;
   const world = () => root.__world;
 
   /* ======================================================== overlay: smoke, fire, lightning, debris, light ======================================================== */
-  function ovOpen() {
+  let ATL = null; function atlas() { if (ATL) return ATL; ATL = new Image(); ATL.src = 'assets/debris/stones.jpg'; return ATL; }
+  function ovOpen() { atlas();
     if (cv) return; cv = doc.createElement('canvas'); cv.id = 'sv-breach-fx'; cv.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3'; doc.body.appendChild(cv); g = cv.getContext('2d');
     fxL = { puffs: S.fx.puffs(H), bolts: S.fx.bolts(H), shocks: S.fx.shocks(H), flashes: S.fx.flashes(), rays: S.fx.rays(H) };
     resize(); root.addEventListener('resize', resize); T = 0; lastT = performance.now(); loopOn = true; raf = root.requestAnimationFrame(loop);
@@ -30,6 +31,20 @@
   function ovClose() { loopOn = false; if (raf) root.cancelAnimationFrame(raf); root.removeEventListener('resize', resize); if (cv && cv.parentNode) cv.parentNode.removeChild(cv); cv = g = fxL = null; chunks.length = 0; }
   function resize() { if (!cv) return; const k = Math.min(1, 900 / Math.max(root.innerWidth, 1)); CW = Math.max(320, Math.round(root.innerWidth * k)); CH = Math.round(root.innerHeight * k); cv.width = CW; cv.height = CH; }
   const scr = (x, y, z) => { const p = host.project(x, y, z); if (!p || p.cw <= 0.05) return null; return { x: (p.cx / p.cw * 0.5 + 0.5) * CW, y: (0.5 - p.cy / p.cw * 0.5) * CH, w: p.cw }; };
+  /* the transformation's lightning ball (as in the anime): a white-gold plasma sphere that swells behind the wall top, with a halo, ragged rays and arcs; it is clipped to the sky above the wall so it reads as being BEHIND the wall */
+  function drawBall(k) {
+    const c = scr(K.gateX, 52, 17), wt = scr(K.gateX, 47.2, 13); if (!c || !wt) return; const R = Math.max(CH * 0.05, (CH * 0.5 / Math.max(c.w, 1)) * 30) * k, cx = c.x, cy = c.y;
+    g.save(); g.beginPath(); g.rect(0, 0, CW, wt.y + 2); g.clip(); g.globalCompositeOperation = 'lighter';
+    let r = g.createRadialGradient(cx, cy, 0, cx, cy, R * 5.5); r.addColorStop(0, 'rgba(255,225,120,' + (0.55 * k).toFixed(3) + ')'); r.addColorStop(0.3, 'rgba(255,160,40,' + (0.32 * k).toFixed(3) + ')'); r.addColorStop(1, 'rgba(255,90,10,0)'); g.fillStyle = r; g.fillRect(0, 0, CW, CH);
+    const n = 46; g.lineCap = 'round';
+    for (let i = 0; i < n; i++) {                                           // ragged branching arcs flung off the ball
+      const a0 = i / n * 6.2832 + Math.sin(T * 1.7 + i * 2.1) * 0.05, len = R * (2.2 + 3.6 * ((i * 7919 % 13) / 13)) * (0.7 + 0.3 * Math.sin(T * 9 + i)), seg = 7; let x = cx + Math.cos(a0) * R * 0.9, y = cy + Math.sin(a0) * R * 0.9, a = a0;
+      g.beginPath(); g.moveTo(x, y); for (let s = 1; s <= seg; s++) { a += (Math.sin(T * 13 + i * 3.7 + s * 1.9)) * 0.55; x += Math.cos(a) * len / seg; y += Math.sin(a) * len / seg; g.lineTo(x, y); }
+      g.strokeStyle = 'rgba(255,236,170,' + (0.5 * k * (0.5 + 0.5 * Math.sin(T * 17 + i * 1.3))).toFixed(3) + ')'; g.lineWidth = Math.max(1, R * 0.045); g.stroke(); g.strokeStyle = 'rgba(255,255,255,' + (0.55 * k).toFixed(3) + ')'; g.lineWidth = Math.max(0.6, R * 0.014); g.stroke();
+    }
+    r = g.createRadialGradient(cx, cy, 0, cx, cy, R * 1.5); r.addColorStop(0, 'rgba(255,255,255,' + Math.min(1, k * 1.3).toFixed(3) + ')'); r.addColorStop(0.35, 'rgba(255,248,200,' + (0.95 * k).toFixed(3) + ')'); r.addColorStop(0.62, 'rgba(255,196,70,' + (0.7 * k).toFixed(3) + ')'); r.addColorStop(1, 'rgba(255,120,20,0)'); g.fillStyle = r; g.beginPath(); g.arc(cx, cy, R * 1.5, 0, 6.2832); g.fill();
+    g.restore();
+  }
   function loop(now) {
     if (!loopOn) return; raf = root.requestAnimationFrame(loop); const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; T += dt;
     try { tick(dt); } catch (e) { if (!B._err) { B._err = 1; console.error('[breach] tick', e); } }
@@ -37,6 +52,7 @@
     g.clearRect(0, 0, CW, CH);
     if (grade.sky > 0.01) { g.globalCompositeOperation = 'lighter'; const sg = g.createLinearGradient(0, 0, 0, CH * 0.75); sg.addColorStop(0, 'rgba(255,168,48,' + (grade.sky * 0.5).toFixed(3) + ')'); sg.addColorStop(0.55, 'rgba(255,110,30,' + (grade.sky * 0.22).toFixed(3) + ')'); sg.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = sg; g.fillRect(0, 0, CW, CH); g.globalCompositeOperation = 'source-over'; }
     if (grade.dark > 0.01) { g.fillStyle = 'rgba(8,10,22,' + (grade.dark * 0.5).toFixed(3) + ')'; g.fillRect(0, 0, CW, CH); }
+    if (grade.ball > 0.01) drawBall(grade.ball);
     fxL.rays.draw(g, CW, CH); fxL.puffs.draw(g, CW, CH, occ); drawChunks(); fxL.bolts.draw(g, CW, CH); fxL.shocks.draw(g, CW, CH);
     if (grade.heat > 0.01) { g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(CW / 2, CH * 0.42, CH * 0.1, CW / 2, CH * 0.5, CH * 0.95); gr.addColorStop(0, 'rgba(255,120,40,' + (grade.heat * 0.16).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(120,20,0,' + (grade.heat * 0.2).toFixed(3) + ')'); g.fillStyle = gr; g.fillRect(0, 0, CW, CH); g.globalCompositeOperation = 'source-over';
       const hz = Math.sin(T * 6) * 0.5 + 0.5; g.fillStyle = 'rgba(255,200,140,' + (grade.heat * 0.025 * hz).toFixed(4) + ')'; for (let i = 0; i < 6; i++) g.fillRect(0, CH * (0.15 + i * 0.12) + Math.sin(T * 3 + i) * 5, CW, 3); }
@@ -49,7 +65,7 @@
   function chunk(p, v, s, o) {
     if (chunks.length > 280) chunks.shift(); o = o || {}; let r = rnd() * 15, ty = 0; for (let i = 0; i < CT.length; i++) { r -= CT[i].w; if (r <= 0) { ty = i; break; } }
     const tone = 0.7 + rnd() * 0.4, base = CT[ty].c, sd = [], nv = 5 + ((rnd() * 3) | 0); for (let i = 0; i < nv; i++) sd.push([0.55 + rnd() * 0.5, 0.45 + rnd() * 0.55]);
-    chunks.push({ p: p.slice(), v: v.slice(), r: rnd() * TAU, sp: (rnd() - 0.5) * 9, s, ty, sd, c: [Math.round(base[0] * tone), Math.round(base[1] * tone), Math.round(base[2] * tone)], t: 0, rest: !!o.rest, life: o.life || (30 + rnd() * 20) });
+    chunks.push({ tx: (rnd() * 3) | 0, ox: rnd(), oy: rnd(), p: p.slice(), v: v.slice(), r: rnd() * TAU, sp: (rnd() - 0.5) * 9, s, ty, sd, c: [Math.round(base[0] * tone), Math.round(base[1] * tone), Math.round(base[2] * tone)], t: 0, rest: !!o.rest, life: o.life || (30 + rnd() * 20) });
   }
   function stepChunks(dt) {
     for (let i = chunks.length - 1; i >= 0; i--) {
@@ -64,6 +80,7 @@
       const fade = c.life - c.t < 3 ? clamp((c.life - c.t) / 3, 0, 1) : 1; g.save(); g.globalAlpha = fade; g.translate(a.x, a.y); g.rotate(c.r);
       const n = c.sd.length; g.beginPath(); for (let i = 0; i < n; i++) { const an = i / n * TAU, rr = c.sd[i]; g.lineTo(Math.cos(an) * pr * rr[0] * 0.9, Math.sin(an) * pr * rr[1] * 0.62); } g.closePath();
       const lg = g.createLinearGradient(0, -pr * 0.6, 0, pr * 0.6); lg.addColorStop(0, 'rgb(' + Math.min(255, c.c[0] + 34) + ',' + Math.min(255, c.c[1] + 30) + ',' + Math.min(255, c.c[2] + 26) + ')'); lg.addColorStop(1, 'rgb(' + Math.round(c.c[0] * 0.55) + ',' + Math.round(c.c[1] * 0.55) + ',' + Math.round(c.c[2] * 0.55) + ')'); g.fillStyle = lg; g.fill();
+      if (ATL && ATL.complete && ATL.naturalWidth && pr > 3) { g.save(); g.clip(); const sw = 384 * (0.18 + (c.ox % 1) * 0.2); g.globalCompositeOperation = 'multiply'; g.globalAlpha = fade * 0.9; g.drawImage(ATL, c.tx * 384 + c.ox * (384 - sw), c.oy * (384 - sw), sw, sw, -pr, -pr, pr * 2, pr * 2); g.globalCompositeOperation = 'source-over'; g.globalAlpha = fade * 0.28; g.fillStyle = 'rgb(' + c.c[0] + ',' + c.c[1] + ',' + c.c[2] + ')'; g.fillRect(-pr, -pr, pr * 2, pr * 2); g.restore(); }
       if (pr > 4) { g.strokeStyle = 'rgba(20,14,10,0.55)'; g.lineWidth = Math.max(1, pr * 0.05); g.stroke(); if (c.ty === 2) { g.strokeStyle = 'rgba(200,190,170,0.55)'; g.beginPath(); g.moveTo(-pr * 0.6, 0); g.lineTo(pr * 0.6, 0); g.moveTo(-pr * 0.1, -pr * 0.3); g.lineTo(-pr * 0.1, 0); g.stroke(); } else if (c.ty === 3) { g.strokeStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.moveTo(-pr * 0.7, -pr * 0.12); g.lineTo(pr * 0.7, -pr * 0.1); g.moveTo(-pr * 0.7, pr * 0.14); g.lineTo(pr * 0.7, pr * 0.16); g.stroke(); } else { g.strokeStyle = 'rgba(255,240,215,0.25)'; g.beginPath(); g.moveTo(-pr * 0.5, -pr * 0.2); g.lineTo(pr * 0.1, -pr * 0.28); g.stroke(); } }
       g.restore();
     }
@@ -245,7 +262,11 @@
       const u = clamp(c.t / 1.0, 0, 1), sp = boat.spots[c.seat % boat.spots.length], p = boat.place(sp.x, sp.y, sp.z); n.x = lerp(c.h0[0], p.x, u); n.z = lerp(c.h0[1], p.z, u); if (a) { a.gy = lerp(G().gh(c.h0[0], c.h0[1]), p.y, u) + Math.sin(u * Math.PI) * 0.9; a.carried = true; a.noCollide = true; }
       setClip(c, 'N:jog', 1, false); turnTo(n, Math.atan2(p.x - n.x, p.z - n.z), 8, dt); if (u >= 1) { c.mode = 'aboard'; c.aboard = true; boat.crowd++; setClip(c, c.seat % 3 === 0 ? 'N:sit' : (c.seat % 3 === 1 ? 'N:kin_idle' : 'N:relaxed'), 1, false); }
     } else if (c.mode === 'aboard') {
-      const sp = boat.spots[c.seat % boat.spots.length], p = boat.place(sp.x, sp.y, sp.z); n.x = p.x; n.z = p.z; n.yaw = boat.yaw + sp.yaw; const act = n.actor; if (act) { act.gy = p.y; act.carried = true; act.noCollide = true; }
+      const sp = boat.spots[c.seat % boat.spots.length]; if (c.lx == null) { c.lx = sp.x; c.lz = sp.z; c.lt = 1 + rnd() * 3; c.lyaw = sp.yaw; c.mv = false; }
+      if (c.seat % 3 !== 0) {                                                              // passengers do not freeze: they steady themselves, move about the deck, look at the Titans on the quay
+        c.lt -= dt; if (c.mv) { const dx = c.gx - c.lx, dz = c.gz - c.lz, d = Math.hypot(dx, dz); if (d < 0.15) { c.mv = false; c.lt = 2 + rnd() * 5; setClip(c, c.seat % 3 === 1 ? 'N:kin_idle' : 'N:relaxed', 1, false); } else { c.lx += dx / d * 0.85 * dt; c.lz += dz / d * 0.85 * dt; c.lyaw = Math.atan2(dx, dz); } }
+        else if (c.lt <= 0) { c.gx = (rnd() - 0.5) * 3.0; c.gz = -6.5 + rnd() * 14; c.mv = true; setClip(c, 'N:jog', 0.6, false); } }
+      const p = boat.place(c.lx, sp.y, c.lz); n.x = p.x; n.z = p.z; n.yaw = boat.yaw + c.lyaw; const act = n.actor; if (act) { act.gy = p.y; act.carried = true; act.noCollide = true; }
     } else if (c.mode === 'caught') { setClip(c, 'N:flinch', 1, true, c.t * 0.6); }
     else if (c.mode === 'eaten') { if (a) a.hidden = true; n.inside = true; }
     if (a && c.mode !== 'eaten') { a.x = n.x; a.z = n.z; a.yaw = n.yaw; }
@@ -322,16 +343,16 @@
     } catch (e) { }
   }
   /* director camera: a far, high view from inside the district so the whole wall, the sky and the Colossal are in frame; the player keeps control (the joystick still walks, the camera simply does not follow while the scene plays) */
-  const VANT = () => { const me = G().pos(); return { p: [clamp(me.x * 0.5, -24, 24) - 6, 11, Math.min(me.z - 36, -70)], t: [0, 50, 22] }; };
+  const VANT = () => { const me = G().pos(); return { p: [clamp(me.x * 0.5, -24, 24) - 3, 8, Math.min(me.z - 12, -80)], t: [0, 58, 22] }; };
   async function phase1() {                                              // the strike, the burst: the player keeps control
-    ph = 1; grade.dark = 0; au('rumble', 1); au('wind', 0.2); say('The sky is wrong…', 2600); const me = G().pos(); fsm('play'); const V = VANT(); cam(V.p, V.t, 1.2);
-    for (let i = 0; i < 24; i++) { grade.dark = i / 24 * 0.8; grade.sky = i / 24 * 0.5; cam(V.p, [0, 50 + i * 0.1, 22], 1.2); await sleep(60); }
+    ph = 1; grade.dark = 0; au('rumble', 1); au('wind', 0.2); say('The sky is wrong…', 2600); const me = G().pos(); fsm('play'); const V = VANT(); cam(V.p, V.t, 1.35);
+    for (let i = 0; i < 24; i++) { grade.dark = i / 24 * 0.8; grade.sky = i / 24 * 0.5; cam(V.p, [0, 58 + i * 0.1, 22], 1.35); await sleep(60); }
     au('thunder', 0.7); bolt(-16, 16, 52, 2); await sleep(1100); au('lightning'); bolt(18, 20, 52, 3); fxL.flashes.add({ peak: 0.5, dur: 0.5 }); ui('shake', 600);
     for (const c of civs) c.alarm = T + 99; await sleep(1200);
     // the transformation: the sky turns yellow, one huge bolt lands behind the gate, the world whites out, then the burst
-    au('plasmaCharge', 1); au('riser', 1); fxL.rays.set([K.gateX, 50, 24], T, 2.6, 1.4); for (let i = 0; i < 20; i++) { grade.sky = 0.5 + i / 20 * 0.5; await sleep(45); }
+    au('plasmaCharge', 1); au('riser', 1); (async () => { for (let i = 0; i <= 40; i++) { grade.ball = Math.pow(i / 40, 1.4); await sleep(45); } })(); fxL.rays.set([K.gateX, 50, 24], T, 2.6, 1.4); for (let i = 0; i < 20; i++) { grade.sky = 0.5 + i / 20 * 0.5; await sleep(45); }
     megaBolt(K.gateX, 24, 47); flash(0.8, 0.5); au('lightning'); await sleep(240); megaBolt(K.gateX + 2, 25, 47); flash(1, 0.7); au('lightning'); await sleep(200); bolt(K.gateX - 6, 24, 47, 6); bolt(K.gateX + 7, 26, 47, 5); await sleep(260);
-    flash(1, 1.6); au('boom', 1.5); au('thunder', 1); ui('shake', 1800); ui('flash', 1100); grade.heat = 1;
+    flash(1, 1.6); grade.ball = 1.6; (async () => { for (let i = 0; i < 30; i++) { grade.ball = Math.max(0, 1.6 - i / 30 * 1.6); await sleep(70); } grade.ball = 0; })(); au('boom', 1.5); au('thunder', 1); ui('shake', 1800); ui('flash', 1100); grade.heat = 1;
     fxL.shocks.add({ c: [K.gateX, 2, 24], v: 160, life: 2.4 }); fxL.shocks.add({ c: [K.gateX, 2, 24], v: 95, life: 3 });
     fire([K.gateX, 50, 26], 20, { speed: 20, up: 18, r: 8, gr: 6, l: 3.2, a: 0.85, spread: [34, 14, 8] }); fire([K.gateX, 56, 26], 14, { speed: 14, up: 24, r: 10, gr: 4, l: 3, a: 0.8, spread: [18, 10, 6] }); steam([K.gateX, 52, 26], 16, { speed: 16, up: 10, r: 10, gr: 6, l: 6, a: 0.5, spread: [50, 10, 8] });
     smoke([K.gateX, 50, 24], 12, { speed: 8, up: 10, r: 10, gr: 5, l: 12, a: 0.42, spread: [56, 8, 10] }); embers([K.gateX, 44, 25], 40, { speed: 34, up: 40, r: 0.5, gr: 0, l: 5, a: 1, spread: [12, 22, 10] });
@@ -341,7 +362,7 @@
   }
   async function phase2() {                                              // the slow-motion reveal
     ph = 2; fsm('play'); await spawnColossal(); const t0 = T; let V = VANT();
-    cam(V.p, [0, 50, 22], 1.2); fxL.rays.set([K.gateX, 50, 24], T, 4, 1.0);
+    cam(V.p, [0, 58, 22], 1.35); fxL.rays.set([K.gateX, 50, 24], T, 4, 1.0);
     // the rise (C2:in), at about a quarter of speed
     const dur = 6.4; while (T - t0 < dur) { const u = (T - t0) / dur; col.vg = G().gh(K.gateX, K.colZ) - 50 * Math.pow(1 - clamp(u * 1.08, 0, 1), 2.2); colClip('idle', 0.4 + u * 0.5); cam([V.p[0] + u * 6, V.p[1] - u * 2, V.p[2] + u * 8], [0, lerp(50, 56, u), 22], lerp(1.2, 1.08, u)); if (rnd() < 0.1) steam([K.gateX + (rnd() > 0.5 ? 1 : -1) * (24 + rnd() * 14), 48 + rnd() * 10, 24], 1, { speed: 3, up: 4, r: 7, gr: 4, l: 5, a: 0.35, spread: [6, 4, 4] }); grade.heat = 0.85; await sleep(16); }
     au('titanRoar', 1); ui('shake', 2400); const t1 = T, rd = 4.4; while (T - t1 < rd) { const u = (T - t1) / rd; colClip('jt_roar', u * 86 / 30); cam([V.p[0] + 6 + u * 2, V.p[1] - 2, V.p[2] + 8], [0, 56 + u * 3, 22], 1.08 - u * 0.06); if (rnd() < 0.25) fire([K.gateX + (rnd() > 0.5 ? 1 : -1) * (20 + rnd() * 12), 48 + rnd() * 12, 24], 1, { speed: 6, up: 8, r: 7, gr: 5, l: 2.4, a: 0.5, spread: [14, 8, 8] }); await sleep(16); }
@@ -415,7 +436,7 @@
   B.abort = async function (restore) {
     ending = true; try { camOff(); lockOn(false); } catch (e) { }
     for (const t of titans) { try { root.__actors.remove(t.a.id); } catch (e) { } } titans.length = 0; killColossal(); release(); root.__respawnAt = null; try { setHole(0); if (root.__E) root.__E.holes = []; bitesAt.length = 0; } catch (e) { }
-    if (boat) { boat.b.lat = 0; boat.b.speed = 1.3; boat = null; } ride = null; grade.dark = grade.heat = grade.sky = 0; ovClose(); B.running = false; ph = 0;
+    if (boat) { boat.b.lat = 0; boat.b.speed = 1.3; boat = null; } ride = null; grade.dark = grade.heat = grade.sky = grade.ball = 0; ovClose(); B.running = false; ph = 0;
     if (restore && snap) {
       for (const k of Object.keys(S.state)) delete S.state[k]; Object.assign(S.state, JSON.parse(JSON.stringify(snap.state))); try { G().teleport(snap.pos.x, snap.pos.z, snap.yaw, 0.1); } catch (e) { }
       try { S.emit('clock', S.state.clock.hour); } catch (e) { } snap = null;

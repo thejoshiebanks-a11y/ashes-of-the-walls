@@ -37,3 +37,5 @@ Townspeople (v0.9.39). The living town (civilian routines, props and animations)
 
 
 - Fat, Skinny, Muscular, Big-Headed, Smiling and Bearded Titans: AoTWA - Titans pack (supplied by the project owner; fan project, non-commercial)
+
+- Debris stone texture (assets/debris/stones.jpg): from dirty_stones_pile.glb supplied by the project owner

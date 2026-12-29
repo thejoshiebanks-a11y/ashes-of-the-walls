@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.78 (round 11)
+- Reverted the round-10 swap: the full Titan cast is back (smile, skinny, fat, muscular, bighead, beard plus three arena bodies); all keep the arena-proportion stride from round 9.
+- game.js `titanLimbs`: on EVERY Titan clip (walk, run, idle, attacks, eat) the wrists are held in line with the forearm and the clavicle's rise is clamped (tight for locomotion, looser for attacks), so hands and shoulders cannot fold or ride up.
+
 ## 0.9.78 (round 10)
 - All invading Titans now use the arena Titan body and skeleton (the one without the bent shoulders/hands); variety comes from height, skin tone and gait. TKEYS now preloads it.
 

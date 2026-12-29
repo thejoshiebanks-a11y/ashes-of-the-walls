@@ -89,7 +89,14 @@
   function stepChunks(dt) {
     for (let i = chunks.length - 1; i >= 0; i--) {
       const c = chunks[i]; c.t += dt; if (c.t > c.life) { chunks.splice(i, 1); continue; } if (c.rest) continue;
-      c.v[1] -= 24 * dt; c.p[0] += c.v[0] * dt; c.p[1] += c.v[1] * dt; c.p[2] += c.v[2] * dt; c.r += c.sp * dt; const gy = (world().gh(c.p[0], c.p[2]) || 0) + c.s * (c.m3 ? 0.55 : 0.3);
+      c.v[1] -= 24 * dt; c.p[0] += c.v[0] * dt; c.p[1] += c.v[1] * dt; c.p[2] += c.v[2] * dt; c.r += c.sp * dt; const wet = root.__titanCanal && root.__titanCanal(c.p[0], c.p[2]);      // over the open canal: whatever falls in goes INTO the water, slows, sinks to the bed and is gone (never left hanging in the air over it)
+      if (wet) {
+        if (!c.wet && c.p[1] < -3.4) { c.wet = true; c.v[0] *= 0.25; c.v[2] *= 0.25; c.sp *= 0.3; c.life = Math.min(c.life, c.t + 3.2); try { fxL.puffs.add({ kind: 'dust', p: [c.p[0], -3.4, c.p[2]], v: [0, 2.2, 0], r: c.s * 2.2, gr: 2.4, l: 1.1, a: 0.5 }); au('splash', clamp(c.s * 0.8, 0.1, 0.6)); } catch (e) { } }
+        if (c.wet) { c.v[1] = Math.max(c.v[1], -2.6) + 14 * dt; c.v[1] = Math.min(c.v[1], -1.4); }
+        if (c.p[1] <= -6.2 + c.s * 0.3) { c.p[1] = -6.2 + c.s * 0.3; c.rest = true; c.sp = 0; }
+        continue;
+      }
+      const gy = (world().gh(c.p[0], c.p[2]) || 0) + c.s * (c.m3 ? 0.55 : 0.3);
       if (c.p[1] < gy) { c.p[1] = gy; if (Math.abs(c.v[1]) > 2.5) { c.v[1] *= -0.32; c.v[0] *= 0.6; c.v[2] *= 0.6; c.sp *= 0.5; if (rnd() < 0.5 && fxL) fxL.puffs.add({ kind: 'dust', p: c.p.slice(), v: [0, 1.2, 0], r: c.s * 1.4, gr: 1.8, l: 1.6, a: 0.45 }); } else { c.rest = true; c.sp = 0; } }
     }
   }
@@ -190,7 +197,7 @@
     a.clipT = null; if (t.clip !== name || Math.abs(t.rate - rate) > 0.04) { a.forceClip = ['T:' + name, rate]; t.clip = name; t.rate = rate; a.fade = 0.25; }
   }
   const tlen = { 'Zombie Biting': 71, 'Zombie Attack': 80, 'Zombie Idle': 128, 'Zombie Reaction Hit': 61, 'Zombie Headbutt': 79 };
-  const nearestCiv = (x, z, maxD, wantDoom) => { let b = null, bd = maxD; for (const c of civs) { if (c.mode === 'eaten' || c.mode === 'caught' || c.mode === 'aboard' || c.mode === 'hop') continue; if (wantDoom && c.fate !== 'doom') continue; const d = Math.hypot(c.n.x - x, c.n.z - z); if (d < bd && !c.taken) { bd = d; b = c; } } return b; };
+  const nearestCiv = (x, z, maxD, wantDoom, self) => { let b = null, bd = maxD; for (const c of civs) { if (c.mode === 'eaten' || c.mode === 'caught' || c.mode === 'aboard' || c.mode === 'hop') continue; if (wantDoom && c.fate !== 'doom') continue; const d = Math.hypot(c.n.x - x, c.n.z - z); if (c.chaser && c.chaser !== self && c.chaser.target === c && !c.chaser.dead) continue; if (d < bd && !c.taken) { bd = d; b = c; } } return b; };
   const ROAM = [[-60, -20], [-110, -50], [-30, -95], [40, -110], [-70, -130], [20, -20], [-120, -100], [60, -140], [-20, -140], [-150, -20], [0, -70], [-85, -75]];
   const Nav = () => S.nav;
   function pathTo(x, z, gx, gz) { try { const N = Nav(); if (!N) return null; const p = N.path(x, z, gx, gz); return p && p.length ? p : null; } catch (e) { return null; } }
@@ -219,11 +226,13 @@
     const a = t.a, G_ = G(), me = G_.pos(); let moving = 0;
     if (t.mode === 'enter') {                                              // through the broken gate, straight and fast
       const tx = lerp(K.gateX, t.gate, 0.9), tz = -9 - rnd() * 0; const dx = (t.gx != null ? t.gx : tx) - t.x, dz = tz - t.z; const d = Math.hypot(dx, dz);
-      if (d < 3 || t.z < -8) { t.mode = 'roam'; t.path = null; t.rp = 0; t.spread = 3 + (t.id % 5) * 1.2; t.wp = ROAM[(t.id * 5) % ROAM.length].slice(); } else { turnTo(t, Math.atan2(dx, dz), 3, dt); t.x += Math.sin(t.yaw) * t.v * dt; t.z += Math.cos(t.yaw) * t.v * dt; moving = 1; tClip(t, 'Running', runRate(t, t.v)); }
+      if (d < 3 || t.z < -8) { t.mode = 'roam'; t.path = null; t.rp = 0; t.spread = 1.0 + (t.id % 4) * 1.4; t.wp = ROAM[(t.id * 5) % ROAM.length].slice(); } else { turnTo(t, Math.atan2(dx, dz), 3, dt); t.x += Math.sin(t.yaw) * t.v * dt; t.z += Math.cos(t.yaw) * t.v * dt; moving = 1; tClip(t, 'Running', runRate(t, t.v)); }
     } else if (t.mode === 'hunt' || t.mode === 'roam') {
       t.rp -= dt; if (t.rp <= 0) {                                         // re-plan: the nearest doomed civilian, else the nearest anyone, else a street far from the quay
-        t.rp = 2.2 + rnd() * 1.6; t.spread -= t.rp; let tg = t.spread > 0 ? null : (nearestCiv(t.x, t.z, 70, true) || nearestCiv(t.x, t.z, 12, false));
-        if (!tg && t.spread <= 0 && t.hunter && !ride && Math.hypot(t.x - me.x, t.z - me.z) < 34) tg = { n: { x: me.x, z: me.z }, pl: true, mode: 'live' };
+        t.rp = 2.2 + rnd() * 1.6; t.spread -= t.rp; let tg = t.spread > 0 ? null : (nearestCiv(t.x, t.z, 58, false, t) || nearestCiv(t.x, t.z, 140, false, t));   /* every Titan hunts the nearest person to HIM (not to the gate), so they fan out across the whole district */
+        if (tg) tg.chaser = t;
+        if (!ride && t.spread <= 0 && Math.hypot(t.x - me.x, t.z - me.z) < 26) tg = { n: { x: me.x, z: me.z }, pl: true, mode: 'live' };   /* anyone near the player goes for the player */
+        if (!tg && t.spread <= 0 && !ride && Math.hypot(t.x - me.x, t.z - me.z) < 62) tg = { n: { x: me.x, z: me.z }, pl: true, mode: 'live' };
         if (tg) { t.target = tg; t.wp = null; t.path = pathTo(t.x, t.z, tg.n.x, tg.n.z); t.pi = 0; t.mode = 'hunt'; }
         else { t.target = null; if (!t.wp || Math.hypot(t.wp[0] - t.x, t.wp[1] - t.z) < 8) { const pick = ROAM[(t.id * 5 + (t.rc++) * 3 + 1) % ROAM.length], q = Nav() && Nav().nearest ? Nav().nearest(pick[0], pick[1], 20) : pick; t.wp = q ? [q.x != null ? q.x : q[0], q.z != null ? q.z : q[1]] : pick; t.path = pathTo(t.x, t.z, t.wp[0], t.wp[1]); t.pi = 0; if (!t.path) { t.rp = 6; } } t.mode = 'roam'; }
       }
@@ -257,7 +266,7 @@
       const want = t.hold ? 0 : t.v; if (d > 4 && want > 0) { t.x += Math.sin(t.yaw) * want * dt; t.z += Math.cos(t.yaw) * want * dt; moving = 1; tClip(t, 'Running', runRate(t, want)); } else tClip(t, 'Zombie Walk', 1, 0.2 + 0.05 * Math.sin(T * 1.3 + t.id));
     }
     // keep apart (a Titan never walks through another) and out of the player
-    for (const o of titans) { if (o === t) continue; const dx = t.x - o.x, dz = t.z - o.z, d = Math.hypot(dx, dz), m = 0.17 * (t.h + o.h); if (d < m && d > 0.01) { const k = (m - d) * 0.5 * Math.min(1, dt * 6); t.x += dx / d * k; t.z += dz / d * k; } }
+    for (const o of titans) { if (o === t) continue; const dx = t.x - o.x, dz = t.z - o.z, d = Math.hypot(dx, dz), m = 0.36 * (t.h + o.h); if (d < m && d > 0.01) { const k = (m - d) * 0.5 * Math.min(1, dt * 6); t.x += dx / d * k; t.z += dz / d * k; } }
     { const dx = t.x - me.x, dz = t.z - me.z, d = Math.hypot(dx, dz), m = 0.2 * t.h + 0.6; if (d < m && d > 0.01 && t.mode !== 'enter') { const k = (m - d) * Math.min(1, dt * 5); t.x += dx / d * k; t.z += dz / d * k; } }
     if (t.mode !== 'fall' && t.mode !== 'enter' && !t.boss && t.gait !== 'run' && root.__titanCanal) {          // careful Titans keep off the bank edge (only the wild runners and the boat chaser go over)
       const ax = t.x + Math.sin(t.yaw) * (0.5 * t.h + 1.2), az = t.z + Math.cos(t.yaw) * (0.5 * t.h + 1.2);
@@ -272,14 +281,19 @@
   /* ======================================================== the civilians ======================================================== */
   function adopt() {                                                    // borrow people from the district: the visible ones first, the rest are walked into the square
     const C = S.crowd, R = C && C._t && C._t.R; if (!R) return; const me = G().pos(); const pool = R.filter(n => !n.inside && !n.own && !n.carrying).map(n => ({ n, d: Math.hypot(n.x - me.x, n.z - me.z) })).sort((a, b) => a.d - b.d);
-    const want = 40; let k = 0;
+    const want = 64; let k = 0; const dockCrowd = [];
     for (const { n } of pool) {
       if (k >= want) break; if (!n.actor) {                               // far away: bring them to a spot of the square
-        const ang = rnd() * TAU, r = 6 + rnd() * 34, q = Nav() ? Nav().nearest(me.x + Math.cos(ang) * r, Math.min(-8, me.z - 4 + Math.sin(ang) * r * 0.7), 14) : null; if (!q) continue; n.x = q.x != null ? q.x : q[0]; n.z = q.z != null ? q.z : q[1];
+        const rp = ROAM[(k * 7 + 3) % ROAM.length], q = Nav() ? Nav().nearest(rp[0] + (rnd() - 0.5) * 36, rp[1] + (rnd() - 0.5) * 36, 18) : null; if (!q) continue;   /* far people are scattered over the WHOLE district, not herded into the square */ n.x = q.x != null ? q.x : q[0]; n.z = q.z != null ? q.z : q[1];
       }
       n.own = true; n.q && (n.q.length = 0); n.path = null; n.state = 'breach'; n.clip = 'N:idle'; n.rate = 1; n.once = false;
-      const fate = k % 3 === 0 ? 'doom' : 'live'; civs.push({ n, a: n.actor, mode: 'idle', fate, t: 0, path: null, pi: 0, spd: (fate === 'live' ? 3.5 : 3.0) * (0.85 + rnd() * 0.3), delay: 0, react: ['stare', 'turn', 'run', 'freeze', 'panic'][(k * 7 + (rnd() * 5 | 0)) % 5], seat: -1, aboard: false }); k++;
+      const fate = k % 3 === 0 ? 'doom' : 'live'; if (k >= want - 18) dockCrowd.push(n); civs.push({ n, a: n.actor, mode: 'idle', fate, t: 0, path: null, pi: 0, spd: (fate === 'live' ? 4.2 : 3.7) * (0.85 + rnd() * 0.3), delay: 0, react: ['stare', 'turn', 'run', 'freeze', 'panic'][(k * 7 + (rnd() * 5 | 0)) % 5], seat: -1, aboard: false }); k++;
     }
+  }
+  /* the people already waiting at the quay when you get there: a queue of civilians along the dock, facing the water, who keep arriving at a run */
+  function seedDock() {
+    const list = civs.filter(c => c.fate === 'live').slice(-16); let i = 0;
+    for (const c of list) { const ds = dockSpot(); c.n.x = ds[0]; c.n.z = ds[1]; c.mode = 'wait'; c.t = 0; c.path = null; c.react = 'stare'; c.alarm = null; i++; }
   }
   function release() { for (const c of civs) { c.n.own = false; c.n.state = 'idle'; c.n.clip = 'N:idle'; if (c.mode === 'eaten') { c.n.inside = true; } } civs.length = 0; }
   const setClip = (c, clip, rate, once, ct) => { const n = c.n; n.clip = clip; n.rate = rate || 1; n.once = !!once; n.ct = ct || 0; };
@@ -301,7 +315,7 @@
       const N = Nav(); if (!N || N.free(nx, nz)) { n.x = nx; n.z = nz; } else { const s = N.slide ? N.slide(n.x, n.z, nx, nz) : null; if (s) { n.x = s[0] != null ? s[0] : s.x; n.z = s[1] != null ? s[1] : s.z; } }
       if (Math.hypot(tx - n.x, tz - n.z) < 1.4) { c.pi++; if (c.pi >= c.path.length) { c.mode = 'wait'; c.t = 0; } }
       if (c.re <= 0) { c.re = 3.5; { const ds = dockSpot(); c.path = pathTo(n.x, n.z, ds[0], ds[1]); } c.pi = 0; }
-    } else if (c.mode === 'wait') { setClip(c, 'N:idle', 1, false); if (boat && boat.docked && c.fate === 'live') { c.mode = 'hop'; c.t = 0; c.h0 = [n.x, n.z]; c.seat = boat.seats++; } else if (c.t > 60) { c.t = 0; } turnTo(n, Math.atan2(boat ? boat.x - n.x : 0, boat ? boat.z - n.z : 1), 4, dt); }
+    } else if (c.mode === 'wait') { setClip(c, 'N:idle', 1, false); if (boat && boat.docked && ph >= 6 && c.fate === 'live') { c.mode = 'hop'; c.t = 0; c.h0 = [n.x, n.z]; c.seat = boat.seats++; } else if (c.t > 60) { c.t = 0; } turnTo(n, Math.atan2(boat ? boat.x - n.x : 0, boat ? boat.z - n.z : 1), 4, dt); }
     else if (c.mode === 'hop') {
       const sp = boat.spots[c.seat % boat.spots.length], p = boat.place(sp.x, sp.y, sp.z), gy0 = G().gh(c.h0[0], c.h0[1]);
       // walk to the gangplank foot, up/down it, then onto the deck: a polyline, not a jump
@@ -403,7 +417,7 @@
     for (let i = 0; i < 12; i++) { await sleep(250); }
     adopt(); void me0;
     try { S.quests.start('breach_escape'); S.state.trackId = 'breach_escape'; } catch (e) { }
-    quest = true; root.__respawnAt = [K.plaza[0] + 6, K.plaza[1] - 8]; boat = boatSetup(); try { await buildDock(); } catch (e) { console.warn('[breach] dock', e); }
+    quest = true; root.__respawnAt = [K.plaza[0] + 6, K.plaza[1] - 8]; boat = boatSetup(); try { await buildDock(); } catch (e) { console.warn('[breach] dock', e); } seedDock();
     try {                                                                                  // Hannes' horse: running on foot gets you caught, so the stable's rental horse is lent to you for the escape
       const Hs = S.horse; if (Hs && Hs.horses && Hs.horses.length && Hs.rentable && Hs.rentable()) {
         const sv = Hs.sv(), h = Hs.horses.find(x => x.id === Hs.RENT_ID), now = (S.state && S.state.playSec) || 0; sv.rent = { id: Hs.RENT_ID, until: now + 1500, warn: 1 }; Hs.applyOwned();
@@ -413,7 +427,8 @@
     } catch (e) { }
   }
   /* director camera: a far, high view from inside the district so the whole wall, the sky and the Colossal are in frame; the player keeps control (the joystick still walks, the camera simply does not follow while the scene plays) */
-  const VANT = () => { const me = G().pos(); return { p: [clamp(me.x * 0.3, -14, 14) - 3, 34, -46], t: [0, 58, 22] }   /* high and close enough that the Colossal is inside the shader's distance fade (a 100-unit-away camera lost him in the haze) */; };
+  /* the break-in is watched from the player's own EYE LEVEL, a step behind his shoulder, and it follows him as he moves: the lens never leaves him, it just keeps the gate and the Colossal framed (a getter, so it is re-read every frame) */
+  const VANT = () => ({ get p() { const me = G().pos(); return [me.x, Math.max(me.y != null ? me.y : 0, G().gh(me.x, me.z)) + 1.95, me.z - 1.6]; }, t: [0, 58, 22] });
   async function phase1() {                                              // the strike, the burst: the player keeps control
     ph = 1; grade.dark = 0; au('rumble', 1); au('wind', 0.2); say('The sky is wrong…', 2600); const me = G().pos(); fsm('play'); const V = VANT(); cam(V.p, V.t, 1.35);
     for (let i = 0; i < 24; i++) { grade.dark = i / 24 * 0.8; grade.sky = i / 24 * 0.5; cam(V.p, [0, 64 + i * 0.1, 22], 1.35); await sleep(60); }
@@ -434,15 +449,15 @@
     ph = 2; fsm('play'); await spawnColossal(); const t0 = T; let V = VANT();
     cam(V.p, [0, 64, 22], 1.35); fxL.rays.set([K.gateX, 50, 24], T, 4, 1.0);
     // the rise (C2:in), at about a quarter of speed
-    const dur = 6.4; while (T - t0 < dur) { const u = (T - t0) / dur; col.vg = G().gh(K.gateX, K.colZ) - K.colH * 0.85 * Math.pow(1 - clamp(u * 1.08, 0, 1), 2.2) - K.sink * clamp(u * 1.08, 0, 1);   /* he stops at CHEST level over the wall and stays there: no rising to the waist */ colClip('idle', 0.4 + u * 0.5); cam([V.p[0] + u * 6, V.p[1] - u * 2, V.p[2] + u * 8], [0, lerp(54, 62, u), 22], lerp(1.2, 1.08, u)); if (rnd() < 0.1) steam([K.gateX + (rnd() > 0.5 ? 1 : -1) * (24 + rnd() * 14), 48 + rnd() * 10, 24], 1, { speed: 3, up: 4, r: 7, gr: 4, l: 5, a: 0.35, spread: [6, 4, 4] }); grade.heat = 0.85; await sleep(16); }
-    au('titanRoar', 1); ui('shake', 2400); const t1 = T, rd = 4.4; while (T - t1 < rd) { const u = (T - t1) / rd; colClip('jt_roar', u * 86 / 30); cam([V.p[0] + 6 + u * 2, V.p[1] - 2, V.p[2] + 8], [0, 64 + u * 3, 22], 1.08 - u * 0.06); if (rnd() < 0.25) fire([K.gateX + (rnd() > 0.5 ? 1 : -1) * (20 + rnd() * 12), 48 + rnd() * 12, 24], 1, { speed: 6, up: 8, r: 7, gr: 5, l: 2.4, a: 0.5, spread: [14, 8, 8] }); await sleep(16); }
+    const dur = 6.4; while (T - t0 < dur) { const u = (T - t0) / dur; col.vg = G().gh(K.gateX, K.colZ) - K.colH * 0.85 * Math.pow(1 - clamp(u * 1.08, 0, 1), 2.2) - K.sink * clamp(u * 1.08, 0, 1);   /* he stops at CHEST level over the wall and stays there: no rising to the waist */ colClip('idle', 0.4 + u * 0.5); { const vp = V.p; cam([vp[0] + Math.sin(T * 1.7) * 0.05, vp[1] + Math.sin(T * 2.3) * 0.03, vp[2]], [0, lerp(52, 60, u), 22], lerp(1.25, 1.12, u)); } if (rnd() < 0.1) steam([K.gateX + (rnd() > 0.5 ? 1 : -1) * (24 + rnd() * 14), 48 + rnd() * 10, 24], 1, { speed: 3, up: 4, r: 7, gr: 4, l: 5, a: 0.35, spread: [6, 4, 4] }); grade.heat = 0.85; await sleep(16); }
+    au('titanRoar', 1); ui('shake', 2400); const t1 = T, rd = 4.4; while (T - t1 < rd) { const u = (T - t1) / rd; colClip('jt_roar', u * 86 / 30); { const vp = V.p; cam([vp[0] + Math.sin(T * 9) * 0.04 * (1 - u), vp[1] + Math.sin(T * 11) * 0.04 * (1 - u), vp[2]], [0, 62 + u * 3, 22], 1.12 - u * 0.08); } if (rnd() < 0.25) fire([K.gateX + (rnd() > 0.5 ? 1 : -1) * (20 + rnd() * 12), 48 + rnd() * 12, 24], 1, { speed: 6, up: 8, r: 7, gr: 5, l: 2.4, a: 0.5, spread: [14, 8, 8] }); await sleep(16); }
     grade.sky = 0.35; camOff(); fsm('play'); say('RUN. The Colossal Titan is at the gate.', 3500);
   }
   async function phase3() {                                              // the kick
     ph = 3; if (col) col.vg = col._gy - K.sink; await sleep(2600); fsm('play'); const t0 = T;
-    const WV = VANT(); cam(WV.p, [0, 38, 18], 1.3); const dur = 3.6, hit = 0.52; let hitDone = false, started = false;
+    const WV = VANT(); cam(WV.p, [0, 46, 18], 1.12); const dur = 3.6, hit = 0.52; let hitDone = false, started = false;
     while (T - t0 < dur) {
-      const u = (T - t0) / dur; colClip('atk02', u * 30 / 30); if (u < hit + 0.12) cam([WV.p[0] + u * 5, WV.p[1] + u * 3, WV.p[2] + u * 6], [0, lerp(34, 30, u), lerp(18, 14, u)], lerp(1.3, 1.2, u)); else cam([lerp(-30, -22, u), lerp(7, 4, u), lerp(-24, -18, u)], [0, lerp(9, 8, u), 6], lerp(1.1, 0.95, u));
+      const u = (T - t0) / dur; colClip('atk02', u * 30 / 30); if (u < hit + 0.12) cam([WV.p[0], WV.p[1] + u * 0.4, WV.p[2]], [0, lerp(46, 40, u), lerp(18, 14, u)], lerp(1.12, 1.05, u)); else cam([lerp(-30, -22, u), lerp(7, 4, u), lerp(-24, -18, u)], [0, lerp(9, 8, u), 6], lerp(1.1, 0.95, u));
       if (!started && u > hit - 0.2) { started = true; au('rumble', 1.5); ui('shake', 700); }
       if (!hitDone && u >= hit) { hitDone = true; au('boom', 2); au('stoneCrack', 2); ui('shake', 1700); flash(0.5, 0.35, [255, 220, 180]); fxL.shocks.add({ c: [K.gateX, 1, 4], v: 70, life: 1.3 }); breakGate(1); dust([K.gateX, 6, 2], 12, { speed: 16, up: 6, r: 5, gr: 5, l: 5, a: 0.5, spread: [14, 10, 8], fz: 1.8 }); }
       await sleep(16);

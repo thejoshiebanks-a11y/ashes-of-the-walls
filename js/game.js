@@ -65,6 +65,8 @@ function canalD(x,z){const pts=E.J.canalPath.pts;let best=1e9,bx=0,bz=0;for(let 
 const canalHW=(x,z)=>(x>-190&&x<258&&z>-104&&z<2.5)?7.9:5.9;
 function inCanal(x,z){if(!E.J.canalPath)return false;if(x<-400||x>400||z<-140||z>250)return false;const c=canalD(x,z);return c.d<canalHW(x,z)}
 let stepDt=.017;/* the floor is only searched from just above the feet (a little higher when standing, the distance fallen this frame when airborne), never from head height: a roof, wall top or beam above the feet is not a floor, so nothing can snap you up onto air or an invisible stair while you jump and steer */
+/* ground under a walking NPC: the terrain, or the DECK of a canal bridge (the bridge is a mesh, not terrain, so people crossing it used to sink into the bed or be treated as swimming) */
+function npcFloor(x,z){let g=gh(x,z);if(inCanal(x,z)){const h=cast([x,6,z],[0,-1,0],20);if(h&&h.nm==='bridges'&&h.p[1]>-1.2)g=Math.max(g,h.p[1])}return g}
 function floorY(){const up=grounded?.55:Math.max(.25,-v[1]*stepDt+.25),h=cast([H[0],H[1]-HH+up,H[2]],[0,-1,0],40+up);const g=gh(H[0],H[2]);let y=h?Math.max(g,h.p[1]):g;if(inCanal(H[0],H[2])){if(!(h&&h.nm==='bridges'&&h.p[1]>-1.2))y=BEDY}return y}
 function splash(p,n,pw){const k=Math.min(1,pw/12);burst(p,[0,1,0],[.82,.9,.96],6+Math.floor(14*k),2+4*k,.16,.9,-9,.75,2.2,0);burst(p,[0,1,0],[1,1,1],3+Math.floor(8*k),1.5+3*k,.3,1.1,-3,.5,3,0)}
 let jAir=0;function startHop(){const h=Math.hypot(v[0],v[2]),c=Math.min(h,P.hop);if(h>c){v[0]*=c/h;v[2]*=c/h}jAir=Math.max(c,1.6)}
@@ -678,7 +680,7 @@ function drawActors(dt){
      if(d<.35){a.pi++;a.wait=w[2]||0;a.speed=0}else{const sp=a.walk||1.1,st=Math.min(d,sp*dt);a.x+=dx/d*st;a.z+=dz/d*st;a.speed=sp;let q=Math.atan2(dx,dz)-a.yaw;while(q>Math.PI)q-=6.2832;while(q<-Math.PI)q+=6.2832;a.yaw+=q*Math.min(1,dt*6)}}}
    else a.speed=0;
    if(a.lookAt){let q=Math.atan2(a.lookAt[0]-a.x,a.lookAt[1]-a.z)-a.yaw;while(q>Math.PI)q-=6.2832;while(q<-Math.PI)q+=6.2832;a.yaw+=q*Math.min(1,dt*4)}
-   if(a.carried){a.swim=false}else{a.swim=!!(a.cr||a.npcId)&&gh(a.x,a.z)<WY-.45;a.gy=a.gy===undefined?gh(a.x,a.z):a.gy+((a.swim?WY-.3*(a.scale||1):gh(a.x,a.z))-a.gy)*Math.min(1,dt*10)}}
+   if(a.carried){a.swim=false}else{const gN_=npcFloor(a.x,a.z);a.swim=!!(a.cr||a.npcId)&&gN_<WY-.45;a.gy=a.gy===undefined?gN_:a.gy+((a.swim?WY-.3*(a.scale||1):gN_)-a.gy)*Math.min(1,dt*10)}}
   if(Math.hypot(a.x-H[0],a.z-H[2])>170&&!a.isPlayer)continue;
   if(!a.static){
    if(!a.an){a.an=new Anim();a.ph=Math.random()*5}

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.78 (round 8)
+- Break-in is now watched from the player's own eye level (a step behind the shoulder), following him as he moves, with the Colossal and gate framed; handheld sway on the roar.
+- Titans fan out across the district: every Titan hunts the person nearest to HIM (nobody is hunted by two), anyone near the player goes for the player, wider spacing between Titans.
+- Civilians are scattered over the whole district (64 people, faster panic run); about 16 wait in a queue at the dock before the boat boards.
+- Falling debris that reaches the canal now splashes, sinks and is gone (it used to hang in the air over the water).
+- NPCs crossing the canal bridges stand on the bridge deck (game.js `npcFloor`); they no longer sink into the bed or switch to swimming.
+- Not verified: phone run, sound, the new Titan spread beyond one headless run, deck walking.
+
 ## 0.9.78 (round 6)
 - Colossal: 84 units tall, framed by a high, close director camera (the earlier far camera lost him in the distance haze); wide-scale golden branching lightning column and transformation ball like the anime.
 - Gate: now broken by ONE kick (instant opening, shockwave, flash, big slabs then rubble waves) instead of crumbling brick by brick.

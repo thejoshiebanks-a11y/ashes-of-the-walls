@@ -37,7 +37,7 @@
     P.busy = (async () => {
       E = P.E = root.__E; if (!E || !E.addMesh) return false; if (!E.hidden) E.hidden = new Set();
       // unit pieces that take the district's own materials (the same stone, brick, plank and gate-wood the wall and gate are made of)
-      const pieces = { dbBrick: ['brick', [0.5, 0.24, 0.26], 24, 2.2], dbWall: ['wall', [0.9, 0.55, 0.55], 40, 1.2], dbAsh: ['ash', [0.75, 0.45, 0.5], 40, 1.2], dbPlank: ['plank', [1.7, 0.1, 0.3], 40, 1.4], dbBeam: ['wood', [2.2, 0.22, 0.22], 24, 1.2], dbIron: ['dark', [0.9, 0.12, 0.12], 16, 1] };
+      const pieces = { dbBrick: ['brick', [0.5, 0.24, 0.26], 70, 2.2], dbWall: ['wall', [0.9, 0.55, 0.55], 70, 1.2], dbAsh: ['ash', [0.75, 0.45, 0.5], 70, 1.2], dbPlank: ['plank', [1.7, 0.1, 0.3], 70, 1.4], dbBeam: ['wood', [2.2, 0.22, 0.22], 40, 1.2], dbIron: ['dark', [0.9, 0.12, 0.12], 16, 1] };
       for (const k in pieces) { const [m, [w, h, d], cap, uvs] = pieces[k], mm = new Mesh(); mm.box(0, 0, 0, w, h, d, 0, uvs); const o = mm.out(); geo[k] = E.addMesh(k, { v: o.v, idx: o.idx, mat: MAT[m], cap }); E.hidden.add(k); cnt[k] = 0; bufs[k] = new Float32Array(cap * 16); bufs[k].cap = cap; }
       // rocks and the pile from the supplied model
       try {

@@ -12,4 +12,4 @@ t('six AoTWA titan models in the pack',()=>{const j=rd('data/npc_models.json');f
 t('titans swat the player, fall into the canal, smash houses',()=>{const s=rd('js/story/breach.js');assert(/__hurt/.test(s)&&/__titanCanal/.test(s)&&/function smash/.test(s)&&/armsDown/.test(s))});
 t('engine supports several holes',()=>assert(/u_k0\[4\]/.test(rd('js/engine.js'))));
 t('titans enter in pairs',()=>assert(/two abreast/.test(rd('js/story/breach.js'))));
-t('quest',()=>{const q=JSON.parse(rd('data/story/quests.json'));assert(q.breach_escape.objectives.length===4)});
+t('quest',()=>{const q=JSON.parse(rd('data/story/quests.json'));assert(q.breach_escape.objectives.length===5)});

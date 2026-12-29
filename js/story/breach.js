@@ -11,8 +11,8 @@
   const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; };
   /* ---------------- fixed places (measured in the engine) ---------------- */
   const K = {
-    gateX: 0, wallZ0: 0.1, wallZ1: 13.2, colZ: 27.4, colH: 62, plaza: [0, -72],
-    dockS: 288.2, dockLat: -3.2, bank: [96.7, -59.8], dockDir: -1,                 // the berth: the straight reach of the canal at x~95, the gate-side bank, bow pointing east (away from the gate)
+    gateX: 0, wallZ0: 0.1, wallZ1: 13.2, colZ: 23, colH: 84, plaza: [0, -72],
+    dockS: 288.2, outS: 140, out: [242.8, -82.8], dockLat: -3.2, bank: [96.7, -59.8], dockDir: -1,                 // the berth: the straight reach of the canal at x~95, the gate-side bank, bow pointing east (away from the gate)
     deck: 1.0
   };
   let host = null, snap = null, T = 0, loopOn = false, cv = null, g = null, CW = 0, CH = 0, raf = 0, lastT = 0, fxL = null;
@@ -36,6 +36,20 @@
   function resize() { if (!cv) return; const k = Math.min(1, 900 / Math.max(root.innerWidth, 1)); CW = Math.max(320, Math.round(root.innerWidth * k)); CH = Math.round(root.innerHeight * k); cv.width = CW; cv.height = CH; }
   const scr = (x, y, z) => { const p = host.project(x, y, z); if (!p || p.cw <= 0.05) return null; return { x: (p.cx / p.cw * 0.5 + 0.5) * CW, y: (0.5 - p.cy / p.cw * 0.5) * CH, w: p.cw }; };
   /* the transformation's lightning ball (as in the anime): a white-gold plasma sphere that swells behind the wall top, with a halo, ragged rays and arcs; it is clipped to the sky above the wall so it reads as being BEHIND the wall */
+  /* the great lightning column of the transformation (anime S1): a thick branching bolt out of the clouds into the ball behind the wall, re-rolled ~14x a second so it crawls and flickers */
+  function drawColumn(k) {
+    const c = scr(K.gateX, 52, 17), wt = scr(K.gateX, 47.2, 13); if (!c || !wt) return; let sd = (Math.floor(T * 13) * 9301 + 49297) % 233280; const rr = () => { sd = (sd * 9301 + 49297) % 233280; return sd / 233280; };
+    g.save(); g.beginPath(); g.rect(0, 0, CW, wt.y + 2); g.clip(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineJoin = 'round'; const W = Math.max(2, CH * 0.012) * (0.7 + 0.5 * k), flick = 0.65 + 0.35 * rr();
+    const run = (x0, y0, x1, y1, w, d) => {
+      const n = d ? 9 : 16, L = Math.hypot(x1 - x0, y1 - y0), px = -(y1 - y0) / L, py = (x1 - x0) / L, pts = [[x0, y0]]; let off = 0;
+      for (let i = 1; i < n; i++) { const t = i / n; off += (rr() - 0.5) * L / n * (d ? 1.5 : 1.15); off *= 0.86; pts.push([x0 + (x1 - x0) * t + px * off, y0 + (y1 - y0) * t + py * off]); } pts.push([x1, y1]);
+      const path = () => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); };
+      path(); g.strokeStyle = 'rgba(255,170,40,' + (0.16 * k * flick).toFixed(3) + ')'; g.lineWidth = w * 7; g.stroke(); g.strokeStyle = 'rgba(255,214,90,' + (0.38 * k * flick).toFixed(3) + ')'; g.lineWidth = w * 2.6; g.stroke(); g.strokeStyle = 'rgba(255,255,240,' + (0.95 * k).toFixed(3) + ')'; g.lineWidth = Math.max(1, w * 0.9); g.stroke();
+      if (d < 3) for (let i = 2; i < pts.length - 2; i++) if (rr() < (d ? 0.16 : 0.34)) { const a = Math.atan2(y1 - y0, x1 - x0) + (rr() - 0.5) * 1.5, bl = L * (0.18 + rr() * 0.3); run(pts[i][0], pts[i][1], pts[i][0] + Math.cos(a) * bl, pts[i][1] + Math.sin(a) * bl, w * 0.5, d + 1); }
+    };
+    run(c.x + (rr() - 0.5) * CW * 0.12, -CH * 0.05, c.x, c.y, W, 0); run(c.x + (rr() - 0.5) * CW * 0.3, -CH * 0.05, c.x + (rr() - 0.5) * 20, c.y, W * 0.55, 1); run(c.x - CW * 0.1 * rr(), 0, c.x, c.y, W * 0.4, 1);
+    g.restore();
+  }
   function drawBall(k) {
     const c = scr(K.gateX, 52, 17), wt = scr(K.gateX, 47.2, 13); if (!c || !wt) return; const R = Math.max(CH * 0.05, (CH * 0.5 / Math.max(c.w, 1)) * 30) * k, cx = c.x, cy = c.y;
     g.save(); g.beginPath(); g.rect(0, 0, CW, wt.y + 2); g.clip(); g.globalCompositeOperation = 'lighter';
@@ -56,7 +70,7 @@
     g.clearRect(0, 0, CW, CH);
     if (grade.sky > 0.01) { g.globalCompositeOperation = 'lighter'; const sg = g.createLinearGradient(0, 0, 0, CH * 0.75); sg.addColorStop(0, 'rgba(255,168,48,' + (grade.sky * 0.5).toFixed(3) + ')'); sg.addColorStop(0.55, 'rgba(255,110,30,' + (grade.sky * 0.22).toFixed(3) + ')'); sg.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = sg; g.fillRect(0, 0, CW, CH); g.globalCompositeOperation = 'source-over'; }
     if (grade.dark > 0.01) { g.fillStyle = 'rgba(8,10,22,' + (grade.dark * 0.5).toFixed(3) + ')'; g.fillRect(0, 0, CW, CH); }
-    if (grade.ball > 0.01) drawBall(grade.ball);
+    if (grade.ball > 0.01) { drawBall(grade.ball); drawColumn(Math.min(1, grade.ball)); }
     fxL.rays.draw(g, CW, CH); fxL.puffs.draw(g, CW, CH, occ); drawChunks(); fxL.bolts.draw(g, CW, CH); fxL.shocks.draw(g, CW, CH);
     if (grade.heat > 0.01) { g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(CW / 2, CH * 0.42, CH * 0.1, CW / 2, CH * 0.5, CH * 0.95); gr.addColorStop(0, 'rgba(255,120,40,' + (grade.heat * 0.16).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(120,20,0,' + (grade.heat * 0.2).toFixed(3) + ')'); g.fillStyle = gr; g.fillRect(0, 0, CW, CH); g.globalCompositeOperation = 'source-over';
       const hz = Math.sin(T * 6) * 0.5 + 0.5; g.fillStyle = 'rgba(255,200,140,' + (grade.heat * 0.025 * hz).toFixed(4) + ')'; for (let i = 0; i < 6; i++) g.fillRect(0, CH * (0.15 + i * 0.12) + Math.sin(T * 3 + i) * 5, CW, 3); }
@@ -111,14 +125,18 @@
 
   /* ======================================================== the gate: engine hole + debris ======================================================== */
   function setHole(u) { const E = root.__E; if (!E) return; hole = u; if (u <= 0) { E.hole = null; return; } const hw = 1.8 + 4.7 * u, hh = 2.6 + 13.4 * u; E.hole = [K.gateX - hw, 0.5, -4.2, K.gateX + hw, hh, 17.2]; }
+  /* the Colossal's kick: the gate does not crumble brick by brick, it is blown out in ONE blow, slabs and planks first, the stone behind them a heartbeat later */
   async function breakGate(strength) {
-    const t0 = T, n = 16;
-    for (let i = 1; i <= n; i++) {
-      const u = Math.pow(i / n, 0.6) * strength; setHole(Math.max(u, hole)); const hw = 1.8 + 4.7 * u, hh = 2.6 + 13.4 * u;
-      for (let k = 0; k < 8; k++) chunk([K.gateX + (rnd() - 0.5) * hw * 2, 0.8 + rnd() * hh, -3.2 + rnd() * 2], [(rnd() - 0.5) * 16, 3 + rnd() * 11, -(5 + rnd() * 16)], 0.25 + rnd() * 0.55);
-      dust([K.gateX, 5, -2], 2, { speed: 8, up: 3, r: 2.6, gr: 3, l: 3, a: 0.4, spread: [hw * 2, hh, 3], fz: 1.4 });
-      au('stoneCrack', 1); if (i % 3 === 0) au('debris', 1); await sleep(70);
-    }
+    const t0 = T; setHole(strength); const hw = 6.5 * strength, hh = 16 * strength, cx = K.gateX;
+    fxL.shocks.add({ c: [cx, 2, -2], v: 120, life: 1.6 }); flash(0.6, 0.25, [255, 226, 190]); ui('shake', 2200); au('boom', 2.2); au('stoneCrack', 2.4); au('debris', 1.6);
+    const wave = (n, f, big) => { for (let k = 0; k < n; k++) {
+      const x = cx + (rnd() - 0.5) * 2 * hw, y = 0.6 + Math.pow(rnd(), 1.3) * hh, lat = (x - cx) / Math.max(hw, 1), up = 1 - y / Math.max(hh, 1);
+      const sz = big ? 0.9 + rnd() * 0.9 : 0.25 + rnd() * 0.6;
+      chunk([x, y, -3.4 + rnd() * 3], [lat * (9 + rnd() * 10) + (rnd() - 0.5) * 6, 2 + up * 9 * rnd() + rnd() * 8, -(10 + rnd() * 24) * f], sz);
+    } };
+    wave(14, 1.25, true); wave(70, 1.0, false); dust([cx, 6, -1], 14, { speed: 22, up: 6, r: 6, gr: 6, l: 6, a: 0.6, spread: [hw * 2, hh, 4], fz: 2.6 });
+    await sleep(110); wave(46, 0.8, false); wave(8, 0.9, true); dust([cx, 3, -2], 10, { speed: 16, up: 4, r: 5, gr: 5, l: 5, a: 0.55, spread: [hw * 2, hh * 0.6, 4], fz: 2 });
+    await sleep(160); wave(34, 0.55, false); au('debris', 1);
     for (let i = 0; i < 70; i++) { const a = rnd() * TAU, r = rnd() * 7.5; chunk([K.gateX + Math.cos(a) * r, 0.6 + rnd() * 0.3, 3 + Math.sin(a) * r * 0.55 + rnd() * 3], [0, 0, 0], 0.4 + rnd() * 0.9, { rest: true, life: 400 }); }   // the rubble heap in the opening
     for (const [px, pz, ps, py] of [[-5.2, 6.5, 0.62, 0.8], [5.6, 7.2, 0.58, 0.7], [0.4, 3.6, 0.34, 0.6], [-1.8, -4.8, 0.3, 0.7], [3.4, -5.6, 0.36, 0.8], [-8.5, 3, 0.3, 0.8]]) PILES.push({ x: K.gateX + px, y: (world().gh(K.gateX + px, pz) || 0) - 0.05, z: pz, s: ps, k: 1, h: py, yaw: rnd() * TAU, tint: [1.0, 0.9, 0.8] });
     void t0;
@@ -138,7 +156,7 @@
   async function spawnColossal() {
     await host.ensureModels(['colossal2']); const A = S.actors; if (!root.__actors.has('colossal2')) return;
     const sc = A.scaleFor(A.bodyH('colossal2'), K.colH), gy = G().gh(K.gateX, K.colZ);
-    col = root.__actors.add({ key: 'colossal2', kind: 'titan', x: K.gateX, z: K.colZ, yaw: Math.PI, scale: sc, idle: 'C2:idle', clipT: 0.4, vg: gy - 50 }); col.noCollide = true; col._gy = gy;
+    col = root.__actors.add({ key: 'colossal2', kind: 'titan', x: K.gateX, z: K.colZ, yaw: Math.PI, scale: sc, idle: 'C2:idle', clipT: 0.4, vg: gy - K.colH * 0.85 }); col.noCollide = true; col._gy = gy;
     col.hidden = false;
   }
   function killColossal() { if (col) { try { root.__actors.remove(col.id); } catch (e) { } col = null; } }
@@ -153,14 +171,14 @@
     { k: 'titan_fat', h: 4.0, g: 'norm', w: 1.08, c: [1.0, 0.96, 0.92] }, { k: 'titan_muscular', h: 7.4, g: 'norm', w: 1.0, c: [0.94, 0.9, 0.9] },
     { k: 'titan_bighead', h: 2.8, g: 'run', w: 1.0, c: [1.06, 1.02, 0.96] }, { k: 'titan_bighead', h: 5.4, g: 'walk', w: 0.96, c: [0.98, 1, 1.02] },
     { k: 'titan_beard', h: 8.4, g: 'norm', w: 0.96, c: [0.92, 0.9, 0.88] }, { k: 'titan_skinny', h: 3.6, g: 'run', w: 0.94, c: [0.9, 0.95, 1.0] },
-    { k: 'titan_smile', h: 6.0, g: 'norm', w: 1.06, c: [0.96, 0.92, 0.9] }, { k: 'titan_fat', h: 3.2, g: 'walk', w: 1.14, c: [1.08, 1.04, 0.98] },
-    { k: 'titan_muscular', h: 5.0, g: 'run', w: 0.96, c: [1.02, 0.96, 0.9] }, { k: 'titan_bighead', h: 4.0, g: 'norm', w: 1.1, c: [0.9, 0.92, 0.96] },
-    { k: 'titan_smile', h: 6.8, g: 'norm', w: 0.92, c: [1.04, 0.98, 0.94] }, { k: 'titan_beard', h: 3.4, g: 'walk', w: 1.1, c: [1.0, 1.0, 0.94] }];
-  const TKEYS = Array.from(new Set(CAST.map(c => c.k)));
+    { k: 'titan', h: 6.0, g: 'norm', w: 1.04, c: [0.98, 0.94, 0.9] }, { k: 'titan_fat', h: 3.2, g: 'walk', w: 1.14, c: [1.08, 1.04, 0.98] },
+    { k: 'titan_muscular', h: 5.0, g: 'run', w: 0.96, c: [1.02, 0.96, 0.9] }, { k: 'titan', h: 5.2, g: 'walk', w: 1.1, c: [0.92, 0.9, 0.9] },
+    { k: 'titan', h: 4.4, g: 'run', w: 0.98, c: [1.04, 1.0, 0.96] }, { k: 'titan_beard', h: 3.4, g: 'walk', w: 1.1, c: [1.0, 1.0, 0.94] }];
+  const TKEYS = Array.from(new Set(CAST.map(c => c.k))).filter(k => k !== 'titan');
   function mkTitan(i, x, z, o) {
     o = o || {}; const c = o.cast || CAST[i % CAST.length], key = c.k, h = o.h || c.h, A = S.actors;
-    if (!root.__actors.has(key)) return null; const sc = A.scaleFor(A.bodyH(key), h);
-    const a = root.__actors.add({ key, kind: 'titan', x, z, yaw: Math.PI, scale: sc, idle: 'T:Zombie Walk', vg: G().gh(x, z) }); if (!a) return null; a.noCollide = true; a.fade = 0.2; a.armsDown = true;
+    if (!root.__actors.has(key)) return null; const sc = key === 'titan' ? h / 4.9 : A.scaleFor(A.bodyH(key), h);
+    const a = root.__actors.add({ key, kind: 'titan', x, z, yaw: Math.PI, scale: sc, idle: 'T:Zombie Walk', vg: G().gh(x, z) }); if (!a) return null; a.noCollide = true; a.fade = 0.2; a.armsDown = key !== 'titan';
     a.wide = c.w; const tint = c.c; a.tintFn = () => [tint[0], tint[1], tint[2], 2];
     const gait = o.boss ? 'run' : c.g;
     const t = { a, key, h, s: sc, gait, x, z, yaw: Math.PI, spd: 0, v: (gait === 'run' ? 7.2 + rnd() * 1.0 : gait === 'walk' ? 2.8 + rnd() * 0.5 : 4.4 + rnd() * 0.8), mode: 'enter', gate: o.gate != null ? o.gate : (rnd() - 0.5) * 7, target: null, eat: 0, step: rnd(), path: null, pi: 0, rp: 0, wp: null, born: T, clip: '', rate: 1, boss: !!o.boss, idle: 0 };
@@ -189,8 +207,8 @@
   const bitesAt = [];
   function smash(t) {
     const N = Nav(); if (!N || !N.free) return; const fx_ = t.x + Math.sin(t.yaw) * (0.42 * t.h + 1.2), fz_ = t.z + Math.cos(t.yaw) * (0.42 * t.h + 1.2); if (N.free(fx_, fz_) || fz_ > -6) return;
-    t.smashT = T + 5; const E = root.__E; if (!E) return; const hh = Math.min(4.8, 1.2 + 0.7 * t.h); const rr = 1.5 + 0.18 * t.h;
-    if (bitesAt.some(b => Math.hypot(b[0] - fx_, b[1] - fz_) < 6)) return; E.holes = E.holes || []; if (E.holes.length >= 4) E.holes.shift(); bitesAt.push([fx_, fz_]); if (bitesAt.length > 4) bitesAt.shift();
+    t.smashT = T + 3; const E = root.__E; if (!E) return; const hh = Math.min(15, 2 + 1.7 * t.h); const rr = 2.0 + 0.34 * t.h;
+    if (bitesAt.some(b => Math.hypot(b[0] - fx_, b[1] - fz_) < 6)) return; E.holes = E.holes || []; if (E.holes.length >= 8) E.holes.shift(); bitesAt.push([fx_, fz_]); if (bitesAt.length > 8) bitesAt.shift();
     const hb = [fx_ - rr, G().gh(fx_, fz_) + 0.9, fz_ - rr, fx_ + rr, G().gh(fx_, fz_) + 0.9 + hh, fz_ + rr]; E.holes.push(hb);
     (async () => { for (let k = 1; k <= 8; k++) { await sleep(150); const q = 1 + k * 0.09, hq = 1 + k * 0.18; hb[0] = fx_ - rr * q; hb[2] = fz_ - rr * q; hb[3] = fx_ + rr * q; hb[5] = fz_ + rr * q; hb[4] = hb[1] + hh * hq; if (k % 2) { chunk([fx_ + (rnd() - 0.5) * rr * 2, hb[1] + rnd() * hh * hq, fz_ + (rnd() - 0.5) * rr * 2], [(rnd() - 0.5) * 8, 1 + rnd() * 5, (rnd() - 0.5) * 8], 0.25 + rnd() * 0.5); dust([fx_, hb[1] + 1, fz_], 2, { speed: 6, up: 3, r: 2, gr: 3, l: 3, a: 0.45, spread: [rr * 2, hh, rr * 2], fz: 1.4 }); } } PILES.push({ x: fx_, y: G().gh(fx_, fz_) - 0.1, z: fz_, s: 0.2 + rr * 0.04, k: 1, h: 0.7, yaw: rnd() * TAU, tint: [1, 0.92, 0.84] }); if (PILES.length > 14) PILES.shift(); })();
     for (let i = 0; i < 26; i++) chunk([fx_ + (rnd() - 0.5) * rr, G().gh(fx_, fz_) + 1 + rnd() * hh, fz_ + (rnd() - 0.5) * rr], [(rnd() - 0.5) * 10 + Math.sin(t.yaw) * 5, 3 + rnd() * 8, (rnd() - 0.5) * 10 + Math.cos(t.yaw) * 5], 0.2 + rnd() * 0.45);
@@ -250,7 +268,7 @@
   /* ======================================================== the civilians ======================================================== */
   function adopt() {                                                    // borrow people from the district: the visible ones first, the rest are walked into the square
     const C = S.crowd, R = C && C._t && C._t.R; if (!R) return; const me = G().pos(); const pool = R.filter(n => !n.inside && !n.own && !n.carrying).map(n => ({ n, d: Math.hypot(n.x - me.x, n.z - me.z) })).sort((a, b) => a.d - b.d);
-    const want = 26; let k = 0;
+    const want = 40; let k = 0;
     for (const { n } of pool) {
       if (k >= want) break; if (!n.actor) {                               // far away: bring them to a spot of the square
         const ang = rnd() * TAU, r = 6 + rnd() * 34, q = Nav() ? Nav().nearest(me.x + Math.cos(ang) * r, Math.min(-8, me.z - 4 + Math.sin(ang) * r * 0.7), 14) : null; if (!q) continue; n.x = q.x != null ? q.x : q[0]; n.z = q.z != null ? q.z : q[1];
@@ -307,7 +325,7 @@
     const b = J.boats[bi]; b.lat = K.dockLat; b.speed = 1e-5 * K.dockDir; b.s0 = K.dockS - b.speed * E.time;
     const o = { b, bi, L, s: K.dockS, v: 0, docked: true, departed: false, x: 0, y: 0, z: 0, yaw: 0, seats: 0, crowd: 0, R: null,
       spots: [], place: null, xf: null };
-    const zs = [-7.5, -5.4, -3.3, -1.2, 0.9, 3, 5.1, 7.2, 9.3, -8.5]; zs.forEach((z, i) => o.spots.push({ x: (i % 2 ? 1 : -1) * (1.0 + (i % 3) * 0.55), y: K.deck, z, yaw: (i % 2 ? -1 : 1) * 1.57 }));
+    for (let i = 0; i < 24; i++) o.spots.push({ x: (i % 2 ? 1 : -1) * (0.85 + (i % 3) * 0.42), y: K.deck, z: -8.2 + (i >> 1) * 1.5 + (i % 3) * 0.2, yaw: (i % 2 ? -1 : 1) * 1.57 });
     o.place = (lx, ly, lz) => { const xf = o.xf; if (!xf) return { x: o.x, y: o.y + ly, z: o.z }; const R = xf.R; return { x: xf.px + R[0][0] * lx + R[0][1] * ly + R[0][2] * lz, y: xf.py + R[1][0] * lx + R[1][1] * ly + R[1][2] * lz, z: xf.pz + R[2][0] * lx + R[2][1] * ly + R[2][2] * lz }; };
     return o;
   }
@@ -387,10 +405,10 @@
     } catch (e) { }
   }
   /* director camera: a far, high view from inside the district so the whole wall, the sky and the Colossal are in frame; the player keeps control (the joystick still walks, the camera simply does not follow while the scene plays) */
-  const VANT = () => { const me = G().pos(); return { p: [clamp(me.x * 0.5, -24, 24) - 3, 8, Math.min(me.z - 12, -80)], t: [0, 58, 22] }; };
+  const VANT = () => { const me = G().pos(); return { p: [clamp(me.x * 0.3, -14, 14) - 3, 34, -46], t: [0, 58, 22] }   /* high and close enough that the Colossal is inside the shader's distance fade (a 100-unit-away camera lost him in the haze) */; };
   async function phase1() {                                              // the strike, the burst: the player keeps control
     ph = 1; grade.dark = 0; au('rumble', 1); au('wind', 0.2); say('The sky is wrong…', 2600); const me = G().pos(); fsm('play'); const V = VANT(); cam(V.p, V.t, 1.35);
-    for (let i = 0; i < 24; i++) { grade.dark = i / 24 * 0.8; grade.sky = i / 24 * 0.5; cam(V.p, [0, 58 + i * 0.1, 22], 1.35); await sleep(60); }
+    for (let i = 0; i < 24; i++) { grade.dark = i / 24 * 0.8; grade.sky = i / 24 * 0.5; cam(V.p, [0, 64 + i * 0.1, 22], 1.35); await sleep(60); }
     au('thunder', 0.7); bolt(-16, 16, 52, 2); await sleep(1100); au('lightning'); bolt(18, 20, 52, 3); fxL.flashes.add({ peak: 0.5, dur: 0.5 }); ui('shake', 600);
     for (const c of civs) c.alarm = T + 99; await sleep(1200);
     // the transformation: the sky turns yellow, one huge bolt lands behind the gate, the world whites out, then the burst
@@ -406,17 +424,17 @@
   }
   async function phase2() {                                              // the slow-motion reveal
     ph = 2; fsm('play'); await spawnColossal(); const t0 = T; let V = VANT();
-    cam(V.p, [0, 58, 22], 1.35); fxL.rays.set([K.gateX, 50, 24], T, 4, 1.0);
+    cam(V.p, [0, 64, 22], 1.35); fxL.rays.set([K.gateX, 50, 24], T, 4, 1.0);
     // the rise (C2:in), at about a quarter of speed
-    const dur = 6.4; while (T - t0 < dur) { const u = (T - t0) / dur; col.vg = G().gh(K.gateX, K.colZ) - 50 * Math.pow(1 - clamp(u * 1.08, 0, 1), 2.2); colClip('idle', 0.4 + u * 0.5); cam([V.p[0] + u * 6, V.p[1] - u * 2, V.p[2] + u * 8], [0, lerp(50, 56, u), 22], lerp(1.2, 1.08, u)); if (rnd() < 0.1) steam([K.gateX + (rnd() > 0.5 ? 1 : -1) * (24 + rnd() * 14), 48 + rnd() * 10, 24], 1, { speed: 3, up: 4, r: 7, gr: 4, l: 5, a: 0.35, spread: [6, 4, 4] }); grade.heat = 0.85; await sleep(16); }
-    au('titanRoar', 1); ui('shake', 2400); const t1 = T, rd = 4.4; while (T - t1 < rd) { const u = (T - t1) / rd; colClip('jt_roar', u * 86 / 30); cam([V.p[0] + 6 + u * 2, V.p[1] - 2, V.p[2] + 8], [0, 56 + u * 3, 22], 1.08 - u * 0.06); if (rnd() < 0.25) fire([K.gateX + (rnd() > 0.5 ? 1 : -1) * (20 + rnd() * 12), 48 + rnd() * 12, 24], 1, { speed: 6, up: 8, r: 7, gr: 5, l: 2.4, a: 0.5, spread: [14, 8, 8] }); await sleep(16); }
+    const dur = 6.4; while (T - t0 < dur) { const u = (T - t0) / dur; col.vg = G().gh(K.gateX, K.colZ) - K.colH * 0.85 * Math.pow(1 - clamp(u * 1.08, 0, 1), 2.2); colClip('idle', 0.4 + u * 0.5); cam([V.p[0] + u * 6, V.p[1] - u * 2, V.p[2] + u * 8], [0, lerp(54, 62, u), 22], lerp(1.2, 1.08, u)); if (rnd() < 0.1) steam([K.gateX + (rnd() > 0.5 ? 1 : -1) * (24 + rnd() * 14), 48 + rnd() * 10, 24], 1, { speed: 3, up: 4, r: 7, gr: 4, l: 5, a: 0.35, spread: [6, 4, 4] }); grade.heat = 0.85; await sleep(16); }
+    au('titanRoar', 1); ui('shake', 2400); const t1 = T, rd = 4.4; while (T - t1 < rd) { const u = (T - t1) / rd; colClip('jt_roar', u * 86 / 30); cam([V.p[0] + 6 + u * 2, V.p[1] - 2, V.p[2] + 8], [0, 64 + u * 3, 22], 1.08 - u * 0.06); if (rnd() < 0.25) fire([K.gateX + (rnd() > 0.5 ? 1 : -1) * (20 + rnd() * 12), 48 + rnd() * 12, 24], 1, { speed: 6, up: 8, r: 7, gr: 5, l: 2.4, a: 0.5, spread: [14, 8, 8] }); await sleep(16); }
     grade.sky = 0.35; camOff(); fsm('play'); say('RUN. The Colossal Titan is at the gate.', 3500);
   }
   async function phase3() {                                              // the kick
     ph = 3; await sleep(2600); fsm('play'); const t0 = T;
-    cam([-30, 7, -24], [0, 9, 6], 1.1); const dur = 3.6, hit = 0.52; let hitDone = false, started = false;
+    const WV = VANT(); cam(WV.p, [0, 38, 18], 1.3); const dur = 3.6, hit = 0.52; let hitDone = false, started = false;
     while (T - t0 < dur) {
-      const u = (T - t0) / dur; colClip('atk02', u * 30 / 30); cam([lerp(-30, -22, u), lerp(7, 4, u), lerp(-24, -18, u)], [0, lerp(9, 8, u), 6], lerp(1.1, 0.95, u));
+      const u = (T - t0) / dur; colClip('atk02', u * 30 / 30); if (u < hit + 0.12) cam([WV.p[0] + u * 5, WV.p[1] + u * 3, WV.p[2] + u * 6], [0, lerp(34, 30, u), lerp(18, 14, u)], lerp(1.3, 1.2, u)); else cam([lerp(-30, -22, u), lerp(7, 4, u), lerp(-24, -18, u)], [0, lerp(9, 8, u), 6], lerp(1.1, 0.95, u));
       if (!started && u > hit - 0.2) { started = true; au('rumble', 1.5); ui('shake', 700); }
       if (!hitDone && u >= hit) { hitDone = true; au('boom', 2); au('stoneCrack', 2); ui('shake', 1700); flash(0.5, 0.35, [255, 220, 180]); fxL.shocks.add({ c: [K.gateX, 1, 4], v: 70, life: 1.3 }); breakGate(1); dust([K.gateX, 6, 2], 12, { speed: 16, up: 6, r: 5, gr: 5, l: 5, a: 0.5, spread: [14, 10, 8], fz: 1.8 }); }
       await sleep(16);
@@ -436,32 +454,50 @@
     }
   }
   async function phase5() { }                                           // (the civilians' flight is running since phase 1: nothing more to start)
+  let late = false;
   async function phase6() {
-    ph = 6; boat.docked = true; say('Get to the canal. The last boat is waiting at the quay.', 4200);
-    for (let i = 0; i < 400 && !ending; i++) {
-      await sleep(250); const me = G().pos(), d = Math.hypot(me.x - K.bank[0], me.z - K.bank[1]);
-      if (d < 7) break;
+    ph = 6; boat.docked = true; late = false; say('Get to the canal. The last boat is waiting at the quay.', 4200); const t0 = T; let warned = 0;
+    for (let i = 0; i < 2000 && !ending; i++) {
+      await sleep(250); const me = G().pos(), d = Math.hypot(me.x - K.bank[0], me.z - K.bank[1]); if (d < 7) break;
+      const el = T - t0; if (el > 75 && warned < 1) { warned = 1; say('The captain is shouting: the boat leaves soon!', 3000); au('bell', 0.6); }
+      if (el > 105 && warned < 2) { warned = 2; say('Last call for the boat!', 2600); au('bell', 1); }
+      if (el > 125) { late = true; break; }
     }
   }
+  /* step the player onto the deck (never a teleport from afar: the player has to be at the boat) */
+  async function boardNow() {
+    try { const m = S.horse && S.horse.mounted && S.horse.mounted(); if (m) { S.horse.dismount(true); await sleep(1400); } } catch (e) { }
+    fsm('cutscene'); const from = G().pos(), sp = { x: 0.0, y: K.deck, z: -1.0 }, t0 = T; const target = () => boat.place(sp.x, sp.y, sp.z);
+    for (; ;) { const u = clamp((T - t0) / 1.2, 0, 1), p = target(); root.ODM.tst.setH([lerp(from.x, p.x, u), lerp(from.y, p.y + root.__actors.HH, u) + Math.sin(u * Math.PI) * 0.9, lerp(from.z, p.z, u)]); if (u >= 1) break; await sleep(16); }
+    ride = { x: sp.x, y: sp.y, z: sp.z }; rideLast = null; fsm('play'); try { S.quests.objDone('breach_escape', 'board'); S.quests.objDone('breach_escape', 'meet'); } catch (e) { }
+  }
   async function phase7() {
-    ph = 7; const me0 = G().pos(), lx = boat.spots[0]; void lx;
+    ph = 7;
     // a Titan has seen the boat
     const big = mkTitan(0, K.bank[0] - 90, K.bank[1] + 30, { h: 6.2, boss: true }); if (big) { big.mode = 'boat'; big.gx = K.bank[0] - 22; big.gz = K.bank[1] + 4; big.v = 5.6; big.hold = false; au('titanRoar', 1); say('A Titan has seen the boat!', 3000); }
-    // the player steps aboard
-    try { const m = S.horse && S.horse.mounted && S.horse.mounted(); if (m) { S.horse.dismount(true); await sleep(1400); } } catch (e) { }
-    fsm('cutscene'); const from = G().pos(), sideSign = 1, sp = { x: 0.0, y: K.deck, z: -1.0 }; void sideSign; const t0 = T;
-    const target = () => boat.place(sp.x, sp.y, sp.z); for (; ;) { const u = clamp((T - t0) / 1.2, 0, 1), p = target(); root.ODM.tst.setH([lerp(from.x, p.x, u), lerp(from.y, p.y + root.__actors.HH, u) + Math.sin(u * Math.PI) * 0.9, lerp(from.z, p.z, u)]); if (u >= 1) break; await sleep(16); }
-    ride = { x: sp.x, y: sp.y, z: sp.z }; rideLast = null; fsm('play'); try { S.quests.objDone('breach_escape', 'board'); } catch (e) { }
-    say('Hold on. The captain is waiting for the others.', 3000);
-    const w0 = T; while (T - w0 < 22 && civs.filter(c => c.fate === 'live' && c.mode !== 'aboard' && c.mode !== 'eaten').length > 0 && boat.crowd < 6) await sleep(250);
-    // the Titan gets close; the captain casts off
-    if (big) { big.gx = K.bank[0] - 12; big.gz = K.bank[1] + 2; } await sleep(1200);
-    fsm('play'); boat.docked = false; boat.departed = true; boat.vmax = 6.2; au('bell', 1); au('splash', 1); say('Cast off!', 2000);
-    const t1 = T; let ended = false;
-    while (!ended) {
-      const u = T - t1; if (big) { big.hold = false; big.gx = lerp(K.bank[0], boat.x, 0.9) + 9; big.gz = K.bank[1] + 6 + Math.sin(T * 0.6) * 3; big.v = 5.2; big.mode = 'boat'; }
-      if (u > 26 || boat.s < 200) ended = true; await sleep(16);
+    const chase = () => { if (big) { big.hold = false; big.gx = lerp(K.bank[0], boat.x, 0.9) + 9; big.gz = K.bank[1] + 6 + Math.sin(T * 0.6) * 3; big.v = 5.2; big.mode = 'boat'; } };
+    if (!late) {
+      await boardNow();
+      say('Hold on. The captain is waiting for the others.', 3000);
+      const w0 = T; while (T - w0 < 22 && civs.filter(c => c.fate === 'live' && c.mode !== 'aboard' && c.mode !== 'eaten').length > 0 && boat.crowd < 18) await sleep(250);
+      if (big) { big.gx = K.bank[0] - 12; big.gz = K.bank[1] + 2; } await sleep(1200);
+      fsm('play'); boat.docked = false; boat.departed = true; boat.vmax = 6.2; au('bell', 1); au('splash', 1); say('Cast off!', 2000);
+      const t1 = T; let ended = false;
+      while (!ended) { const u = T - t1; chase(); if (u > 26 || boat.s < 200) ended = true; await sleep(16); }
+      return;
     }
+    // too late: the boat leaves without the player, who must reach it downstream (no teleport)
+    try { S.quests.objDone('breach_escape', 'quay'); S.quests.objDone('breach_escape', 'board'); } catch (e) { }
+    say('The boat is leaving without you! It will wait at the downstream landing. RUN!', 5200); au('bell', 1); au('splash', 1);
+    const w0 = T; while (T - w0 < 6 && civs.some(c => c.fate === 'live' && c.mode === 'hop')) await sleep(250);
+    boat.docked = false; boat.departed = true; boat.vmax = 6.2;
+    let stopped = false;
+    while (!stopped && !ending) { chase(); if (boat.s <= K.outS + 0.4) stopped = true; await sleep(16); }
+    boat.docked = true; if (big) { big.mode = 'stare'; }
+    say('The boat is waiting at the downstream landing!', 3600); au('bell', 0.8);
+    for (let i = 0; i < 6000 && !ending; i++) { await sleep(250); const me = G().pos(); if (Math.hypot(me.x - K.out[0], me.z - K.out[1]) < 9) break; }
+    if (ending) return;
+    await boardNow(); say('Go, go, go!', 2000); fsm('play'); boat.docked = false; boat.vmax = 6.2; au('bell', 1); const t3 = T; while (T - t3 < 9) await sleep(50);
   }
   async function phase8() {
     ph = 8; try { S.quests.objDone('breach_escape', 'escape'); } catch (e) { } ui('fadeTo', 1, 1400); await sleep(1500); camOff(); lockOn(false); ride = null;

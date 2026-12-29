@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.78 (round 6)
+- Colossal: 84 units tall, framed by a high, close director camera (the earlier far camera lost him in the distance haze); wide-scale golden branching lightning column and transformation ball like the anime.
+- Gate: now broken by ONE kick (instant opening, shockwave, flash, big slabs then rubble waves) instead of crumbling brick by brick.
+- Late boat: if you miss the boat it leaves, waits at the downstream landing (new point breach_out, new objective "meet"), and you must reach it on foot or horse; no teleporting aboard.
+- Titans: three arena-model Titans join the cast; buildings are smashed with bigger holes (engine hole limit 4 -> 8); 40 civilians, 24 boat seats.
+- Not verified: phone run, sound, late-boat flow in render, deck walking with passengers.
+
 ## 0.9.78
 - Round 3: the gate anchor now stands SOUTH of the canal bridge (world.json anchor_gate z=-72) and the whole break-in is seen from there; camera re-aimed to frame wall top + Colossal; anime-style white-gold lightning ball behind the wall top (drawBall) before the Colossal appears; debris chunks textured from the supplied dirty_stones_pile.glb (assets/debris/stones.jpg); boat passengers now move about the deck.
 - Round 3b: new engine API `E.addMesh` (runtime instanced meshes) + `js/story/props3d.js`; the gate/wall/building debris is now REAL 3D (rocks and a rubble pile decimated from dirty_stones_pile.glb, plus bricks, ashlar, planks, beams and iron using the district's own materials) with physics and rubble mounds; buildings collapse progressively when Titans smash them; a real wooden dock (deck, piles, bollards, crates, barrels, lamps, gangplank) at the quay, civilians queue on it and board over the gangplank; Titans use the arena Titan's attack set (swat, combo, headbutt); new side quest 'A horse for tomorrow' (rent a horse at the stable) starts on Day 3.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.78 (round 9)
+- Titan stride: every invader is now built on the arena Titan's proportions (4.3-6.4 units; they were 2.8-8.4) and uses the arena's own speed-to-animation pairing (Zombie Walk rate = speed / 0.53h, Running rate = speed / 1.53h, run above 1.1h), with smoothed speed, so the feet match the ground covered and a Titan no longer crosses the district in a few giant steps.
+- Not verified: how it feels on a phone; Titans still lack the arena's grab/slam/choke attacks.
+
 ## 0.9.78 (round 8)
 - Break-in is now watched from the player's own eye level (a step behind the shoulder), following him as he moves, with the Colossal and gate framed; handheld sway on the roar.
 - Titans fan out across the district: every Titan hunts the person nearest to HIM (nobody is hunted by two), anyone near the player goes for the player, wider spacing between Titans.

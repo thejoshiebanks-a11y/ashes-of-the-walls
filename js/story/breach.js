@@ -183,15 +183,16 @@
     { k: 'titan', h: 4.4, g: 'run', w: 0.98, c: [1.04, 1.0, 0.96] }, { k: 'titan', h: 3.4, g: 'walk', w: 1.1, c: [1.0, 1.0, 0.94] }];
   const TKEYS = Array.from(new Set(CAST.map(c => c.k))).filter(k => k !== 'titan');
   function mkTitan(i, x, z, o) {
-    o = o || {}; const c = o.cast || CAST[i % CAST.length], key = c.k, h = o.h || c.h, A = S.actors;
+    o = o || {}; const c = o.cast || CAST[i % CAST.length], key = c.k, A = S.actors, h = 4.3 + clamp(((o.h || c.h) - 2.8) / 5.6, 0, 1) * 2.1;   /* every Titan is built on the ARENA Titan's proportions (about 4.9 units): 4.3 to 6.4, so the same animation timing and stride read correctly on all of them */
     if (!root.__actors.has(key)) return null; const sc = key === 'titan' ? h / 4.9 : A.scaleFor(A.bodyH(key), h);
     const a = root.__actors.add({ key, kind: 'titan', x, z, yaw: Math.PI, scale: sc, idle: 'T:Zombie Walk', vg: G().gh(x, z) }); if (!a) return null; a.noCollide = true; a.fade = 0.2; a.armsDown = key !== 'titan';
     a.wide = c.w; const tint = c.c; a.tintFn = () => [tint[0], tint[1], tint[2], 2];
     const gait = o.boss ? 'run' : c.g;
-    const t = { a, key, h, s: sc, gait, x, z, yaw: Math.PI, spd: 0, v: (gait === 'run' ? 7.2 + rnd() * 1.0 : gait === 'walk' ? 2.8 + rnd() * 0.5 : 4.4 + rnd() * 0.8), mode: 'enter', gate: o.gate != null ? o.gate : (rnd() - 0.5) * 7, target: null, eat: 0, step: rnd(), path: null, pi: 0, rp: 0, wp: null, born: T, clip: '', rate: 1, boss: !!o.boss, idle: 0 };
+    const t = { a, key, h, s: sc, gait, x, z, yaw: Math.PI, spd: 0, v: (gait === 'run' ? h * (1.25 + rnd() * 0.2) : gait === 'walk' ? h * 0.56 * (1.0 + rnd() * 0.15) : h * 0.53 * (1.45 + rnd() * 0.2))   /* the arena's own pairing of speed and clip rate: walk about 0.53 h per rate unit, run about 1.5 h */, mode: 'enter', gate: o.gate != null ? o.gate : (rnd() - 0.5) * 7, target: null, eat: 0, step: rnd(), path: null, pi: 0, rp: 0, wp: null, born: T, clip: '', rate: 1, boss: !!o.boss, idle: 0 };
     t.id = titans.length; t.rc = 0; t.spread = 0; t.hunter = (t.id % 2 === 0); t.atkCd = 0; t.smashT = 0; titans.push(t); return t;
   }
-  const runRate = (t, v) => clamp(v / (2.0 * t.h), 0.4, 1.1), walkRate = (t, v) => clamp(v / (0.55 * t.h), 0.45, 1.1);
+  const runRate = (t, v) => clamp(v / (1.53 * t.h), 0.6, 1.4), walkRate = (t, v) => clamp(v / (0.53 * t.h), 0.6, 2.2), RUNV = t => 1.1 * t.h;   /* the arena: Running at rate v/7.5 and Zombie Walk at v/2.6 for a 4.9 Titan: the feet never slide */
+  const gaitClip = (t, v) => { if (v < 0.4) { tClip(t, 'Zombie Walk', 1, 0.2 + 0.05 * Math.sin(T * 1.3 + t.id)); return; } if (v > RUNV(t)) tClip(t, 'Running', runRate(t, v)); else tClip(t, 'Zombie Walk', walkRate(t, v)); };
   function tClip(t, name, rate, scrub) {
     const a = t.a; if (scrub != null) { a.forceClip = null; a.idle = 'T:' + name; a.clipT = scrub; t.clip = ''; return; }
     a.clipT = null; if (t.clip !== name || Math.abs(t.rate - rate) > 0.04) { a.forceClip = ['T:' + name, rate]; t.clip = name; t.rate = rate; a.fade = 0.25; }
@@ -226,7 +227,7 @@
     const a = t.a, G_ = G(), me = G_.pos(); let moving = 0;
     if (t.mode === 'enter') {                                              // through the broken gate, straight and fast
       const tx = lerp(K.gateX, t.gate, 0.9), tz = -9 - rnd() * 0; const dx = (t.gx != null ? t.gx : tx) - t.x, dz = tz - t.z; const d = Math.hypot(dx, dz);
-      if (d < 3 || t.z < -8) { t.mode = 'roam'; t.path = null; t.rp = 0; t.spread = 1.0 + (t.id % 4) * 1.4; t.wp = ROAM[(t.id * 5) % ROAM.length].slice(); } else { turnTo(t, Math.atan2(dx, dz), 3, dt); t.x += Math.sin(t.yaw) * t.v * dt; t.z += Math.cos(t.yaw) * t.v * dt; moving = 1; tClip(t, 'Running', runRate(t, t.v)); }
+      if (d < 3 || t.z < -8) { t.mode = 'roam'; t.path = null; t.rp = 0; t.spread = 1.0 + (t.id % 4) * 1.4; t.wp = ROAM[(t.id * 5) % ROAM.length].slice(); } else { turnTo(t, Math.atan2(dx, dz), 3, dt); t.x += Math.sin(t.yaw) * t.v * dt; t.z += Math.cos(t.yaw) * t.v * dt; moving = 1; gaitClip(t, t.v); }
     } else if (t.mode === 'hunt' || t.mode === 'roam') {
       t.rp -= dt; if (t.rp <= 0) {                                         // re-plan: the nearest doomed civilian, else the nearest anyone, else a street far from the quay
         t.rp = 2.2 + rnd() * 1.6; t.spread -= t.rp; let tg = t.spread > 0 ? null : (nearestCiv(t.x, t.z, 58, false, t) || nearestCiv(t.x, t.z, 140, false, t));   /* every Titan hunts the nearest person to HIM (not to the gate), so they fan out across the whole district */
@@ -242,7 +243,7 @@
       if (t.target) { const dd = Math.hypot(t.target.n.x - t.x, t.target.n.z - t.z); if (dd < 0.34 * t.h + 0.6) { if (t.target.pl) { if (T > t.atkCd) { t.mode = 'swat'; t.sw = 0; t.hit = false; } } else { t.mode = 'eat'; t.eat = 0; t.target.mode = 'caught'; t.target.taken = t; } } else if (t.path && t.pi < t.path.length) { const p = t.path[t.pi]; turnTo(t, Math.atan2(p[0] - t.x, p[1] - t.z), 2.6, dt); const dd2 = Math.hypot(p[0] - t.x, p[1] - t.z); if (dd2 < 1.2 + t.h * 0.1) t.pi++; else { t.x += Math.sin(t.yaw) * spd * dt; t.z += Math.cos(t.yaw) * spd * dt; } } else { turnTo(t, Math.atan2(t.target.n.x - t.x, t.target.n.z - t.z), 2.6, dt); t.x += Math.sin(t.yaw) * spd * dt; t.z += Math.cos(t.yaw) * spd * dt; } }
       else if (!t.path && t.wp) { turnTo(t, Math.atan2(t.wp[0] - t.x, t.wp[1] - t.z), 1.8, dt); t.x += Math.sin(t.yaw) * spd * dt; t.z += Math.cos(t.yaw) * spd * dt; }
       else if (t.path && t.pi < t.path.length) { const p = t.path[t.pi]; turnTo(t, Math.atan2(p[0] - t.x, p[1] - t.z), 1.8, dt); if (Math.hypot(p[0] - t.x, p[1] - t.z) < 1.2 + t.h * 0.1) t.pi++; else { t.x += Math.sin(t.yaw) * spd * dt; t.z += Math.cos(t.yaw) * spd * dt; } }
-      moving = Math.hypot(t.x - h0, t.z - h1) / Math.max(dt, 1e-4); if (t.mode !== 'eat') tClip(t, moving > 4.6 ? 'Running' : 'Zombie Walk', moving > 4.6 ? runRate(t, moving) : walkRate(t, moving));
+      moving = Math.hypot(t.x - h0, t.z - h1) / Math.max(dt, 1e-4); t.sm = t.sm == null ? moving : t.sm + (moving - t.sm) * Math.min(1, dt * 5); if (t.mode !== 'eat') gaitClip(t, Math.max(t.sm, moving > 0.2 ? 0 : 0));   /* smoothed speed (the arena's T.spd): the clip rate never flickers */
     } else if (t.mode === 'eat') {                                          // the grab and the bite: no gore, the person is simply gone at the top of the bite
       t.eat += dt; const tg = t.target; if (tg) turnTo(t, Math.atan2(tg.n.x - t.x, tg.n.z - t.z), 5, dt); tClip(t, 'Picking Up', 1, Math.min(t.eat * 2.6, 9.4));
       if (tg && tg.a && tg.mode === 'caught') {   /* the victim is snatched into the hand, lifted and carried up to the mouth */
@@ -263,7 +264,7 @@
       turnTo(t, Math.atan2(boat.x - t.x, boat.z - t.z), 2.5, dt); tClip(t, 'Zombie Walk', 1, 0.2 + 0.05 * Math.sin(T * 1.3 + t.id));
     } else if (t.mode === 'boat') {
       const gx = t.gx, gz = t.gz; const dx = gx - t.x, dz = gz - t.z, d = Math.hypot(dx, dz); turnTo(t, Math.atan2(dx, dz), 2.6, dt);
-      const want = t.hold ? 0 : t.v; if (d > 4 && want > 0) { t.x += Math.sin(t.yaw) * want * dt; t.z += Math.cos(t.yaw) * want * dt; moving = 1; tClip(t, 'Running', runRate(t, want)); } else tClip(t, 'Zombie Walk', 1, 0.2 + 0.05 * Math.sin(T * 1.3 + t.id));
+      const want = t.hold ? 0 : t.v; if (d > 4 && want > 0) { t.x += Math.sin(t.yaw) * want * dt; t.z += Math.cos(t.yaw) * want * dt; moving = 1; gaitClip(t, want); } else tClip(t, 'Zombie Walk', 1, 0.2 + 0.05 * Math.sin(T * 1.3 + t.id));
     }
     // keep apart (a Titan never walks through another) and out of the player
     for (const o of titans) { if (o === t) continue; const dx = t.x - o.x, dz = t.z - o.z, d = Math.hypot(dx, dz), m = 0.36 * (t.h + o.h); if (d < m && d > 0.01) { const k = (m - d) * 0.5 * Math.min(1, dt * 6); t.x += dx / d * k; t.z += dz / d * k; } }
@@ -472,7 +473,7 @@
     try { S.quests.objDone('breach_escape', 'flee'); } catch (e) { }
     for (let i = 0; i < n && !ending; i++) {
       const side = i % 2 ? 1 : -1, pr = i >> 1, lane = side * (2.4 + rnd() * 1.6), z0 = 36 + rnd() * 3 + (i % 2) * 1.5;
-      const t = mkTitan(i, lane + (rnd() - 0.5) * 1.2, z0, { gate: lane }); if (t) { t.gx = lane; tClip(t, 'Running', runRate(t, t.v)); au('titanRoar', 0.5 + rnd() * 0.4); }
+      const t = mkTitan(i, lane + (rnd() - 0.5) * 1.2, z0, { gate: lane }); if (t) { t.gx = lane; gaitClip(t, t.v); au('titanRoar', 0.5 + rnd() * 0.4); }
       if (i % 2) { if (pr === 0) ui('shake', 600); await sleep(2300 + rnd() * 1200); } else await sleep(250 + rnd() * 350);
     }
   }

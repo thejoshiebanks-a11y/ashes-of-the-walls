@@ -174,14 +174,14 @@
   /* the Titan cast: the seven AoTWA models (every one correctly rigged on the same Bip001 skeleton as the arena Titan, driven by the same T: clips),
      two to a model, each pair differing in height, build, skin tone and gait. Heights are in world units against the 0.74 civilians: 2.8 to 8.4, i.e. the anime's 3 to 15 m class (about 4 to 11 times a person). */
   const CAST = [
-    { k: 'titan_smile', h: 4.6, g: 'run', w: 1.0, c: [1, 1, 1] }, { k: 'titan', h: 6.6, g: 'norm', w: 1.0, c: [1.04, 0.98, 0.94] },
-    { k: 'titan_fat', h: 4.0, g: 'norm', w: 1.08, c: [1.0, 0.96, 0.92] }, { k: 'titan_muscular', h: 7.4, g: 'norm', w: 1.0, c: [0.94, 0.9, 0.9] },
-    { k: 'titan_bighead', h: 2.8, g: 'run', w: 1.0, c: [1.06, 1.02, 0.96] }, { k: 'titan_bighead', h: 5.4, g: 'walk', w: 0.96, c: [0.98, 1, 1.02] },
+    { k: 'titan', h: 4.6, g: 'run', w: 1.0, c: [1, 1, 1] }, { k: 'titan', h: 6.6, g: 'norm', w: 1.0, c: [1.04, 0.98, 0.94] },
+    { k: 'titan', h: 4.0, g: 'norm', w: 1.08, c: [1.0, 0.96, 0.92] }, { k: 'titan', h: 7.4, g: 'norm', w: 1.0, c: [0.94, 0.9, 0.9] },
+    { k: 'titan', h: 2.8, g: 'run', w: 1.0, c: [1.06, 1.02, 0.96] }, { k: 'titan', h: 5.4, g: 'walk', w: 0.96, c: [0.98, 1, 1.02] },
     { k: 'titan', h: 8.4, g: 'norm', w: 0.96, c: [0.92, 0.9, 0.88] }, { k: 'titan', h: 3.6, g: 'run', w: 0.94, c: [0.9, 0.95, 1.0] },
-    { k: 'titan', h: 6.0, g: 'norm', w: 1.04, c: [0.98, 0.94, 0.9] }, { k: 'titan_fat', h: 3.2, g: 'walk', w: 1.14, c: [1.08, 1.04, 0.98] },
-    { k: 'titan_muscular', h: 5.0, g: 'run', w: 0.96, c: [1.02, 0.96, 0.9] }, { k: 'titan', h: 5.2, g: 'walk', w: 1.1, c: [0.92, 0.9, 0.9] },
+    { k: 'titan', h: 6.0, g: 'norm', w: 1.04, c: [0.98, 0.94, 0.9] }, { k: 'titan', h: 3.2, g: 'walk', w: 1.14, c: [1.08, 1.04, 0.98] },
+    { k: 'titan', h: 5.0, g: 'run', w: 0.96, c: [1.02, 0.96, 0.9] }, { k: 'titan', h: 5.2, g: 'walk', w: 1.1, c: [0.92, 0.9, 0.9] },
     { k: 'titan', h: 4.4, g: 'run', w: 0.98, c: [1.04, 1.0, 0.96] }, { k: 'titan', h: 3.4, g: 'walk', w: 1.1, c: [1.0, 1.0, 0.94] }];
-  const TKEYS = Array.from(new Set(CAST.map(c => c.k))).filter(k => k !== 'titan');
+  const TKEYS = Array.from(new Set(CAST.map(c => c.k)));
   function mkTitan(i, x, z, o) {
     o = o || {}; const c = o.cast || CAST[i % CAST.length], key = c.k, A = S.actors, h = 4.3 + clamp(((o.h || c.h) - 2.8) / 5.6, 0, 1) * 2.1;   /* every Titan is built on the ARENA Titan's proportions (about 4.9 units): 4.3 to 6.4, so the same animation timing and stride read correctly on all of them */
     if (!root.__actors.has(key)) return null; const sc = key === 'titan' ? h / 4.9 : A.scaleFor(A.bodyH(key), h);

@@ -5,6 +5,9 @@
 - Gate: now broken by ONE kick (instant opening, shockwave, flash, big slabs then rubble waves) instead of crumbling brick by brick.
 - Late boat: if you miss the boat it leaves, waits at the downstream landing (new point breach_out, new objective "meet"), and you must reach it on foot or horse; no teleporting aboard.
 - Titans: three arena-model Titans join the cast; buildings are smashed with bigger holes (engine hole limit 4 -> 8); 40 civilians, 24 boat seats.
+- Colossal now stops at chest level over the wall and stays there through the kick (sink 7), instead of rising to the waist.
+- Titans: six invaders use the arena Titan body; a caught civilian is lifted from the hand to the mouth before being eaten.
+- Boat: follow camera on the canal side with look-drag orbit (deck walking unchanged, still unverified).
 - Not verified: phone run, sound, late-boat flow in render, deck walking with passengers.
 
 ## 0.9.78

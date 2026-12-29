@@ -11,7 +11,7 @@
   const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; };
   /* ---------------- fixed places (measured in the engine) ---------------- */
   const K = {
-    gateX: 0, wallZ0: 0.1, wallZ1: 13.2, colZ: 23, colH: 84, plaza: [0, -72],
+    gateX: 0, wallZ0: 0.1, wallZ1: 13.2, colZ: 23, colH: 84, sink: 7, plaza: [0, -72],
     dockS: 288.2, outS: 140, out: [242.8, -82.8], dockLat: -3.2, bank: [96.7, -59.8], dockDir: -1,                 // the berth: the straight reach of the canal at x~95, the gate-side bank, bow pointing east (away from the gate)
     deck: 1.0
   };
@@ -143,7 +143,7 @@
   }
 
   /* ======================================================== phase helpers: camera, player ======================================================== */
-  const cam = (p, t, f) => host.cineOn(p, t, f || 1.15);
+  const cam = (p, t, f) => { if (root.__hold) return; host.cineOn(p, t, f || 1.15); };
   const camOff = () => host.cineOff();
   function player(x, z, yaw) { const q = G().snap(x, z); G().teleport(q.x, q.z, yaw, 0.12); }
   function lockOn(on) { document.body.classList.toggle('sv-letterbox', !!on); ui('letterbox', !!on); }
@@ -152,7 +152,7 @@
 
   /* ======================================================== the Colossal ======================================================== */
   const c2len = { in: 51, jt_roar: 87, atk02: 31, atk01: 61, idle: 81 };
-  function colClip(name, sec) { if (!col) return; col.forceClip = null; col.idle = 'C2:' + name; col.clipT = Math.min(sec, (c2len[name] - 1) / 30 - 0.001); col.roarW = 0; }
+  function colClip(name, sec) { if (!col || root.__hold) return; col.forceClip = null; col.idle = 'C2:' + name; col.clipT = Math.min(sec, (c2len[name] - 1) / 30 - 0.001); col.roarW = 0; }
   async function spawnColossal() {
     await host.ensureModels(['colossal2']); const A = S.actors; if (!root.__actors.has('colossal2')) return;
     const sc = A.scaleFor(A.bodyH('colossal2'), K.colH), gy = G().gh(K.gateX, K.colZ);
@@ -167,13 +167,13 @@
   /* the Titan cast: the seven AoTWA models (every one correctly rigged on the same Bip001 skeleton as the arena Titan, driven by the same T: clips),
      two to a model, each pair differing in height, build, skin tone and gait. Heights are in world units against the 0.74 civilians: 2.8 to 8.4, i.e. the anime's 3 to 15 m class (about 4 to 11 times a person). */
   const CAST = [
-    { k: 'titan_smile', h: 4.6, g: 'run', w: 1.0, c: [1, 1, 1] }, { k: 'titan_skinny', h: 6.6, g: 'norm', w: 1.0, c: [1.04, 0.98, 0.94] },
+    { k: 'titan_smile', h: 4.6, g: 'run', w: 1.0, c: [1, 1, 1] }, { k: 'titan', h: 6.6, g: 'norm', w: 1.0, c: [1.04, 0.98, 0.94] },
     { k: 'titan_fat', h: 4.0, g: 'norm', w: 1.08, c: [1.0, 0.96, 0.92] }, { k: 'titan_muscular', h: 7.4, g: 'norm', w: 1.0, c: [0.94, 0.9, 0.9] },
     { k: 'titan_bighead', h: 2.8, g: 'run', w: 1.0, c: [1.06, 1.02, 0.96] }, { k: 'titan_bighead', h: 5.4, g: 'walk', w: 0.96, c: [0.98, 1, 1.02] },
-    { k: 'titan_beard', h: 8.4, g: 'norm', w: 0.96, c: [0.92, 0.9, 0.88] }, { k: 'titan_skinny', h: 3.6, g: 'run', w: 0.94, c: [0.9, 0.95, 1.0] },
+    { k: 'titan', h: 8.4, g: 'norm', w: 0.96, c: [0.92, 0.9, 0.88] }, { k: 'titan', h: 3.6, g: 'run', w: 0.94, c: [0.9, 0.95, 1.0] },
     { k: 'titan', h: 6.0, g: 'norm', w: 1.04, c: [0.98, 0.94, 0.9] }, { k: 'titan_fat', h: 3.2, g: 'walk', w: 1.14, c: [1.08, 1.04, 0.98] },
     { k: 'titan_muscular', h: 5.0, g: 'run', w: 0.96, c: [1.02, 0.96, 0.9] }, { k: 'titan', h: 5.2, g: 'walk', w: 1.1, c: [0.92, 0.9, 0.9] },
-    { k: 'titan', h: 4.4, g: 'run', w: 0.98, c: [1.04, 1.0, 0.96] }, { k: 'titan_beard', h: 3.4, g: 'walk', w: 1.1, c: [1.0, 1.0, 0.94] }];
+    { k: 'titan', h: 4.4, g: 'run', w: 0.98, c: [1.04, 1.0, 0.96] }, { k: 'titan', h: 3.4, g: 'walk', w: 1.1, c: [1.0, 1.0, 0.94] }];
   const TKEYS = Array.from(new Set(CAST.map(c => c.k))).filter(k => k !== 'titan');
   function mkTitan(i, x, z, o) {
     o = o || {}; const c = o.cast || CAST[i % CAST.length], key = c.k, h = o.h || c.h, A = S.actors;
@@ -236,6 +236,10 @@
       moving = Math.hypot(t.x - h0, t.z - h1) / Math.max(dt, 1e-4); if (t.mode !== 'eat') tClip(t, moving > 4.6 ? 'Running' : 'Zombie Walk', moving > 4.6 ? runRate(t, moving) : walkRate(t, moving));
     } else if (t.mode === 'eat') {                                          // the grab and the bite: no gore, the person is simply gone at the top of the bite
       t.eat += dt; const tg = t.target; if (tg) turnTo(t, Math.atan2(tg.n.x - t.x, tg.n.z - t.z), 5, dt); tClip(t, 'Picking Up', 1, Math.min(t.eat * 2.6, 9.4));
+      if (tg && tg.a && tg.mode === 'caught') {   /* the victim is snatched into the hand, lifted and carried up to the mouth */
+        const k = clamp((t.eat - 0.5) / 1.4, 0, 1), fx = Math.sin(t.yaw), fz = Math.cos(t.yaw), r = t.h * (0.32 - 0.2 * k), gy = G().gh(t.x, t.z);
+        tg.a.x = t.x + fx * r + Math.cos(t.yaw) * 0.12 * t.h; tg.a.z = t.z + fz * r - Math.sin(t.yaw) * 0.12 * t.h; tg.a.vg = gy + t.h * (0.12 + 0.72 * k); tg.a.yaw = t.yaw + Math.PI;
+      }
       if (tg && t.eat > 1.9 && tg.mode === 'caught') { tg.mode = 'eaten'; if (tg.a) tg.a.hidden = true; au('screech', 0.5); }
       if (t.eat > 3.5) { t.mode = 'hunt'; t.rp = 0; t.target = null; }
     } else if (t.mode === 'swat') {                                         // a Titan swats at the player: real damage, a real chance to run
@@ -346,7 +350,11 @@
       if (Math.abs(det) > 1e-6 && Math.hypot(dx, dz) < 1.2) { ride.x = clamp(ride.x + (dx * bz - dz * bx) / det, DECK.x0, DECK.x1); ride.z = clamp(ride.z + (ax * dz - az * dx) / det, DECK.z0, DECK.z1); }
     }
     const p = boat.place(ride.x, ride.y, ride.z); root.ODM.tst.setH([p.x, p.y + root.__actors.HH, p.z]); rideLast = { x: p.x, z: p.z };
-    if (!root.__noRideCam) { const c = { x: p.x + 7, y: p.y + 4.6, z: p.z + 7 }; cam([c.x, c.y, c.z], [p.x, p.y + 0.3, p.z], 1.0);   /* verified in render: from this offset the deck, the crew and the canal are all in frame */ try { root.__st.wyaw = Math.atan2(p.x - c.x, p.z - c.z); } catch (e) { } }   // a camera of our own over the stern: the canal walls never get between the lens and the deck
+    if (!root.__noRideCam) {   /* follow camera on the canal side of the barge; the look drag (wyaw) orbits it */
+      const st = root.__st || {}; if (ride.cy == null) { ride.cy = 1; try { st.wyaw = 0.785; } catch (e) { } }
+      const yw = st.wyaw != null ? st.wyaw : 0.785, d = 9.0, c = { x: p.x - Math.sin(yw) * d, y: p.y + 5.2, z: p.z - Math.cos(yw) * d };
+      cam([c.x, c.y, c.z], [p.x + Math.sin(yw) * 2, p.y + 1.3, p.z + Math.cos(yw) * 2], 1.05);
+    }
   }
 
   /* ======================================================== per frame ======================================================== */
@@ -426,12 +434,12 @@
     ph = 2; fsm('play'); await spawnColossal(); const t0 = T; let V = VANT();
     cam(V.p, [0, 64, 22], 1.35); fxL.rays.set([K.gateX, 50, 24], T, 4, 1.0);
     // the rise (C2:in), at about a quarter of speed
-    const dur = 6.4; while (T - t0 < dur) { const u = (T - t0) / dur; col.vg = G().gh(K.gateX, K.colZ) - K.colH * 0.85 * Math.pow(1 - clamp(u * 1.08, 0, 1), 2.2); colClip('idle', 0.4 + u * 0.5); cam([V.p[0] + u * 6, V.p[1] - u * 2, V.p[2] + u * 8], [0, lerp(54, 62, u), 22], lerp(1.2, 1.08, u)); if (rnd() < 0.1) steam([K.gateX + (rnd() > 0.5 ? 1 : -1) * (24 + rnd() * 14), 48 + rnd() * 10, 24], 1, { speed: 3, up: 4, r: 7, gr: 4, l: 5, a: 0.35, spread: [6, 4, 4] }); grade.heat = 0.85; await sleep(16); }
+    const dur = 6.4; while (T - t0 < dur) { const u = (T - t0) / dur; col.vg = G().gh(K.gateX, K.colZ) - K.colH * 0.85 * Math.pow(1 - clamp(u * 1.08, 0, 1), 2.2) - K.sink * clamp(u * 1.08, 0, 1);   /* he stops at CHEST level over the wall and stays there: no rising to the waist */ colClip('idle', 0.4 + u * 0.5); cam([V.p[0] + u * 6, V.p[1] - u * 2, V.p[2] + u * 8], [0, lerp(54, 62, u), 22], lerp(1.2, 1.08, u)); if (rnd() < 0.1) steam([K.gateX + (rnd() > 0.5 ? 1 : -1) * (24 + rnd() * 14), 48 + rnd() * 10, 24], 1, { speed: 3, up: 4, r: 7, gr: 4, l: 5, a: 0.35, spread: [6, 4, 4] }); grade.heat = 0.85; await sleep(16); }
     au('titanRoar', 1); ui('shake', 2400); const t1 = T, rd = 4.4; while (T - t1 < rd) { const u = (T - t1) / rd; colClip('jt_roar', u * 86 / 30); cam([V.p[0] + 6 + u * 2, V.p[1] - 2, V.p[2] + 8], [0, 64 + u * 3, 22], 1.08 - u * 0.06); if (rnd() < 0.25) fire([K.gateX + (rnd() > 0.5 ? 1 : -1) * (20 + rnd() * 12), 48 + rnd() * 12, 24], 1, { speed: 6, up: 8, r: 7, gr: 5, l: 2.4, a: 0.5, spread: [14, 8, 8] }); await sleep(16); }
     grade.sky = 0.35; camOff(); fsm('play'); say('RUN. The Colossal Titan is at the gate.', 3500);
   }
   async function phase3() {                                              // the kick
-    ph = 3; await sleep(2600); fsm('play'); const t0 = T;
+    ph = 3; if (col) col.vg = col._gy - K.sink; await sleep(2600); fsm('play'); const t0 = T;
     const WV = VANT(); cam(WV.p, [0, 38, 18], 1.3); const dur = 3.6, hit = 0.52; let hitDone = false, started = false;
     while (T - t0 < dur) {
       const u = (T - t0) / dur; colClip('atk02', u * 30 / 30); if (u < hit + 0.12) cam([WV.p[0] + u * 5, WV.p[1] + u * 3, WV.p[2] + u * 6], [0, lerp(34, 30, u), lerp(18, 14, u)], lerp(1.3, 1.2, u)); else cam([lerp(-30, -22, u), lerp(7, 4, u), lerp(-24, -18, u)], [0, lerp(9, 8, u), 6], lerp(1.1, 0.95, u));
@@ -439,7 +447,7 @@
       if (!hitDone && u >= hit) { hitDone = true; au('boom', 2); au('stoneCrack', 2); ui('shake', 1700); flash(0.5, 0.35, [255, 220, 180]); fxL.shocks.add({ c: [K.gateX, 1, 4], v: 70, life: 1.3 }); breakGate(1); dust([K.gateX, 6, 2], 12, { speed: 16, up: 6, r: 5, gr: 5, l: 5, a: 0.5, spread: [14, 10, 8], fz: 1.8 }); }
       await sleep(16);
     }
-    await sleep(500); const t2 = T; col.vg = col._gy; while (T - t2 < 2.6) { colClip('idle', 0.9 + ((T - t2) % 2.6) * 0.2); await sleep(30); }
+    await sleep(500); const t2 = T; col.vg = col._gy - K.sink; while (T - t2 < 2.6) { colClip('idle', 0.9 + ((T - t2) % 2.6) * 0.2); await sleep(30); }
     // the Colossal evaporates in a wall of steam (canon), and is gone
     steam([K.gateX, 40, 26], 20, { speed: 22, up: 18, r: 12, gr: 8, l: 8, a: 0.55, spread: [40, 40, 16] }); au('steam', 1); au('gust', 1); await sleep(900); if (col) col.hidden = true; killColossal();
     cam([-26, 7, -22], [0, 8, 8], 1.0); await sleep(1500); camOff(); lockOn(false); fsm('play');

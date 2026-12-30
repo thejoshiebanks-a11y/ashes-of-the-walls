@@ -192,7 +192,7 @@ function relModel(R,U,F,o,p,py){const [w,x,y,z]=p.q,m=[1-2*(y*y+z*z),2*(x*y-z*w)
  const col=(a,b,c)=>[R[0]*a+U[0]*b+F[0]*c,R[1]*a+U[1]*b+F[1]*c,R[2]*a+U[2]*b+F[2]*c],Rn=col(m[0],m[3],m[6]),Un=col(m[1],m[4],m[7]),Fn=col(m[2],m[5],m[8]),sh=col(-py*m[1],py-py*m[4],-py*m[7]);
  return modelMat(Rn,Un,Fn,[o[0]+sh[0]+U[0]*p.y*py,o[1]+sh[1]+U[1]*p.y*py,o[2]+sh[2]+U[2]*p.y*py],1)}
 // ---------- skinned models (Levi, titan)
-const MD={};let gp=null;
+const MD={};window.__MD=MD;let gp=null;
 const b64u8=b=>{if(b instanceof Uint8Array)return b;const t=atob(b),a=new Uint8Array(t.length);for(let i=0;i<t.length;i++)a[i]=t.charCodeAt(i);return a};
 const m4=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o};
 function arc(a,b){const v=cross(a,b),c=dot(a,b);if(c<-.9999){const p=Math.abs(a[0])<.9?[1,0,0]:[0,1,0],u=nrm(cross(a,p));return[2*u[0]*u[0]-1,2*u[0]*u[1],2*u[0]*u[2],2*u[0]*u[1],2*u[1]*u[1]-1,2*u[1]*u[2],2*u[0]*u[2],2*u[1]*u[2],2*u[2]*u[2]-1]}
@@ -208,10 +208,25 @@ function computeMouth(M,meta,bin){const hi=M.id('Bip001 Head');if(hi<0)return;co
  M.mouth=out}
 async function loadModel(key){const D=window.__MODELS&&window.__MODELS[key];if(!D||!gl)return;const meta=D.meta;
  const bin=await new Response(new Blob([b64u8(D.bin)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
- const J=meta.joints,M={J,par:meta.parents,names:meta.names,prims:[],tex:[],W:[],rootW:new Float32Array(meta.rootW),aims:{}};
+ const J=meta.joints,M={J,par:null,names:meta.names,prims:[],tex:[],W:[],rootW:new Float32Array(meta.rootW),aims:{}};
  M.loc=new Float32Array(bin.slice(meta.locOff,meta.locOff+J*64));M.ibm=new Float32Array(bin.slice(meta.ibmOff,meta.ibmOff+J*64));
- M.kids=meta.parents.map(()=>[]);meta.parents.forEach((p,i)=>{if(p>=0)M.kids[p].push(i)});
- const ord=[],vis=(i)=>{ord.push(i);M.kids[i].forEach(vis)};meta.parents.forEach((p,i)=>{if(p<0)vis(i)});M.order=ord;
+ const PAR=meta.parents.slice();M.par=PAR;M.B={};
+ /* four Titan bodies (muscular/bighead/smile/beard) put the real ELBOW on the 'ForeTwist' bone and park 'Forearm' and 'Hand' together at the wrist, both hanging off the upper arm, so the elbow never bent and the forearm skin tore into a flat cuff. Re-hang Forearm under ForeTwist (keeping its bind position) and let ForeTwist take the forearm direction. */
+ if(/^titan_/.test(meta.name||'')){const nm0=meta.names,bpp=j=>{const o=M.ibm,b=j*16,t=[o[b+12],o[b+13],o[b+14]];return[0,1,2].map(c=>-(o[b+c*4]*t[0]+o[b+c*4+1]*t[1]+o[b+c*4+2]*t[2]))};
+  for(const sd of['L','R']){const u=nm0.indexOf('Bip001 '+sd+' UpperArm'),f=nm0.indexOf('Bip001 '+sd+' Forearm'),ft=nm0.indexOf('Bip001 '+sd+' ForeTwist'),h=nm0.indexOf('Bip001 '+sd+' Hand');if(u<0||f<0||ft<0||h<0||PAR[ft]!==u||PAR[f]!==u)continue;const pf=bpp(f),ph=bpp(h),pu=bpp(u),dh=Math.hypot(pf[0]-ph[0],pf[1]-ph[1],pf[2]-ph[2]),da=Math.hypot(ph[0]-pu[0],ph[1]-pu[1],ph[2]-pu[2]);if(dh>.03*da)continue;
+   const I=M.ibm,a=I.subarray(f*16,f*16+16),e=[],c=I.subarray(ft*16,ft*16+16);
+   /* inverse of the affine ibm of Forearm = its bind world matrix */
+   const m=a,det=m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5]);if(Math.abs(det)<1e-12)continue;const id=1/det,r=new Float32Array(16);
+   r[0]=(m[5]*m[10]-m[6]*m[9])*id;r[1]=(m[2]*m[9]-m[1]*m[10])*id;r[2]=(m[1]*m[6]-m[2]*m[5])*id;r[4]=(m[6]*m[8]-m[4]*m[10])*id;r[5]=(m[0]*m[10]-m[2]*m[8])*id;r[6]=(m[2]*m[4]-m[0]*m[6])*id;r[8]=(m[4]*m[9]-m[5]*m[8])*id;r[9]=(m[1]*m[8]-m[0]*m[9])*id;r[10]=(m[0]*m[5]-m[1]*m[4])*id;
+   r[12]=-(r[0]*m[12]+r[4]*m[13]+r[8]*m[14]);r[13]=-(r[1]*m[12]+r[5]*m[13]+r[9]*m[14]);r[14]=-(r[2]*m[12]+r[6]*m[13]+r[10]*m[14]);r[15]=1;
+   const nl=new Float32Array(16);for(let col=0;col<4;col++)for(let row=0;row<4;row++){let v=0;for(let k=0;k<4;k++)v+=c[k*4+row]*r[col*4+k];nl[col*4+row]=v}
+   PAR[f]=ft;M.loc.set(nl,f*16);M.B[sd]={u,ft,f,h}}}
+ M.kids=PAR.map(()=>[]);PAR.forEach((p,i)=>{if(p>=0)M.kids[p].push(i)});
+ const ord=[],vis=(i)=>{ord.push(i);M.kids[i].forEach(vis)};PAR.forEach((p,i)=>{if(p<0)vis(i)});M.order=ord;
+ /* the six Titan bodies carry ForeTwist/ForeTwist1 skin-helper bones (children of the upper arm) that nothing ever posed: they stayed in the bind pose while the forearm swung, so the forearm mesh stretched and curved between them. They now follow the forearm's orientation. */
+ M.tw={};if(/^titan_/.test(meta.name||'')){const bp=j=>{const o=M.ibm,b=j*16,t=[o[b+12],o[b+13],o[b+14]];return[0,1,2].map(c=>-(o[b+c*4]*t[0]+o[b+c*4+1]*t[1]+o[b+c*4+2]*t[2]))},nm=meta.names,ar={};for(const sd of['L','R']){const u=nm.indexOf('Bip001 '+sd+' UpperArm'),f=nm.indexOf('Bip001 '+sd+' Forearm');if(u>=0&&f>=0){const B=M.B[sd],e=B?B.ft:f;ar[sd]={u,f:e,B:!!B,pu:bp(u),pf:bp(e)}}}
+ /* skin-helper (twist) bones hang off the upper arm but sit along the arm: each follows the upper arm / forearm by how far along the upper-arm->forearm segment it sits (the posing never touched them, which stretched and flattened the forearms) */
+ const dd=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]);for(let i=0;i<nm.length;i++){if(!/twist/i.test(nm[i]))continue;const p=bp(i);let sd0=null,bdv=1e9;for(const sd in ar){const A=ar[sd],d=Math.min(dd(p,A.pu),dd(p,A.pf));if(d<bdv){bdv=d;sd0=sd}}if(!sd0)continue;const A=ar[sd0];if(A.B&&/ForeTwist/i.test(nm[i]))continue;const v=[A.pf[0]-A.pu[0],A.pf[1]-A.pu[1],A.pf[2]-A.pu[2]],vv=v[0]*v[0]+v[1]*v[1]+v[2]*v[2]||1;let t=((p[0]-A.pu[0])*v[0]+(p[1]-A.pu[1])*v[1]+(p[2]-A.pu[2])*v[2])/vv;t=Math.max(0,Math.min(1,t));if(!A.B&&/ForeTwist/i.test(nm[i]))t=1;M.tw[i]=[A.u,A.f,t]}}
  M.id=n=>M.names.findIndex(x=>x===n||x.startsWith(n+'_'));
  const mk=(t,d,u)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);return b};
  for(const p of meta.prims){const o=p.o,n=p.n,sl=(a,l)=>bin.slice(a,a+l);const vao=gl.createVertexArray();gl.bindVertexArray(vao);
@@ -223,8 +238,9 @@ async function loadModel(key){const D=window.__MODELS&&window.__MODELS[key];if(!
  for(const b of D.tex){const bm=await createImageBitmap(new Blob([b64u8(b)],{type:'image/webp'})),t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bm);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);{const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,8)}M.tex.push(t)}
  const bt=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,bt);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,4,128,0,gl.RGBA,gl.FLOAT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);M.bt=bt;M.S=new Float32Array(J*16);
  const pairs=AN?AN.meta.pairs:[]; M.ac={};for(const [a,b] of pairs){const i=M.id(a),k=M.id(b);if(i>=0&&k>=0)M.ac[i]=k}
+ for(const sd in M.B){const q=M.B[sd];M.ac[q.u]=q.ft;M.ac[q.ft]=q.f;delete M.ac[q.f]}
  M.pose=(dirs)=>{ // dirs: {boneName: [x,y,z]} (pelvis frame); legs get roll + flat-foot constraints
-  const tg={};for(const k in dirs){const i=M.id(k);if(i>=0)tg[i]=nrm(dirs[k])}
+  const tg={};for(const k in dirs){const i=M.id(k);if(i>=0)tg[i]=nrm(dirs[k])}for(const sd in M.B){const q=M.B[sd];if(tg[q.f]){tg[q.ft]=tg[q.f];delete tg[q.f]}}
   for(const i of M.order){let L=M.loc.subarray(i*16,i*16+16);{const ci=M.lcIdx&&M.lcIdx[i];if(ci&&M.lc[ci.side]>0){const a=ci.sg*ci.ang*M.lc[ci.side]*(1+.08*(1-(M.lcA||0))*Math.sin((M.lcT||0)*2.4+i*.9)),c_=Math.cos(a),s_=Math.sin(a),R4=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);if(ci.ax===0){R4[5]=c_;R4[6]=s_;R4[9]=-s_;R4[10]=c_}else if(ci.ax===1){R4[0]=c_;R4[2]=-s_;R4[8]=s_;R4[10]=c_}else{R4[0]=c_;R4[1]=s_;R4[4]=-s_;R4[5]=c_}L=m4(L,R4)}}const P=M.par[i]<0?M.rootW:M.W[M.par[i]],w=m4(P,L);M.W[i]=w;const t=tg[i];
    if(t&&M.ac[i]!==undefined){const k=M.ac[i],lx=M.loc[k*16+12],ly=M.loc[k*16+13],lz=M.loc[k*16+14],cur=nrm([w[0]*lx+w[4]*ly+w[8]*lz,w[1]*lx+w[5]*ly+w[9]*lz,w[2]*lx+w[6]*ly+w[10]*lz]),R=arc(cur,t);
     for(let c=0;c<3;c++){const x=w[c*4],y=w[c*4+1],z=w[c*4+2];w[c*4]=R[0]*x+R[1]*y+R[2]*z;w[c*4+1]=R[3]*x+R[4]*y+R[5]*z;w[c*4+2]=R[6]*x+R[7]*y+R[8]*z}
@@ -242,7 +258,8 @@ async function loadModel(key){const D=window.__MODELS&&window.__MODELS[key];if(!
      const fdir=nrm([w[0]*lx+w[4]*ly+w[8]*lz,w[1]*lx+w[5]*ly+w[9]*lz,w[2]*lx+w[6]*ly+w[10]*lz]),A_=M.curl.ax[fg.sd],tv=[M.curl.tg[0]-w[12],M.curl.tg[1]-w[13],M.curl.tg[2]-w[14]],sg=dot(cross(A_,fdir),tv)>=0?1:-1,base=fg.f===0?[.45,.6,.5]:[.95,1.2,.95];rotW(w,A_,sg*base[fg.s]*am)}}}
    {const ad=M.adj&&M.adj[i];if(ad)for(const q of ad)rotW(w,q[0],q[1])}
    if(M.cutB&&M.cutB.indexOf(i)>=0)for(let k=0;k<12;k++)w[k]=0}
-  for(let i=0;i<M.J;i++)M.S.set(m4(M.W[i],M.ibm.subarray(i*16,i*16+16)),i*16)};
+  for(let i=0;i<M.J;i++)M.S.set(m4(M.W[i],M.ibm.subarray(i*16,i*16+16)),i*16);
+  if(M.tw)for(const i in M.tw){const q=M.tw[i],u=q[0],f=q[1],t=q[2],S=M.S;for(let k=0;k<16;k++)S[i*16+k]=S[u*16+k]*(1-t)+S[f*16+k]*t}};
  M.pose({});{const pi=M.id('Bip001 Pelvis');M.py=pi>=0?M.W[pi][13]:.9}
  M.mask=(names)=>{const a=new Float32Array(128),go=i=>{a[i]=1;M.kids[i].forEach(go)};for(const n of names){const i=M.id(n);if(i>=0)go(i)}return a};
  M.fl={};M.footR={};for(const nm of['Bip001 L Thigh','Bip001 R Thigh','Bip001 L Calf','Bip001 R Calf']){const i=M.id(nm);if(i>=0){const w=M.W[i];M.fl[i]=[w[2],w[6],w[10]]}}

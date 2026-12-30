@@ -202,6 +202,17 @@
   const ROAM = [[-60, -20], [-110, -50], [-30, -95], [40, -110], [-70, -130], [20, -20], [-120, -100], [60, -140], [-20, -140], [-150, -20], [0, -70], [-85, -75]];
   const Nav = () => S.nav;
   function pathTo(x, z, gx, gz) { try { const N = Nav(); if (!N) return null; const p = N.path(x, z, gx, gz); return p && p.length ? p : null; } catch (e) { return null; } }
+  /* canal bridges (scanned off the real 'bridges' mesh): the nav grid treats the canal as solid, so a Titan crossing to the other side is routed over the nearest bridge */
+  const BRIDGES = [[-129, -39], [-69, -51], [0, -56.5], [69, -63], [129, -73.5], [189, -84], [243, -92]];
+  const canalZ = x => { const B = BRIDGES; if (x <= B[0][0]) return B[0][1]; for (let i = 1; i < B.length; i++) if (x <= B[i][0]) { const k = (x - B[i - 1][0]) / (B[i][0] - B[i - 1][0]); return B[i - 1][1] + (B[i][1] - B[i - 1][1]) * k; } return B[B.length - 1][1]; };
+  const nearBridge = (x, z) => { for (const b of BRIDGES) if (Math.abs(x - b[0]) < 17 && Math.abs(z - b[1]) < 21) return b; return null; };
+  function routeTo(x, z, gx, gz) {
+    const s1 = z > canalZ(x) ? 1 : -1, s2 = gz > canalZ(gx) ? 1 : -1; if (s1 === s2) return pathTo(x, z, gx, gz);
+    let best = null, bd = 1e9; for (const b of BRIDGES) { const d = Math.abs(x - b[0]) + Math.abs(gx - b[0]) * 0.6 + Math.abs(z - b[1]) * 0.3; if (d < bd) { bd = d; best = b; } }
+    const nearE = [best[0], best[1] + s1 * 11], farE = [best[0], best[1] - s1 * 11], mid = [best[0], best[1]];
+    const p1 = pathTo(x, z, nearE[0], nearE[1]) || [], p2 = pathTo(farE[0], farE[1], gx, gz) || [];
+    return p1.concat([nearE, mid, farE], p2, [[gx, gz]]);
+  }
   function follow(o, dt, spd, rad) {                                 // walk the stored path; returns true on arrival
     const p = o.path; if (!p || o.pi >= p.length) return true; const w = p[o.pi], dx = w[0] - o.x, dz = w[1] - o.z, d = Math.hypot(dx, dz);
     if (d < (rad || 0.8)) { o.pi++; return o.pi >= p.length; } const k = Math.min(1, spd * dt / d); o.x += dx * k; o.z += dz * k; return false;
@@ -234,8 +245,8 @@
         if (tg) tg.chaser = t;
         if (!ride && t.spread <= 0 && Math.hypot(t.x - me.x, t.z - me.z) < 26) tg = { n: { x: me.x, z: me.z }, pl: true, mode: 'live' };   /* anyone near the player goes for the player */
         if (!tg && t.spread <= 0 && !ride && Math.hypot(t.x - me.x, t.z - me.z) < 62) tg = { n: { x: me.x, z: me.z }, pl: true, mode: 'live' };
-        if (tg) { t.target = tg; t.wp = null; t.path = pathTo(t.x, t.z, tg.n.x, tg.n.z); t.pi = 0; t.mode = 'hunt'; }
-        else { t.target = null; if (!t.wp || Math.hypot(t.wp[0] - t.x, t.wp[1] - t.z) < 8) { const pick = ROAM[(t.id * 5 + (t.rc++) * 3 + 1) % ROAM.length], q = Nav() && Nav().nearest ? Nav().nearest(pick[0], pick[1], 20) : pick; t.wp = q ? [q.x != null ? q.x : q[0], q.z != null ? q.z : q[1]] : pick; t.path = pathTo(t.x, t.z, t.wp[0], t.wp[1]); t.pi = 0; if (!t.path) { t.rp = 6; } } t.mode = 'roam'; }
+        if (tg) { t.target = tg; t.wp = null; t.path = routeTo(t.x, t.z, tg.n.x, tg.n.z); t.pi = 0; t.mode = 'hunt'; }
+        else { t.target = null; if (!t.wp || Math.hypot(t.wp[0] - t.x, t.wp[1] - t.z) < 8) { const pick = ROAM[(t.id * 5 + (t.rc++) * 3 + 1) % ROAM.length], q = Nav() && Nav().nearest ? Nav().nearest(pick[0], pick[1], 20) : pick; t.wp = q ? [q.x != null ? q.x : q[0], q.z != null ? q.z : q[1]] : pick; t.path = routeTo(t.x, t.z, t.wp[0], t.wp[1]); t.pi = 0; if (!t.path) { t.rp = 6; } } t.mode = 'roam'; }
       }
       if (t.target && t.target.pl) { if (ride || Math.hypot(t.x - me.x, t.z - me.z) > 48) { t.target = null; t.rp = 0; } else { t.target.n.x = me.x; t.target.n.z = me.z; } }
       if (t.target && (t.target.mode === 'eaten' || t.target.mode === 'aboard')) { t.target = null; t.rp = 0; }
@@ -271,7 +282,7 @@
     { const dx = t.x - me.x, dz = t.z - me.z, d = Math.hypot(dx, dz), m = 0.2 * t.h + 0.6; if (d < m && d > 0.01 && t.mode !== 'enter') { const k = (m - d) * Math.min(1, dt * 5); t.x += dx / d * k; t.z += dz / d * k; } }
     if (t.mode !== 'fall' && t.mode !== 'enter' && !t.boss && t.gait !== 'run' && root.__titanCanal) {          // careful Titans keep off the bank edge (only the wild runners and the boat chaser go over)
       const ax = t.x + Math.sin(t.yaw) * (0.5 * t.h + 1.2), az = t.z + Math.cos(t.yaw) * (0.5 * t.h + 1.2);
-      if (root.__titanCanal(ax, az) || root.__titanCanal(t.x, t.z)) { t.x = pvx; t.z = pvz; t.yaw += (t.id % 2 ? 1 : -1) * 1.3; t.wp = null; t.path = null; t.rp = 0; if (t.target && !t.target.pl && t.target.mode === 'live') { /* keep hunting along the bank */ } }
+      if (!nearBridge(t.x, t.z) && (root.__titanCanal(ax, az) || root.__titanCanal(t.x, t.z))) { t.x = pvx; t.z = pvz; t.yaw += (t.id % 2 ? 1 : -1) * 1.3; t.wp = null; t.path = null; t.rp = 0; if (t.target && !t.target.pl && t.target.mode === 'live') { /* keep hunting along the bank */ } }
     }
     if (t.mode !== 'fall' && t.mode !== 'enter' && root.__titanCanal && root.__titanCanal(t.x, t.z)) { t.mode = 'fall'; t.fall = 0; au('splash', 1); au('roar', 0.3); ui('shake', 500); try { fxL.puffs.burst('steam', [t.x, 0.4, t.z], 6, { speed: 6, up: 5, r: 2 + t.h * 0.2, gr: 2, l: 2.2, a: 0.5, spread: [2, 1, 2] }); } catch (e) { } }
     if (t.mode !== 'fall') { a.x = t.x; a.z = t.z; a.yaw = t.yaw; a.vg = G_.gh(t.x, t.z); } else { a.x = t.x; a.z = t.z; }
@@ -288,22 +299,25 @@
         const rp = ROAM[(k * 7 + 3) % ROAM.length], q = Nav() ? Nav().nearest(rp[0] + (rnd() - 0.5) * 36, rp[1] + (rnd() - 0.5) * 36, 18) : null; if (!q) continue;   /* far people are scattered over the WHOLE district, not herded into the square */ n.x = q.x != null ? q.x : q[0]; n.z = q.z != null ? q.z : q[1];
       }
       n.own = true; n.q && (n.q.length = 0); n.path = null; n.state = 'breach'; n.clip = 'N:idle'; n.rate = 1; n.once = false;
-      const fate = k % 3 === 0 ? 'doom' : 'live'; if (k >= want - 18) dockCrowd.push(n); civs.push({ n, a: n.actor, mode: 'idle', fate, t: 0, path: null, pi: 0, spd: (fate === 'live' ? 4.2 : 3.7) * (0.85 + rnd() * 0.3), delay: 0, react: ['stare', 'turn', 'run', 'freeze', 'panic'][(k * 7 + (rnd() * 5 | 0)) % 5], seat: -1, aboard: false }); k++;
+      const fate = k % 3 === 0 ? 'doom' : 'live'; if (k >= want - 18) dockCrowd.push(n); civs.push({ n, a: n.actor, mill: k % 5 !== 0, dockAt: T + 25 + rnd() * 55, mode: 'idle', fate, t: 0, path: null, pi: 0, spd: (fate === 'live' ? 4.2 : 3.7) * (0.85 + rnd() * 0.3), delay: 0, react: ['stare', 'turn', 'run', 'freeze', 'panic'][(k * 7 + (rnd() * 5 | 0)) % 5], seat: -1, aboard: false }); k++;
     }
   }
   /* the people already waiting at the quay when you get there: a queue of civilians along the dock, facing the water, who keep arriving at a run */
   function seedDock() {
     const list = civs.filter(c => c.fate === 'live').slice(-16); let i = 0;
-    for (const c of list) { const ds = dockSpot(); c.n.x = ds[0]; c.n.z = ds[1]; c.mode = 'wait'; c.t = 0; c.path = null; c.react = 'stare'; c.alarm = null; i++; }
+    for (const c of list) { const ds = dockSpot(); c.n.x = ds[0]; c.n.z = ds[1]; c.mill = false; c.mode = 'wait'; c.t = 0; c.path = null; c.react = 'stare'; c.alarm = null; i++; }
   }
   function release() { for (const c of civs) { c.n.own = false; c.n.state = 'idle'; c.n.clip = 'N:idle'; if (c.mode === 'eaten') { c.n.inside = true; } } civs.length = 0; }
   const setClip = (c, clip, rate, once, ct) => { const n = c.n; n.clip = clip; n.rate = rate || 1; n.once = !!once; n.ct = ct || 0; };
+  /* people who are not (yet) running for the boat dash between streets all over the district: that is the panic you see on every corner */
+  const millPt = (n) => { const rp = ROAM[(rnd() * ROAM.length) | 0], q = Nav() ? Nav().nearest(rp[0] + (rnd() - 0.5) * 30, rp[1] + (rnd() - 0.5) * 30, 18) : null; return q ? [q.x != null ? q.x : q[0], q.z != null ? q.z : q[1]] : [n.x + (rnd() - 0.5) * 40, n.z + (rnd() - 0.5) * 40]; };
+  const goal = (c) => { const n = c.n; if (c.mill && !(ph >= 6 && T > c.dockAt)) return millPt(n); c.mill = false; return dockSpot(); };
   function civStep(c, dt) {
     const n = c.n, a = n.actor; c.a = a; c.t += dt; const me = G().pos();
     if (c.mode === 'idle') { if (c.t > 0.01 && (c.alarm != null)) { if (T >= c.alarm) { c.mode = 'react'; c.t = 0; c.rt = 0.4 + rnd() * 1.6; setClip(c, c.react === 'freeze' || c.react === 'stare' ? 'N:startle' : 'N:flinch', 1, true, 0); } } }
     else if (c.mode === 'react') {
       n.ct = c.t; if (c.react === 'stare') { turnTo(n, Math.atan2(K.gateX - n.x, 20 - n.z), 3, dt); } else if (c.react === 'turn') turnTo(n, Math.atan2(n.x - K.gateX, n.z - 10), 6, dt);
-      if (c.t > c.rt + (c.react === 'freeze' ? 1.8 : c.react === 'stare' ? 1.2 : 0)) { c.mode = 'flee'; c.t = 0; { const ds = dockSpot(); c.path = pathTo(n.x, n.z, ds[0], ds[1]); } c.pi = 0; c.re = 4; }
+      if (c.t > c.rt + (c.react === 'freeze' ? 1.8 : c.react === 'stare' ? 1.2 : 0)) { c.mode = 'flee'; c.t = 0; { const ds = goal(c); c.path = pathTo(n.x, n.z, ds[0], ds[1]); } c.pi = 0; c.re = 4; }
     } else if (c.mode === 'flee') {
       c.re -= dt; const pan = c.react === 'panic' && c.t < 1.0; setClip(c, c.spd > 3.3 ? 'N:kin_run' : 'N:sprint', 1, false);
       if (!c.path) { c.path = pathTo(n.x, n.z, K.bank[0], K.bank[1]); c.pi = 0; if (!c.path) c.path = [[K.bank[0], K.bank[1]]]; }
@@ -314,8 +328,8 @@
       let dx = tx - n.x, dz = tz - n.z, d = Math.hypot(dx, dz) || 1; dx = dx / d + ax * 1.4; dz = dz / d + az * 1.4; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
       turnTo(n, Math.atan2(dx, dz), 9, dt); const sp = c.spd * (pan ? 0.8 : 1), nx = n.x + Math.sin(n.yaw) * sp * dt, nz = n.z + Math.cos(n.yaw) * sp * dt;
       const N = Nav(); if (!N || N.free(nx, nz)) { n.x = nx; n.z = nz; } else { const s = N.slide ? N.slide(n.x, n.z, nx, nz) : null; if (s) { n.x = s[0] != null ? s[0] : s.x; n.z = s[1] != null ? s[1] : s.z; } }
-      if (Math.hypot(tx - n.x, tz - n.z) < 1.4) { c.pi++; if (c.pi >= c.path.length) { c.mode = 'wait'; c.t = 0; } }
-      if (c.re <= 0) { c.re = 3.5; { const ds = dockSpot(); c.path = pathTo(n.x, n.z, ds[0], ds[1]); } c.pi = 0; }
+      if (Math.hypot(tx - n.x, tz - n.z) < 1.4) { c.pi++; if (c.pi >= c.path.length) { if (c.mill && !(ph >= 6 && T > c.dockAt)) { const ds = goal(c); c.path = pathTo(n.x, n.z, ds[0], ds[1]); c.pi = 0; } else { c.mode = 'wait'; c.t = 0; } } }
+      if (c.re <= 0) { c.re = 3.5; { const ds = goal(c); c.path = pathTo(n.x, n.z, ds[0], ds[1]); } c.pi = 0; }
     } else if (c.mode === 'wait') { setClip(c, 'N:idle', 1, false); if (boat && boat.docked && ph >= 6 && c.fate === 'live') { c.mode = 'hop'; c.t = 0; c.h0 = [n.x, n.z]; c.seat = boat.seats++; } else if (c.t > 60) { c.t = 0; } turnTo(n, Math.atan2(boat ? boat.x - n.x : 0, boat ? boat.z - n.z : 1), 4, dt); }
     else if (c.mode === 'hop') {
       const sp = boat.spots[c.seat % boat.spots.length], p = boat.place(sp.x, sp.y, sp.z), gy0 = G().gh(c.h0[0], c.h0[1]);
@@ -373,9 +387,14 @@
   }
 
   /* ======================================================== per frame ======================================================== */
+  let topT = 0;
   function tick(dt) {
     for (const t of titans) tStep(t, dt);
     for (const c of civs) civStep(c, dt);
+    if (ph >= 3 && ph <= 6 && T > topT) {          // keep the streets alive: whenever the running crowd thins out (eaten, boarded) more townspeople bolt out of the houses
+      topT = T + 2.5; const live = civs.filter(c => c.mill && c.mode === 'flee').length;
+      if (live < 30) { const C = S.crowd, R = C && C._t && C._t.R; if (R) { let add = Math.min(5, 30 - live); for (const n of R) { if (add <= 0) break; if (n.own || n.carrying) continue; const q = millPt(n); n.inside = false; n.x = q[0]; n.z = q[1]; n.own = true; n.q && (n.q.length = 0); n.path = null; n.state = 'breach'; n.once = false; const c = { n, a: n.actor, mill: true, dockAt: T + 20 + rnd() * 50, mode: 'flee', fate: 'live', t: 0, path: null, pi: 0, spd: 4.4 * (0.85 + rnd() * 0.3), delay: 0, react: 'run', seat: -1, aboard: false, re: 0.1 }; civs.push(c); add--; } } }
+    }
     boatUpdate(dt); rideStep();
     if (ph >= 4 && (T - hookT) > 0.25) { hookT = T; objectives(); }
     // the fire and smoke of a district under attack

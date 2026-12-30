@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.78 (round 12)
+- Forearms (root cause): muscular/bighead/beard Titans put the real elbow on the 'ForeTwist' bone and park 'Forearm' and 'Hand' together at the wrist, so the elbow never bent and the forearm skin tore into flat paddles/cuffs. Forearm is now re-hung under ForeTwist (bind position kept) and ForeTwist takes the forearm direction. All other skin-helper (twist) bones on every Titan now follow the upper arm/forearm by position along the arm instead of staying in the bind pose.
+- Titan IQ: the nav grid treats the canal as solid, so Titans never crossed it. They are now routed over the nearest of the 7 real canal bridges (positions scanned from the bridges mesh) to reach civilians and the player anywhere in the district, and no longer bounce back or fall while on a bridge.
+- Civilians: most runners now "mill" - they flee to random street points across the whole district and keep running, instead of queueing; only the dock crowd waits at the quay, the rest head to the boat late. A top-up spawner keeps at least 30 runners in the streets during phases 3-6.
+- Not verified: on a phone; the late boat flow; deck walking.
+
 ## 0.9.78 (round 11)
 - Reverted the round-10 swap: the full Titan cast is back (smile, skinny, fat, muscular, bighead, beard plus three arena bodies); all keep the arena-proportion stride from round 9.
 - game.js `titanLimbs`: on EVERY Titan clip (walk, run, idle, attacks, eat) the wrists are held in line with the forearm and the clavicle's rise is clamped (tight for locomotion, looser for attacks), so hands and shoulders cannot fold or ride up.

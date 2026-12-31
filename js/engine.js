@@ -372,14 +372,18 @@ class Engine{
  addMesh(name,o){const gl=this.gl,J=this.J;if(J.geoms[name])return J.geoms[name].h;
   const nv=o.v.length>>3,ni=o.idx.length;let mi=o.mat;if(typeof mi==='object'){mi=J.mats.length;J.mats.push({name:name,tex:mi0(o.mat.tex),color:o.mat.color||[1,1,1],cut:o.mat.cut||0,dbl:true,spec:0,norm:-1,uvs:1,kind:0})}
   function mi0(t){return t==null?-1:t}
-  const v0=this._vb.length/36,i0=this._ib.length,inst0=this._inst.length/16,cap=o.cap||1;
-  const vb=new Uint8Array(this._vb.length+nv*36);vb.set(this._vb);const vf=new Float32Array(vb.buffer),vu=new Uint32Array(vb.buffer);let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+  /* grows the shared geometry with spare room and uploads only the new range: the old code re-allocated and re-uploaded the whole ~15 MB buffer for every mesh, about half a gigabyte of throw-away copies in a few seconds, which made iPhone Safari kill and reload the page */
+  const vUsed=this._vn!==undefined?this._vn:this._vb.length,i0=this._in!==undefined?this._in:this._ib.length,v0=vUsed/36,inst0=this._inst.length/16,cap=o.cap||1;
+  let vb=this._vb,ib=this._ib,vGrow=false,iGrow=false;const vNeed=vUsed+nv*36,iNeed=i0+ni;
+  if(vNeed>vb.length){const nb=new Uint8Array(Math.ceil(vNeed*1.25/4)*4);nb.set(vb.subarray(0,vUsed));vb=nb;vGrow=true}
+  if(iNeed>ib.length){const nb=new Uint32Array(Math.ceil(iNeed*1.25));nb.set(ib.subarray(0,i0));ib=nb;iGrow=true}
+  const vf=new Float32Array(vb.buffer,vb.byteOffset,vb.length>>2),vu=new Uint32Array(vb.buffer,vb.byteOffset,vb.length>>2);let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
   for(let q=0;q<nv;q++){const w=(v0+q)*9;for(let k=0;k<8;k++)vf[w+k]=o.v[q*8+k];vu[w+8]=0xffffffff;for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],o.v[q*8+k]);mx[k]=Math.max(mx[k],o.v[q*8+k])}}
-  const ib=new Uint32Array(this._ib.length+ni);ib.set(this._ib);ib.set(o.idx,i0);
+  ib.set(o.idx,i0);
   const inst=new Float32Array(this._inst.length+cap*16);inst.set(this._inst);
-  this._vb=vb;this._ib=ib;this._inst=inst;
-  gl.bindBuffer(gl.ARRAY_BUFFER,this.vbuf);gl.bufferData(gl.ARRAY_BUFFER,vb,gl.STATIC_DRAW);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.ibuf);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ib,gl.STATIC_DRAW);
+  this._vb=vb;this._ib=ib;this._inst=inst;this._vn=vNeed;this._in=iNeed;
+  gl.bindBuffer(gl.ARRAY_BUFFER,this.vbuf);if(vGrow)gl.bufferData(gl.ARRAY_BUFFER,vb,gl.STATIC_DRAW);else gl.bufferSubData(gl.ARRAY_BUFFER,vUsed,vb,vUsed,nv*36);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.ibuf);if(iGrow)gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ib,gl.STATIC_DRAW);else gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER,i0*4,ib,i0,ni);
   gl.bindBuffer(gl.ARRAY_BUFFER,this.instbuf);gl.bufferData(gl.ARRAY_BUFFER,inst,gl.DYNAMIC_DRAW);
   const g={v:v0,vn:nv,i:i0,in:ni,mat:mi,bb:[mn[0],mn[1],mn[2],mx[0],mx[1],mx[2]]};const ch={bb:[-1,-1,-1,-1,-1,-1],o:inst0,n:0};const d={g:name,chunks:[ch]};
   const h={g,ch,d,set:(f,n,bb)=>{n=Math.min(n,cap);inst.set(f.subarray?f.subarray(0,n*16):f.slice(0,n*16),inst0*16);gl.bindBuffer(gl.ARRAY_BUFFER,this.instbuf);gl.bufferSubData(gl.ARRAY_BUFFER,inst0*64,inst,inst0*16,n*16);ch.n=n;ch.bb=bb||[-1e4,-1e3,-1e4,1e4,1e3,1e4]}};

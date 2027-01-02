@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.78 (round 14)
+- Titan arms: shifted rigs (beard, bighead, smile) drive the upper arm through the Clavicle bone with an outward bias, so arms hang naturally (no wing arms, no crossing, no shoulder tear). Hand roll keeps palms toward the body.
+- Gait: Titans always use the Running clip at a rate matched to their speed; civilians use a foot-locked stride (speed never exceeds what the legs cover), so nobody glides.
+- Titan AI: at most 2 Titans hunt the player; others are penalised for picking a victim another Titan is already after, so they spread through the district.
+- Break-in opening: ~45 s calm storm build-up (clouds, rain, thunder, bolts) with the player free to move, slower Colossal reveal (9.5 s), slower gate kick (6.6 s, eased), the Colossal fades into steam/fog while roars grow closer, then the Titans pour in.
+- Dock: Mara waits at the gangway and calls to you; boarding is now a 2.4 s walk onto the boat with a prompt; Titans that fall into the canal thrash and struggle for several seconds before going under.
+- Not verified: on a phone; the leg retract after the kick (renders were hazy); dock boarding in a full run; sounds unheard.
+
 ## 0.9.78 (round 12)
 - Crash/reload fix (iPhone "a problem occurred with this webpage"): every mesh added to the shared geometry (14 Titans, props, debris on Day Skip / the break-in) re-allocated and re-uploaded the whole ~15 MB vertex buffer, about 520 MB of throw-away copies in a few seconds. The buffers now grow with spare room and upload only the new range (about 46 MB total in the same test). engine.js addMesh.
 - Forearms (root cause): muscular/bighead/beard Titans put the real elbow on the 'ForeTwist' bone and park 'Forearm' and 'Hand' together at the wrist, so the elbow never bent and the forearm skin tore into flat paddles/cuffs. Forearm is now re-hung under ForeTwist (bind position kept) and ForeTwist takes the forearm direction. All other skin-helper (twist) bones on every Titan now follow the upper arm/forearm by position along the arm instead of staying in the bind pose.

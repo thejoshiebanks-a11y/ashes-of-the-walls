@@ -481,7 +481,7 @@
   /* ================= entry points ================= */
   C.detectTier = () => { if (root.__crowdTier) return root.__crowdTier; const nv = root.navigator || {}, hc = nv.hardwareConcurrency || 4, mem = nv.deviceMemory || 4, mob = /iPhone|iPad|Android/i.test(nv.userAgent || ''); let t = hc >= 8 && mem >= 8 ? 'high' : hc >= 6 ? 'mid' : 'low'; if (mob && t === 'high') t = 'mid'; return t; };
   C.init = function (d, si, collide, seed, opt) {                  // pure entry point (tests call this with data and no engine)
-    D = d; SI = si; C.sitesData = si; WS = (d.population && d.population.ws) || WS; FX.WS = WS; rng = mul((seed || 1) ^ 0x9e3779b9); Nav.init(collide); tier = (opt && opt.tier) || C.detectTier(); cap = capMax = D.population.cap[tier]; R = C.makeRoster(D, SI, seed || 1); R.forEach(n => { n.q = []; }); build(); initialPlace(); groups.length = 0; Q.length = 0; T = 0; alarmUntil = 0; C.roster = R; C.on = true; return R;
+    D = d; SI = si; C.sitesData = si; WS = (d.population && d.population.ws) || WS; FX.WS = WS; C.WS = WS; rng = mul((seed || 1) ^ 0x9e3779b9); Nav.init(collide); tier = (opt && opt.tier) || C.detectTier(); cap = capMax = D.population.cap[tier]; R = C.makeRoster(D, SI, seed || 1); R.forEach(n => { n.q = []; }); build(); initialPlace(); groups.length = 0; Q.length = 0; T = 0; alarmUntil = 0; C.roster = R; C.on = true; return R;
   };
   async function loadBodies() {                                  // extra bodies are a bonus: every failure just leaves the fuse bodies in charge
     try { if (S.actors && S.actors.ensure) await S.actors.ensure(Object.keys(DONOR)); } catch (e) { console.warn('[crowd] donor bodies unavailable', e); }
